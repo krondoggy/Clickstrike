@@ -1,9 +1,5 @@
 import { UNIT_MAP } from './data.js';
-import musicFiles from '../../../assets/audio/music/playlist.js';
-
-// Sound is unlocked by a player gesture. One media element owns the playlist,
-// so changing menus or starting another match never stacks music tracks.
-const MUSIC_TRACKS = musicFiles.map(file => new URL(`../../../assets/audio/music/${encodeURIComponent(file)}`, import.meta.url).href);
+import { MUSIC_TRACKS, effectUrl } from './sound-sources.js';
 const DEFAULT_SETTINGS = Object.freeze({ sound: true, music: true, masterVolume: .85, effectsVolume: .8, musicVolume: .4 });
 const EFFECTS_LEVEL = 2.25;
 const COMBAT_INTERVALS = { hit: 75, arrow: 95, arrowHit: 70, siege: 180, impact: 130, magic: 110, death: 95, collapse: 240 };
@@ -85,7 +81,7 @@ export class BattleAudio {
     const paths = [...new Set(Object.values(RECORDINGS).flat())];
     this.effectsReady = Promise.allSettled(paths.map(async path => {
       try {
-        const response = await fetch(new URL(`../../../assets/audio/sfx/${path}`, import.meta.url));
+        const response = await fetch(effectUrl(path));
         if (!response.ok) throw new Error(`Sound recording returned ${response.status}: ${path}`);
         const buffer = await this.context.decodeAudioData(await response.arrayBuffer());
         this.effectBuffers.set(path, buffer);

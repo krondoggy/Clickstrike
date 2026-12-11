@@ -215,7 +215,10 @@ export function moveTactically(unit, target, context, dt) {
   const spec = def(unit), reach = getAttackReach(unit, target), distance = dist(start, goal), direction = forward(unit);
   unit.heading = Math.atan2(goal.x - start.x, goal.z - start.z);
   let destination = goal, shouldMove = distance > reach - .06;
-  if (melee(unit)) {
+  if (unit.watch && distance > reach && (target.kind || direction * target.x > -20)) {
+    destination = { x: -direction * 31, z: unit.watch.z };
+    shouldMove = dist(start, destination) > .15;
+  } else if (melee(unit)) {
     destination = meleeDestination(unit, target, context);
     const rank = engagementRank(unit, target, context);
     if (distance <= reach && rank < (target.kind ? 12 : TACTICAL_LIMITS.meleeSlots)) shouldMove = false;

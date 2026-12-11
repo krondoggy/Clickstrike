@@ -13,7 +13,7 @@ const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
 /** A read-only view of the simulation. Its camera, selection and animations are
  * entirely local; no gameplay state is ever changed by the renderer. */
 export class Battlefield {
-  constructor(container, { onSelect = () => {}, onGround = () => {}, onHover = () => {} } = {}) {
+  constructor(container, { onSelect = () => {}, onGround = () => {}, onHover = () => {}, reserveGround } = {}) {
     this.container = container; this.onSelect = onSelect; this.onGround = onGround; this.onHover = onHover;
     this.mode = 'battle'; this.time = 0; this.width = container.clientWidth < 620 ? 75 : 112; this.quality = 'high';
     this.center = new THREE.Vector3(); this.units = new Map(); this.structures = new Map(); this.effects = new Map();
@@ -51,7 +51,7 @@ export class Battlefield {
       sun.shadow.bias = -.00018; sun.shadow.normalBias = .055; sun.shadow.radius = 2;
       this.scene.add(sun); this.sun = sun;
       const fill = new THREE.DirectionalLight('#98c5d7', .6); fill.position.set(20, 15, -40); this.scene.add(fill);
-      this.world = createWorld(this.scene);
+      this.world = createWorld(this.scene, reserveGround);
       this.unitGroup = new THREE.Group(); this.scene.add(this.unitGroup);
       this.effectGroup = new THREE.Group(); this.scene.add(this.effectGroup);
       this._makeDecorations(); this._makeHealthBars(); this._makeGrid();

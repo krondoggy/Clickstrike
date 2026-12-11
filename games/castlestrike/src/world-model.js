@@ -144,7 +144,7 @@ function instanced(scene, parts, transforms, shadows = true, material = armyMate
   return mesh;
 }
 
-export function createWorld(scene) {
+export function createWorld(scene, reserveGround = () => false) {
   const r = random(1449), texture = terrainTexture();
   texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
   texture.repeat.set(240 / 120, 240 / 66); texture.offset.set((1 - 240 / 120) / 2, (1 - 240 / 66) / 2);
@@ -181,13 +181,13 @@ export function createWorld(scene) {
   const treeTransforms = [[], [], []], rockTransforms = [], flowerTransforms = [[], [], []], grassTransforms = [];
   for (let i = 0; i < 1550; i++) {
     const x = r() * 198 - 99, z = r() * 174 - 87;
-    if (Math.abs(x) < 5 || Math.abs(z) < 14.5 || (Math.abs(x) > 36 && Math.abs(z) < 18)) continue;
+    if (Math.abs(x) < 5 || Math.abs(z) < 14.5 || (Math.abs(x) > 36 && Math.abs(z) < 18) || reserveGround(x,z,3)) continue;
     treeTransforms[i % 3].push([x, -.05, z, r() * TAU, .7 + r() * .72]);
   }
   // A few grouped trees and ruins soften the edge of the playable lane.
   for (let i = 0; i < 30; i++) {
     const x = r() * 89 - 44.5, z = (12.3 + r() * 2.8) * (i % 2 ? 1 : -1);
-    if (Math.abs(x) < 8 || Math.abs(x) > 32) continue;
+    if (Math.abs(x) < 8 || Math.abs(x) > 32 || reserveGround(x,z,3)) continue;
     treeTransforms[i % 3].push([x, -.05, z, r() * TAU, .62 + r() * .45]);
   }
   const greens = [['#2b6344', '#3c7a45', '#618a44'], ['#315d3c', '#528242', '#729946'], ['#285950', '#387057', '#5b8855']];
@@ -208,7 +208,7 @@ export function createWorld(scene) {
   }
   for (let i = 0; i < 150; i++) {
     const x = r() * 110 - 55, z = r() * 52 - 26;
-    if (Math.abs(z) < 10.5 || Math.abs(x) < 3.5) continue;
+    if (Math.abs(z) < 10.5 || Math.abs(x) < 3.5 || reserveGround(x,z,2)) continue;
     rockTransforms.push([x, 0, z, r() * TAU, .45 + r() * 1.5]);
   }
   const rocks = [];
@@ -218,7 +218,7 @@ export function createWorld(scene) {
   scenery.push(instanced(scene, rocks, rockTransforms));
   for (let i = 0; i < 650; i++) {
     const x = r() * 111 - 55.5, z = r() * 51 - 25.5;
-    if (Math.abs(x) < 6.8 || Math.abs(z) < 9.4) continue;
+    if (Math.abs(x) < 6.8 || Math.abs(z) < 9.4 || reserveGround(x,z,0)) continue;
     grassTransforms.push([x, -.015, z, r() * TAU, .6 + r() * .8]);
     if (i % 3 === 0) flowerTransforms[i % 9 < 3 ? 0 : i % 9 < 6 ? 1 : 2].push([x + .3, 0, z, r() * TAU, .6 + r()]);
   }
@@ -235,10 +235,14 @@ export function createWorld(scene) {
   }
   // Wayside masonry, broken columns, camp supplies and warm braziers.
   for (const sign of [-1, 1]) {
-    for (let i = 0; i < 5; i++) part(stone, 'box', i % 2 ? '#91967d' : '#acac8d', sign * (14 + i * 1.9), .36, -12.5 + r(), 1.5, .72 + r() * .5, .8, 0, r() * .15);
+    for (let i = 0; i < 5; i++) {
+      const x = sign * (14 + i * 1.9);
+      if (!reserveGround(x,-12,1)) part(stone, 'box', i % 2 ? '#91967d' : '#acac8d', x, .36, -12.5 + r(), 1.5, .72 + r() * .5, .8, 0, r() * .15);
+    }
     part(stone, 'cylinder', '#9ca48b', sign * 13.2, .72, 12.6, 1.1, 1.44, 1.1);
     part(stone, 'cylinder', '#b4b897', sign * 13.2, 1.51, 12.6, 1.5, .2, 1.5);
     for (let i = 0; i < 3; i++) {
+      if (reserveGround(sign * (29 + i * 1.1),12.5,1)) continue;
       part(stone, 'box', '#7e603b', sign * (29 + i * 1.1), .5, 12.5, .95, 1, .92, 0, .14 * i);
       part(stone, 'box', '#b09a64', sign * (29 + i * 1.1), .5, 13.0, .09, 1.08, .025, 0, .14 * i);
     }

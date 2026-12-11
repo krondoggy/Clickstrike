@@ -6,9 +6,11 @@
   "description": "Castle Strike and Clickstrike — browser strategy games",
   "scripts": {
     "start": "node scripts/serve.mjs",
+    "build:castle": "node scripts/build-castle.mjs",
     "music:refresh": "node scripts/music-manifest.mjs",
     "test": "node --test games/castlestrike/tests/*.test.mjs",
     "test:browser": "node games/castlestrike/tests/browser-smoke.mjs",
+    "test:skirmish": "npm run build:castle && node games/castlestrike/tests/skirmish-browser.mjs",
     "test:tooltips": "node games/castlestrike/tests/tooltip-browser.mjs",
     "test:edge": "node games/castlestrike/tests/edge-cases.mjs",
     "test:motion": "node games/castlestrike/tests/animation-browser.mjs",
@@ -17,5 +19,8 @@
     "test:performance": "node games/castlestrike/tests/performance-browser.mjs",
     "test:audio": "node games/castlestrike/tests/audio-browser.mjs",
     "test:pacing": "node games/castlestrike/tests/sound-economy-ui.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.1"
   }
 }

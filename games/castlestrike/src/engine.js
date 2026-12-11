@@ -91,7 +91,7 @@ export function counterNeed(candidate, opponentUnits, ownedUnits) {
   return opponentUnits.reduce((total, target) => total + target.cost / opposingInvestment * matchupScore(candidate, target) / (1 + 2 * coverage.get(target.id)), 0);
 }
 
-export function createGame({ faction = 'alliance', difficulty = 'normal', seed = 42 } = {}) {
+export function createGame({ faction = 'alliance', difficulty = 'normal', seed = 42 } = {}, rules = null) {
   if (!FACTIONS.some(f => f.id === faction)) throw new Error('Choose a valid faction.');
   if (!['easy', 'normal', 'hard'].includes(difficulty)) difficulty = 'normal';
   seed = Number.isFinite(seed) ? Math.trunc(seed) : 42;
@@ -115,10 +115,11 @@ export function createGame({ faction = 'alliance', difficulty = 'normal', seed =
     basics(team === 'player' ? faction : enemyFaction).forEach((u, i) => roster.push({ id: id('r'), unitId: u.id, row: i === 0 ? 2 : i === 1 ? 3 : 4, col: u.role === 'ranged' ? 1 : 4 }));
   }
   state.supply = armySupply(state.roster);
-  return makeEngine(state);
+  rules?.setup(state);
+  return makeEngine(state, rules);
 }
 
-function makeEngine(state) {
+function makeEngine(state, rules) {
   // Audio is a one-shot presentation stream, never part of a saved campaign.
   // Retain casualties between display frames even when accelerated play runs
   // several simulation ticks and removes their units before the next render.
@@ -220,6 +221,9 @@ function makeEngine(state) {
     state.stats.peakUnits = Math.max(state.stats.peakUnits, state.units.length);
     return u;
   };
+  // Standalone rules replace recruitment, economy and wave timing while
+  // sharing the exact same combat clock, movement and impact resolution.
+  const mode = rules?.attach({ state, spawn, note, teamLimit: MAX_UNITS / 2 });
   const wave = () => {
     state.wave++;
     state.stats.waves = state.wave;
@@ -307,7 +311,10 @@ function makeEngine(state) {
     if (!target.kind && state.units.some(u => u.team === target.team && u.hp > 0 && u.unitId === 'paladin' && distance(u, target) <= ABILITY_RULES.beacon.auraRadius)) armor += ABILITY_RULES.beacon.armor;
     let damage = amount * (DAMAGE_MULTIPLIERS[attackType]?.[armorClass] ?? 1);
     damage *= armor >= 0 ? 1 / (1 + armor * .055) : 2 - Math.pow(.945, -armor);
-    if (target.kind) damage *= 1 + Math.max(0, state.time - 475) / 100;
+    if (target.kind) {
+      damage *= mode?.structureDamage ?? 1;
+      damage *= 1 + Math.max(0, state.time - 475) / 100;
+    }
     if (source && !source.kind && source.range > 3 && def?.abilityId === 'shieldwall') damage *= 1 - ABILITY_RULES.shieldwall.rangedReduction;
     return damage;
   };
@@ -393,7 +400,7 @@ function makeEngine(state) {
       id: id('attack'), sourceId: u.id, targetId: target.id, unitId: u.unitId || null, team: u.team,
       startedAt, releaseAt, impactAt: releaseAt, kind, abilityId: def?.abilityId || null,
       x: u.x, z: u.z, tx: target.x, tz: target.z, range: u.range || (u.kind === 'castle' ? 15 : 13), sourceKind: u.kind || null,
-      damage: u.kind ? (u.kind === 'castle' ? 74 : 58) : u.damage * (u.curseTime > 0 ? 1 - ABILITY_RULES.curse.damageReduction : 1),
+      damage: u.kind ? (u.kind === 'castle' ? 74 : 58 * (mode?.towerPower(u) ?? 1)) : u.damage * (u.curseTime > 0 ? 1 - ABILITY_RULES.curse.damageReduction : 1),
       attackType: def?.attackType || 'magic', attackNumber: (u.attacks || 0) + 1,
       charge: !u.kind && def.abilityId === 'charge' && !u.chargeUsed && u.chargeDistance >= ABILITY_RULES.charge.minDistance,
     };
@@ -597,11 +604,16 @@ function makeEngine(state) {
   };
   const tick = dt => {
     state.time = Math.round((state.time + dt) * 1e9) / 1e9;
-    state.nextWave -= dt;
-    if (state.nextWave <= 0.00001) wave();
+    if (mode) mode.tick();
+    else {
+      state.nextWave -= dt;
+      if (state.nextWave <= 0.00001) wave();
+    }
     for (const key of Object.keys(state.spellCooldowns)) state.spellCooldowns[key] = Math.max(0, state.spellCooldowns[key] - dt);
-    state.aiTimer -= dt;
-    if (state.aiTimer <= 0) { ai(); state.aiTimer = state.difficulty === 'easy' ? 6 : state.difficulty === 'hard' ? 1.5 : 3; }
+    if (!mode) {
+      state.aiTimer -= dt;
+      if (state.aiTimer <= 0) { ai(); state.aiTimer = state.difficulty === 'easy' ? 6 : state.difficulty === 'hard' ? 1.5 : 3; }
+    }
     state.effects = state.effects.filter(e => (e.life -= dt) > 0);
     const previousTime = state.time - dt;
     const livingAtStart = state.units.filter(u => u.hp > 0);
@@ -616,7 +628,7 @@ function makeEngine(state) {
       }
       u.age += dt; u.attackFlash = Math.max(0, u.attackFlash - dt * 3.5); u.hitFlash = Math.max(0, u.hitFlash - dt * 4);
       for (const key of ['curseTime', 'hasteTime', 'rallyTime', 'abilityCooldown']) u[key] = Math.max(0, u[key] - dt);
-      if (u.rallyTime <= 0) u.shield = 0;
+      if (u.rallyTime <= 0 && !(mode && u.escortUntil > state.time)) u.shield = 0;
       if (u.lifespan !== null && u.age >= u.lifespan - EPSILON) { u.hp = 0; interrupt(u); sound('death', u); continue; }
       const boundaries = [previousTime, ...u.poisons.map(p => p.expiresAt).filter(t => t > previousTime && t < state.time), state.time].sort((a, b) => a - b);
       for (let i = 1; i < boundaries.length && u.hp > 0; i++) {
@@ -712,7 +724,7 @@ function makeEngine(state) {
     if (pressure) state.control = clamp(state.control + Math.sign(pressure) * dt * 0.1 * Math.min(2, Math.abs(pressure) / 4), -1, 1);
     if (previous <= 0.7 && state.control > 0.7) note('Sunwell secured · +10 gold each payday.', 'success');
     if (previous >= -0.7 && state.control < -0.7) note('The enemy controls the Sunwell.', 'warning');
-    updateEconomy(dt);
+    if (!mode) updateEconomy(dt);
     const playerCastle = state.structures.find(s => s.id === 'player-castle');
     const enemyCastle = state.structures.find(s => s.id === 'enemy-castle');
     // At 12 minutes the unstable Sunwell tears at both castles, ending even a perfect stalemate.
@@ -729,9 +741,10 @@ function makeEngine(state) {
       note(state.status === 'victory' ? 'Victory! The enemy citadel has fallen.' : 'Defeat. Your citadel has fallen.', state.status === 'victory' ? 'success' : 'warning');
     }
   };
-  updateEconomy(0);
+  if (!mode) updateEconomy(0);
   return {
     state,
+    ...(mode ? { command: mode.command } : {}),
     drainAudioEvents() { return audioEvents.splice(0); },
     update(dt) {
       if (state.status !== 'playing' || state.paused || !valid(dt) || dt <= 0) return;
@@ -786,6 +799,7 @@ function makeEngine(state) {
       return ok(`${spell.name}!`);
     },
     start() {
+      if (mode) return mode.command({ type: 'start' });
       if (state.status !== 'preparation') return fail('The battle has already begun.');
       updateEconomy(0);
       state.status = 'playing'; state.nextWave = 0; wave();
@@ -798,7 +812,7 @@ function makeEngine(state) {
   };
 }
 
-export function restoreGame(json) {
+export function restoreGame(json, rules = null) {
   let s;
   try { s = typeof json === 'string' ? JSON.parse(json) : structuredClone(json); } catch { throw new Error('This save is not valid JSON.'); }
   const reject = () => { throw new Error('This save is incompatible or damaged. Start a new campaign.'); };
@@ -955,5 +969,7 @@ export function restoreGame(json) {
   s.enemy.nextIncome = s.nextIncome;
   s.mineCooldown ??= 0;
   s.enemy.mineCooldown ??= 0;
-  return makeEngine(s);
+  if (rules) rules.validate(s);
+  else if (s.muster !== undefined) reject();
+  return makeEngine(s, rules);
 }

@@ -6,7 +6,13 @@ A hall of browser games. The first campaign is an idle clicker / continuous base
 
 The home page lists every game. Clickstrike lives at [games/clickstrike](https://krondoggy.github.io/Clickstrike/games/clickstrike/). **Castle Strike** (Direct Strike-style roster tug-of-war) lives at [games/castlestrike](https://krondoggy.github.io/Clickstrike/games/castlestrike/).
 
-## Castle Strike
+## Castle Strike | The King's Crossing
+
+[Play the standalone skirmish](https://krondoggy.github.io/Clickstrike/games/castlestrike/skirmish/) against the AI. Place training buildings, link neighboring plots and decide when to send your reserves across the bridge. The skirmish has its own menu and save slot. The hall also offers the original roster campaign as Castle Strike Classic. See the [skirmish guide](games/castlestrike/skirmish/README.md) for controls and play tips.
+
+Run `npm start` and open the skirmish address it prints. For an offline copy, run `npm install` once, then `npm run build:castle`. Open `dist/Castle-Strike.html` directly in your browser.
+
+## Castle Strike | Original campaign
 
 **Castle Strike 2.0** is a fantasy army-building auto-battler inspired by Warcraft III **Direct Strike**. Choose the **Dawn Alliance**, **Ironclad Horde**, or **Hollow Covenant**, build a permanent army, and arrange its formation before sending it across a fully 3D battlefield. Fresh armies deploy every 25 seconds while survivors continue fighting. Destroy the opposing castle to win a single-player match against the AI.
 
