@@ -10,7 +10,7 @@ const browser = await chromium.launch({
   ...(process.env.BROWSER_EXECUTABLE ? { executablePath: process.env.BROWSER_EXECUTABLE } : { channel: 'chrome' }),
   args: ['--enable-webgl', '--ignore-gpu-blocklist', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
 });
-const url = new URL('../../../dist/Castle-Strike.html', import.meta.url).href;
+const url = new URL('../../../dist/Castle-Strike-Duel.html', import.meta.url).href;
 const errors = [];
 
 function observe(page) {

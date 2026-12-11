@@ -1,0 +1,112 @@
+// Run after npm run build:castle. Exercise the real offline bundles with no network.
+import assert from 'node:assert/strict';
+import { pathToFileURL } from 'node:url';
+import { KEY } from '../skirmish/lineup.js';
+import { SAVE_KEY as DUEL } from '../skirmish/muster.js';
+
+const modulePath=process.env.PLAYWRIGHT_MODULE;
+const {chromium}=await import(modulePath?pathToFileURL(modulePath).href:'playwright');
+const browser=await chromium.launch({
+  headless:true,
+  ...(process.env.BROWSER_EXECUTABLE?{executablePath:process.env.BROWSER_EXECUTABLE}:{channel:'chrome'}),
+  args:['--enable-webgl','--ignore-gpu-blocklist','--use-angle=swiftshader','--enable-unsafe-swiftshader'],
+});
+const url=new URL('../../../dist/Castle-Strike.html',import.meta.url).href;
+const errors=[];
+async function launch(width,height,touch=false){
+  const page=await browser.newPage({viewport:{width,height},offline:true,hasTouch:touch,isMobile:touch});
+  page.setDefaultTimeout(25000);
+  page.on('pageerror',e=>errors.push(e.message));
+  page.on('request',r=>{if(/^https?:/.test(r.url()))errors.push('External request '+r.url());});
+  await page.goto(url);
+  await page.waitForFunction(()=>!!window.castleStrike);
+  return page;
+}
+async function checkField(page){
+  await page.waitForFunction(()=>castleStrike.battlefield?.renderer?.info.render.frame>1&&!castleStrike.battlefield.cameraTarget);
+  const covered=await page.evaluate(()=>{
+    const boxes=[...document.querySelectorAll('#board button,#march,#mines button')];
+    return boxes.filter(b=>{
+      const r=b.getBoundingClientRect();
+      return !r.width||!r.height||!b.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+    }).map(b=>b.outerHTML.slice(0,90));
+  });
+  assert.deepEqual(covered,[]);
+}
+const cell=n=>'[data-cell="'+n+'"]';
+try {
+  const page=await launch(1440,900);
+  const click=s=>page.locator(s).click();
+  await page.evaluate(key=>localStorage.setItem(key,'duel-save'),DUEL);
+  await click('#menu .help');
+  await click('#guide .gold');
+  await click('#new');
+  await checkField(page);
+  assert.equal(await page.locator('#roster .troop').count(),9);
+  assert.equal(await page.locator('#board button').count(),15);
+  assert.ok(await page.locator('#march').isDisabled());
+  await click('[data-site="0"]');
+  assert.equal(await page.locator('#gold').textContent(),'180');
+  await click('[data-mine="0"]');
+  await click('[data-unit=footman]');
+  await click(cell(9));
+  await click('[data-unit=archer]');
+  await click(cell(6));
+  assert.ok(await page.locator(cell(6)+'.covered').isVisible());
+  await page.locator(cell(6)).dragTo(page.locator(cell(1)));
+  assert.ok(await page.locator(cell(1)+'.occupied').isVisible());
+  await click(cell(1));
+  await click(cell(6));
+  await click(cell(9));
+  await click('#rank');
+  assert.ok(await page.evaluate(async()=>{
+    const audio=castleStrike.audio;
+    await audio.effectsReady;
+    return audio.enabled && audio.effectBuffers.size>=20 && !audio.effectErrors.length;
+  }));
+  await click('#march');
+  await page.waitForFunction(()=>new Set(castleStrike.state.units.map(u=>u.commander)).size===6);
+  await page.evaluate(()=>castleStrike.game.update(24));
+  await page.waitForFunction(()=>castleStrike.state.wave>=2);
+  await click('#pause');
+  await page.waitForSelector('#break');
+  const tick=await page.evaluate(()=>castleStrike.state.muster.tick);
+  await page.keyboard.press('f');
+  await checkField(page);
+  await click(cell(6));
+  await click(cell(2));
+  await click('#home');
+  await page.reload();
+  await page.waitForSelector('#continue');
+  assert.equal(await page.evaluate(()=>castleStrike.state.muster.tick),tick);
+  assert.equal(await page.evaluate(()=>castleStrike.state.muster.leaders[0].slots[2].id),'archer');
+  assert.equal(await page.evaluate(key=>localStorage.getItem(key),DUEL),'duel-save');
+  await click('#continue');
+  await page.evaluate(()=>{for(const b of castleStrike.state.structures)if(b.team==='enemy')b.hp=0;});
+  await page.waitForSelector('#result[open]');
+  assert.equal(await page.evaluate(key=>localStorage.getItem(key),KEY),null);
+  await click('#rematch');
+  await checkField(page);
+  await page.close();
+
+  const phone=await launch(390,844,true);
+  const tap=s=>phone.locator(s).tap();
+  await tap('[data-faction=horde]');
+  await tap('#new');
+  await checkField(phone);
+  await tap('[data-unit=grunt]');
+  await tap(cell(14));
+  await tap('[data-mine="1"]');
+  assert.equal(await phone.locator('#gold').textContent(),'50');
+  await tap('#march');
+  await phone.waitForFunction(()=>castleStrike.state.wave===1);
+  await tap('#march');
+  await phone.setViewportSize({width:375,height:667});
+  await checkField(phone);
+  await tap(cell(14));
+  await tap(cell(4));
+  assert.equal(await phone.evaluate(()=>castleStrike.state.muster.leaders[0].slots[4].id),'grunt');
+  await phone.close();
+  assert.deepEqual(errors,[]);
+  console.log('3v3 desktop and touch checks passed.');
+} finally { await browser.close(); }

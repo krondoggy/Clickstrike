@@ -213,6 +213,23 @@ export function moveTactically(unit, target, context, dt) {
   if (!target || !living(unit) || !(dt > 0) || unit.stunTime > 0 || unit.rootTime > 0) return { distanceMoved: 0 };
   const start = context.positions.get(unit.id) || { x: unit.x, z: unit.z }, goal = context.positions.get(target.id) || target;
   const spec = def(unit), reach = getAttackReach(unit, target), distance = dist(start, goal), direction = forward(unit);
+  // Preserve the player's row and depth on the approach. As soon as this
+  // rank can engage, let normal targeting, flanking and screening take over.
+  if (unit.formed === true) {
+    if (start.x * direction >= -6.5 || distance <= Math.max(reach, 4) || unit.attacks) unit.formed = false;
+    else {
+      const pace = spec.role === 'cavalry' || airborne(unit) || spec.role === 'siege' ? unit.speed : 2.15;
+      const travel = dt * pace * (unit.slowTime > 0 ? 1 - unit.slowAmount : 1);
+      const candidate = { x:start.x + direction * travel, z:start.z + clamp(unit.rankZ - start.z, -travel * .25, travel * .25) };
+      if (sweepClear(unit, candidate, context, nearby(context,start,4.5))) {
+        unit.x = candidate.x; unit.z = candidate.z; unit.heading = Math.PI * direction / 2;
+        unit.action = 'walk'; context.moved.set(unit.id,travel);
+        return { distanceMoved:travel };
+      }
+      // A blocked file breaks ranks so troops can find a path around it.
+      unit.formed = false;
+    }
+  }
   unit.heading = Math.atan2(goal.x - start.x, goal.z - start.z);
   let destination = goal, shouldMove = distance > reach - .06;
   if (unit.watch && distance > reach && (target.kind || direction * target.x > -20)) {

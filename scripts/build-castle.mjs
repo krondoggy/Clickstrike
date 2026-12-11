@@ -10,7 +10,6 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 const castle = path.join(root, 'games/castlestrike');
 const app = path.join(castle, 'skirmish');
 const audio = path.join(root, 'assets/audio/sfx');
-const output = path.join(root, 'dist/Castle-Strike.html');
 
 const clips = {};
 for (const file of (await readdir(audio, { recursive: true })).sort()) {
@@ -20,7 +19,9 @@ for (const file of (await readdir(audio, { recursive: true })).sort()) {
   clips[file.replaceAll('\\','/')] = 'data:audio/' + format + ';base64,' + bytes.toString('base64');
 }
 const common = { absWorkingDir: app, bundle: true, minify: true, write: false, legalComments:'inline', target:'es2022' };
-const code = await build({ ...common, entryPoints:['app.js'], format:'esm', plugins:[{
+async function bundle(html,js,css,file,other,link){
+const output = path.join(root,'dist',file);
+const code = await build({ ...common, entryPoints:[js], format:'esm', plugins:[{
   name:'portable-audio',
   setup(bundler) {
     bundler.onLoad({filter:/[\\/]sound-sources\.js$/}, () => ({
@@ -28,13 +29,17 @@ const code = await build({ ...common, entryPoints:['app.js'], format:'esm', plug
     }));
   },
 }] });
-const style = await build({ ...common, entryPoints:['app.css'], loader:{'.ttf':'dataurl','.png':'dataurl','.svg':'dataurl'} });
+const style = await build({ ...common, entryPoints:[css], loader:{'.ttf':'dataurl','.png':'dataurl','.svg':'dataurl'} });
 const notices = await Promise.all(['LICENSE','games/castlestrike/vendor/THREE-LICENSE.txt','games/castlestrike/assets/CINZEL-LICENSE.txt','games/castlestrike/assets/INTER-LICENSE.txt'].map(file=>readFile(path.join(root,file),'utf8')));
 const credits = (await readFile(path.join(audio,'credits.html'),'utf8')).split('<main>')[1].split('<p><small>')[0];
-const page = (await readFile(path.join(app,'index.html'),'utf8'))
-  .replace('<link rel="stylesheet" href="app.css">', () => '<style>'+style.outputFiles[0].text+'</style>')
-  .replace('<script type="module" src="app.js"></script>', () => '<script type="module">'+code.outputFiles[0].text.replace(/<\/script/gi,'<\\/script')+'</script>')
+const page = (await readFile(path.join(app,html),'utf8'))
+  .replace('href="'+other+'"','href="'+link+'"')
+  .replace('<link rel="stylesheet" href="'+css+'">', () => '<style>'+style.outputFiles[0].text+'</style>')
+  .replace('<script type="module" src="'+js+'"></script>', () => '<script type="module">'+code.outputFiles[0].text.replace(/<\/script/gi,'<\\/script')+'</script>')
   .replace('<!-- licenses -->', () => credits+'<pre>'+notices.join('\n\n').replaceAll('&','&amp;').replaceAll('<','&lt;')+'</pre>');
 await mkdir(path.dirname(output), {recursive:true});
 await writeFile(output, page);
 console.log('Built '+output+' ('+(Buffer.byteLength(page)/1048576).toFixed(1)+' MiB)');
+}
+await bundle('index.html','war.js','teams.css','Castle-Strike.html','duel.html','Castle-Strike-Duel.html');
+await bundle('duel.html','app.js','app.css','Castle-Strike-Duel.html','index.html','Castle-Strike.html');

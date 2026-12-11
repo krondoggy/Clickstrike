@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#10161d">
+  <title>Castle Strike • The King's Crossing</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <main id="arena">
+    <header class="top">
+      <button id="home" class="icon" title="Main menu" aria-label="Main menu" data-icon="menu"></button>
+      <div class="side" id="player"></div>
+      <div class="time">
+        <button class="icon" id="pause" aria-label="Pause" title="Pause (Space)" data-icon="pause"></button>
+        <strong id="clock">00:00</strong>
+        <button class="icon" id="speed" title="Change speed" aria-label="Change speed">1×</button>
+      </div>
+      <div class="side" id="enemy"></div>
+      <button class="icon sound" aria-label="Sound" title="Toggle sound"></button>
+    </header>
+    <section id="field" aria-label="Battlefield">
+      <div id="crossing"><span class="gem"></span><strong id="owner">King’s Crossing</strong><div class="track"><i id="influence"></i></div></div>
+      <div id="brief"><b>Prepare your stronghold</b><span>Choose a plot below, then build. Your buildings train troops automatically.</span></div>
+      <div class="tools">
+        <button class="icon" data-camera="in" aria-label="Zoom in" title="Zoom in">+</button>
+        <button class="icon" data-camera="out" aria-label="Zoom out" title="Zoom out">−</button>
+        <button class="icon" data-camera="center" data-icon="focus" aria-label="Center battlefield" title="Center battlefield"></button>
+        <button class="icon help" title="How to play" aria-label="How to play">?</button>
+      </div>
+      <div id="message" role="status" hidden></div>
+      <div id="inspection" hidden></div>
+      <div id="report" hidden></div>
+      <div id="break" hidden><h2>Battle paused</h2><button id="resume" class="gold">Resume</button></div>
+    </section>
+    <section id="deck" aria-label="Command area">
+      <section class="base">
+        <div class="row"><h2>Stronghold</h2><span class="funds"><i class="coin"></i><b id="gold">240</b><small id="pay"></small></span></div>
+        <div class="columns"><span>Rear</span><span>Center</span><span>Gate</span></div>
+        <div id="plots"></div>
+      </section>
+      <section id="catalogue">
+        <div class="row"><h2 id="catalogue-title">Construction</h2><small id="plot-bonus"></small></div>
+        <div id="options"></div>
+        <div id="explain"></div>
+      </section>
+      <section class="gate">
+        <div class="row"><h2>Reserves <b id="ready">0</b></h2><button id="watch" title="Once per match after a tower falls. Call four guards to defend home for 26s.">Call the Watch</button></div>
+        <div id="reserves"></div>
+        <div id="escort"></div>
+        <button class="gold" id="march">Begin battle</button>
+      </section>
+    </section>
+  </main>
+  <section id="menu" aria-label="Skirmish setup">
+    <div class="hero left"></div><div class="hero right"></div>
+    <div class="corner"><button class="icon help" aria-label="How to play" title="How to play">?</button><button class="icon sound" aria-label="Sound" title="Toggle sound"></button></div>
+    <div class="setup">
+      <div class="overline"><i></i><span data-icon="castle"></span><i></i></div>
+      <h1>Castle <em>Strike</em></h1>
+      <div class="subtitle">The King’s Crossing</div>
+      <button id="continue" class="gold" hidden>Continue</button>
+      <div class="prompt">Choose your faction</div>
+      <div class="choices">
+        <button data-faction="alliance" aria-pressed="true"><i class="crest alliance"></i><b>Dawn Alliance</b><span>Shield walls, healing and longbows</span></button>
+        <button data-faction="horde" aria-pressed="false"><i class="crest horde"></i><b>Ironclad Horde</b><span>Fast raids, poison and brute force</span></button>
+      </div>
+      <div class="difficulty" aria-label="AI difficulty"><small>Opponent</small><button data-level="easy">Easy</button><button data-level="normal" aria-pressed="true">Normal</button><button data-level="hard">Hard</button></div>
+      <button class="gold" id="new"><span data-icon="battle"></span> New skirmish</button>
+      <p class="tip" id="tip">Build your stronghold. Time your march. Break their castle.</p>
+    </div>
+    <footer><a style="pointer-events:auto;color:inherit" href="index.html">3v3 · Formations</a><button id="credits-button">Credits</button></footer>
+  </section>
+  <dialog id="guide">
+    <form method="dialog"><button class="icon close" aria-label="Close">×</button>
+    <div class="eyebrow">Field guide</div><h2>How to play</h2>
+    <p>Destroy the opposing castle. Choose an empty plot, then a building. A Barracks next to a Range is a strong opening. Start the battle when ready.</p>
+    <h3>Build in pairs</h3>
+    <p>Place a frontline building beside a backline building, horizontally or vertically. Both train 15% faster. This bonus applies once. Rear plots hold three troops. Other plots hold two. Each occupied gate plot strengthens its tower’s attacks by 25%.</p>
+    <h3>Time your march</h3>
+    <p>Full buildings stop training. March sends every reserve and reopens after six seconds. Send at least four troops including a frontline fighter and a ranged or siege unit to give each frontline fighter a 100-point shield for 22 seconds.</p>
+    <h3>Read the battle</h3>
+    <p>Both castles send guards and earn 50 gold every ten seconds. Holding the bridge earns five extra gold. Inspect fighters by tapping them. Use the enemy report to plan counters. Your opponent uses the same rules.</p>
+    <p>After marching, select an empty building to refit it. Use Drill for faster training or Veterans for stronger troops. Call the Watch once after losing a tower. Four guards defend home for 26 seconds. At twelve minutes both castles start losing health.</p>
+    <p class="tip">M to march · Space to pause · 1–6 to choose a plot · Scroll to zoom · Right-drag or swipe to pan</p>
+    <button class="gold">Understood</button></form>
+  </dialog>
+  <dialog id="result">
+    <div class="eyebrow">The King’s Crossing</div><h2 id="outcome"></h2><p id="reason"></p>
+    <div id="numbers"></div>
+    <button class="gold" id="rematch">Rematch</button><button id="back">Main menu</button>
+  </dialog>
+  <dialog id="confirm"><form method="dialog"><h2 id="question"></h2><p id="consequence"></p><button class="gold" value="yes" id="accept"></button><button value="no">Cancel</button></form></dialog>
+  <dialog id="credits"><form method="dialog"><button class="icon close" aria-label="Close">×</button><h2>Castle Strike</h2>
+    <p>Built with Three.js · Cinzel and Inter typefaces</p>
+    <div id="notices"><!-- licenses --></div>
+  </form></dialog>
+  <noscript>Enable JavaScript to play Castle Strike.</noscript>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
