@@ -48,7 +48,7 @@
         <div id="mines"><button data-mine="0"></button><button data-mine="1"></button></div>
       </aside>
       <section id="line">
-        <header><h2 id="line-title">Recruit troops</h2><span id="line-tip"></span></header>
+        <header><h2 id="line-title">Recruit troops</h2><span id="line-tip"></span><button class="codex" aria-label="Open unit guide">Units</button></header>
         <div id="roster"></div>
         <div id="details" hidden></div>
       </section>
@@ -65,31 +65,40 @@
     </section>
   </main>
   <section id="menu" aria-label="Skirmish setup">
-    <div class="hero left"></div><div class="hero right"></div>
     <div class="corner"><button class="icon help" aria-label="How to play" title="How to play">?</button><button class="icon sound" aria-label="Sound" title="Toggle sound"></button></div>
     <div class="setup">
-      <div class="overline"><i></i><span data-icon="castle"></span><i></i></div>
       <h1>Castle <em>Strike</em></h1>
       <div class="subtitle">The King’s Crossing</div>
       <div class="versus"><i></i> 3 vs 3 · Two AI allies <i></i></div>
       <button id="continue" class="gold" hidden>Continue</button>
       <div class="prompt">Choose your faction</div>
-      <div class="choices">
-        <button data-faction="alliance" aria-pressed="true"><i class="crest alliance"></i><b>Dawn Alliance</b><span>Shield walls, healing and longbows</span></button>
-        <button data-faction="horde" aria-pressed="false"><i class="crest horde"></i><b>Ironclad Horde</b><span>Fast raids, poison and brute force</span></button>
+      <div class="choices" aria-label="Factions"></div>
+      <div class="trait"><div id="trait" aria-live="polite"></div><button class="codex">Unit guide</button></div>
+      <div class="allies">
+        <label>Rowan<select id="ally1" aria-label="Rowan’s faction"></select></label>
+        <label>Vale<select id="ally2" aria-label="Vale’s faction"></select></label>
       </div>
       <div class="difficulty" aria-label="AI difficulty"><small>Opponent</small><button data-level="easy">Easy</button><button data-level="normal" aria-pressed="true">Normal</button><button data-level="hard">Hard</button></div>
       <button class="gold" id="new"><span data-icon="battle"></span> New 3v3 skirmish</button>
-      <p class="tip" id="tip">One castle. Four towers. Take turns marching with your allies.</p>
+      <p class="tip" id="tip">Auto gives your team one of each faction. Pick an ally’s faction to override it.</p>
     </div>
     <footer><a href="duel.html">1v1 · Manual March</a><button id="credits-button">Credits</button></footer>
   </section>
+  <dialog id="codex" aria-labelledby="codex-title">
+    <form method="dialog"><button class="icon close" aria-label="Close unit guide">×</button></form>
+    <div class="eyebrow">The King's Crossing</div><h2 id="codex-title">Unit guide</h2>
+    <div id="book-tabs"></div><p id="book-trait"></p>
+    <div class="book-body"><div id="book-units"></div><div id="book-entry" aria-live="polite"></div></div>
+  </dialog>
   <dialog id="guide">
     <form method="dialog"><button class="icon close" aria-label="Close">×</button>
     <div class="eyebrow">Field guide</div><h2>How to play</h2>
     <p>Three commanders defend one castle on each side of the crossing. Break through two forward towers and two inner towers to destroy the enemy castle.</p>
     <h3>Set your line</h3>
-    <p>Choose a troop card, then tap a square. The enemy is to your right. Drag troops or tap two squares to move or swap them. Place infantry ahead of ranged, support or siege troops in the same row to grant them 70 shield for 30 seconds. Riders and flyers can outpace the line.</p>
+    <p>Choose a troop card, then tap a square. The enemy is to your right. Drag troops or tap two squares to move or swap them. Open Units to see abilities, attack types and counters.</p>
+    <h3>Mix your armies</h3>
+    <p>Each commander leads a faction. Auto fills missing factions on your team. You can also choose Rowan’s and Vale’s armies before battle, including duplicates.</p>
+    <div id="guide-factions"></div>
     <h3>Take turns</h3>
     <p>You face Magnus first. After 35 seconds, Rowan faces Rook. Vale and Ash follow 35 seconds later. Your formation deploys again at 1:45. Survivors keep fighting alongside the next army.</p>
     <p>Full map shows all three allied camps. These are safe places to plan. Enemy formations stay hidden until they march. Each commander has a separate treasury.</p>

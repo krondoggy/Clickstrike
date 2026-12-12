@@ -1,10 +1,11 @@
 import { WarField } from './theatre.js';
 import { SkirmishAudio } from './score.js';
-import { FACTIONS, UNIT_MAP, UNITS } from '../src/data.js';
+import { ARMIES, CARDS as UNIT_MAP, FACTION, pack, profile } from './armies.js';
+import { initBook, portrait, factionButton, card, description } from './cards.js';
 import { getUnitStats } from '../src/unit-stats.js';
 import {
   KEY as SAVE_KEY, SIDES, NAMES, COLORS, MINES, TROOPS, WAVE, teams, resume, covered, price, unlock,
-  CAMPS, KEEP_X, FILE_SPACING, ROW_SPACING, nextPair, timeToTurn, strength, upgrade, refund, minePrice, contested, earnings, timeToWave, timeToPay,
+  CAMPS, KEEP_X, FILE_SPACING, ROW_SPACING, nextPair, timeToTurn, factionOf, upgrade, refund, minePrice, contested, earnings, timeToWave, timeToPay,
 } from './lineup.js';
 
 const $ = id => document.getElementById(id);
@@ -22,13 +23,7 @@ const icon = id => '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+paths
 all('[data-icon]').forEach(el => el.innerHTML = icon(el.dataset.icon));
 const fmt = n => Math.ceil(n).toLocaleString('en-US');
 const clock = t => [Math.floor(t/60),Math.floor(t%60)].map(v=>String(v).padStart(2,'0')).join(':');
-const name = faction => FACTIONS.find(f => f.id === faction).name;
-const role = unit => unit.id==='archer' ? 'Deals 35% more damage to flying units. Place behind infantry.' :
-  unit.id==='spearman' ? 'Deals 55% more damage to cavalry. Hold the line against riders.' :
-  unit.id==='headhunter' ? 'Poisons a target for 5 damage each second for 5 seconds. Another hit refreshes the effect.' :
-  unit.abilityDescription;
-const portraits = Object.fromEntries(FACTIONS.flatMap(f => UNITS.filter(u=>u.faction===f.id).map((u,i) =>
-  [u.id, 'class="art '+u.faction+'" style="background-position:'+(i%3*50)+'% '+(Math.floor(i/3)*50)+'%"'])));
+const name = f=>ARMIES[f].name;
 const read = key => { try { return localStorage.getItem(key); } catch { return null; } };
 let sound = read(SAVE_KEY+'-sound') !== 'off';
 const audio = new SkirmishAudio({sound, music:false, masterVolume:.6});
@@ -78,10 +73,24 @@ function confirmAction(title, detail, label, callback) {
 all('.help').forEach(b=>b.onclick=()=>show($('guide')));
 $('credits-button').onclick=()=>show($('credits'));
 if (!$('notices').textContent.trim()) $('notices').innerHTML = '<a href="../../../assets/audio/sfx/credits.html" target="_blank" rel="noopener">Sound credits</a>';
+const book=initBook(show);
+all('.codex').forEach(b=>b.onclick=()=>{
+  if(menuOpen())book(faction);
+  else book(game.state.faction,recruit||me()[selected]?.id,nextTurnWave(game.state));
+});
+const nextTurnWave=s=>s.wave+(3-s.wave%3)%3+1;
+$('menu').querySelector('.choices').innerHTML=FACTION.map(factionButton).join('');
+$('guide-factions').innerHTML=Object.values(ARMIES).map(a=>'<p><b>'+a.name+'</b> · '+a.effect+'</p>').join('');
+const allyInputs=[$('ally1'),$('ally2')];
+for(const select of allyInputs)select.innerHTML='<option value="">Auto</option>'+FACTION.map(f=>'<option value="'+f+'">'+name(f)+'</option>').join('');
 function preferences() {
+  $('menu').dataset.house=faction;
+  const a=ARMIES[faction];
+  $('trait').innerHTML='<b>'+a.trait+'</b> · '+a.effect;
   all('[data-faction]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.faction===faction));
   all('[data-level]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.level===difficulty));
 }
+preferences();
 all('[data-faction]').forEach(b=>b.onclick=()=>{faction=b.dataset.faction; preferences(); audio.play('select');});
 all('[data-level]').forEach(b=>b.onclick=()=>{difficulty=b.dataset.level; preferences(); audio.play('select');});
 function menu() {
@@ -91,16 +100,13 @@ function menu() {
     $('continue').hidden = false;
     $('continue').textContent = 'Continue · '+clock(game.state.time);
     faction = game.state.faction; difficulty = game.state.difficulty;
+    allyInputs.forEach((select,i)=>{select.value=game.state.muster.picks?.[i]||'';});
     preferences();
   } else $('continue').hidden = true;
   $('menu').hidden = false; $('arena').inert = true;
   audio.setActivity({paused:true});
 }
 const me = ()=>game.state.muster.leaders[0].slots;
-const short={footman:'Dawnshield',archer:'Ranger',spearman:'Pikeman',knight:'Cavalier',priest:'Lightkeeper',mage:'Arcanist',
-  ballista:'Ballista',gryphon:'Stormwing',paladin:'Aldric',grunt:'Ironhide',headhunter:'Hunter',raider:'Warg Rider',shaman:'Stormcaller',
-  ironmaw:'Ironmaw',demolisher:'Demolisher',tauren:'Earthshaker',wyvern:'Plaguewing',blademaster:'Korr'};
-const roles={frontline:'Infantry',ranged:'Ranged',cavalry:'Cavalry',support:'Support',magic:'Magic',siege:'Siege',flying:'Flying',hero:'Hero'};
 const glyphs={
  hp:'M12 21 3 12C-2 5 7 0 12 7 17 0 26 5 21 12Z',
  hit:'M4 20l4-4m-4-4 8 8m-5-7L17 3l4-1-1 5-10 10',
@@ -137,21 +143,18 @@ function enter(match){
   }
   field.selected=null;field.embers=[];field.resize();
   field.view(s.status==='preparation',true,s.status!=='preparation'&&field.viewWidth>=700);
+  $('arena').dataset.house=s.faction;
   for(const team of SIDES){
     const f=team==='player'?s.faction:s.enemyFaction;
-    $(team).innerHTML='<i class="crest '+f+'"></i><div><div class="row"><b>'+name(f)+'</b><span class="hp"></span></div><div class="track"><i></i></div><small></small></div>';
+    $(team).innerHTML='<i class="crest '+f+'"></i><div><div class="row"><b>'+(team==='player'?'West keep':'East keep')+'</b><span class="hp"></span></div><div class="track"><i></i></div><small></small></div>';
   }
-  $('roster').innerHTML=TROOPS[s.faction].map((d,i)=>
-    '<button class="troop '+(d.hero?'champion':d.role)+'" data-unit="'+d.id+'" aria-label="Recruit '+d.name+' for '+price(d.id)+' gold">'+
-    '<div class="portrait"><i '+portraits[d.id]+'></i><kbd>'+(i+1)+'</kbd><span>'+roles[d.role]+'</span></div>'+
-    '<b>'+short[d.id]+'</b><div class="stats">'+glyph('hp')+fmt(Math.round(d.hp*strength(s.faction)))+' '+glyph('hit')+fmt(Math.round(d.damage*strength(s.faction)))+'</div>'+
-    '<div class="purchase"></div></button>').join('');
+  $('roster').innerHTML=TROOPS[s.faction].map(card).join('');
   previous=performance.now();lastSave=previous;
   updateHud();field.draw(s,0);layout();save();
 }
-function fresh(seed = crypto.getRandomValues(new Uint32Array(1))[0]) {
+function fresh(seed = crypto.getRandomValues(new Uint32Array(1))[0],allies=allyInputs.map(el=>el.value)) {
   audio.play('recruit');
-  enter(teams({faction,difficulty,seed}));
+  enter(teams({faction,difficulty,seed,allies}));
 }
 $('new').onclick=()=>{
   if (game && !finished) confirmAction('Start over?', 'Your current skirmish will be replaced.', 'New skirmish',()=>fresh());
@@ -161,7 +164,7 @@ $('continue').onclick=()=>{if(game.state.paused)game.togglePause();enter(game);}
 $('home').onclick=menu;
 $('rematch').onclick=()=>{
   $('result').close(); faction=game.state.faction;difficulty=game.state.difficulty;
-  fresh(game.state.muster.seed);
+  fresh(game.state.muster.seed,game.state.muster.picks);
 };
 $('back').onclick=()=>{$('result').close();menu();};
 $('result').oncancel=e=>{e.preventDefault();$('back').click();};
@@ -201,7 +204,7 @@ function pickCard(id){
   const s=game.state;
   const u=UNIT_MAP[id];
   if(unlock(u)>Math.max(1,s.wave)){notify('Available on wave '+unlock(u));return;}
-  if(s.gold<price(id)){notify('Need '+(price(id)-s.gold)+' more gold for '+short[id]+'.');audio.play('deny');return;}
+  if(s.gold<price(id)){notify('Need '+(price(id)-s.gold)+' more gold for '+u.name+'.');audio.play('deny');return;}
   if(!field.editing)setView(true);
   if(u.hero&&me().some(p=>p&&UNIT_MAP[p.id].hero)){notify('You already have a hero.');return;}
   recruit=recruit===id?null:id;selected=null;hover=null;
@@ -220,7 +223,7 @@ $('rank').onclick=()=>order('upgrade',{slot:selected});
 $('dismiss').onclick=()=>{
   const slot=selected;
   if(game.state.status==='preparation')order('sell',{slot});
-  else confirmAction('Dismiss '+short[me()[slot].id]+'?', 'Remove this troop from future waves for '+refund(game.state,me()[slot])+' gold.', 'Dismiss',()=>order('sell',{slot}));
+  else confirmAction('Dismiss '+UNIT_MAP[me()[slot].id].name+'?', 'Remove this troop from future waves for '+refund(game.state,me()[slot])+' gold.', 'Dismiss',()=>order('sell',{slot}));
 };
 all('[data-site],[data-mine]').forEach(b=>b.onclick=()=>order('mine',{site:Number(b.dataset.site??b.dataset.mine)}));
 $('roster').onclick=e=>{const b=e.target.closest('[data-unit]');if(b)pickCard(b.dataset.unit);};
@@ -229,12 +232,12 @@ $('roster').onpointerover=e=>{
   const b=e.target.closest('[data-unit]');hover=b?.dataset.unit||null;details();
 };
 $('roster').onpointerleave=()=>{hover=null;details();};
+$('roster').onfocusin=e=>{if(e.target.matches(':focus-visible')){hover=e.target.dataset.unit;details();}};
+$('roster').onfocusout=()=>{hover=null;details();};
 function details(){
   const box=$('details');box.hidden=!hover;
   if(!hover)return;
-  const d=UNIT_MAP[hover];
-  const range=d.id==='demolisher'?15:d.range;
-  setHTML(box,'<strong>'+d.name+' · '+d.ability+'</strong><span>'+role(d)+'</span><small>Armor '+d.armor+' · Range '+range+' · Attack every '+d.attackSpeed+'s</small>');
+  setHTML(box,'<div class="book-portrait">'+portrait(hover)+'</div>'+description(hover,nextTurnWave(game.state)));
 }
 document.addEventListener('keydown',e=>{
   if(e.repeat||e.ctrlKey||e.altKey||e.metaKey||menuOpen()||activeDialog||finished)return;
@@ -302,7 +305,7 @@ function waveFlash(s){
   const pair=(s.wave-1)%3;
   audio.play('wave');
   const flash=$('wave-flash');
-  flash.textContent='Wave '+s.wave+'   ·   '+NAMES[pair]+' vs '+NAMES[pair+3];
+  flash.textContent='Wave '+s.wave+'   ·   '+NAMES[pair]+' ('+name(factionOf(s,pair))+') vs '+NAMES[pair+3]+' ('+name(factionOf(s,pair+3))+')';
   flash.hidden=false; clearTimeout(flashTimer);flashTimer=setTimeout(()=>flash.hidden=true,2350);
 }
 function formation(s){
@@ -310,25 +313,30 @@ function formation(s){
   const p=slots[selected],def=UNIT_MAP[p?.id||recruit];
   const total=units.length,prep=s.status==='preparation';
   const count=slots.filter((_,i)=>covered(slots,i)).length;
-  changeText('line-title',def?def.name:'Recruit troops');
+  const paired=slots.filter((_,i)=>pack(slots,i)).length;
+  const army=ARMIES[s.faction];
+  changeText('line-title',def?def.name:army.name);
   changeText('line-tip',recruit?'Tap an open square to deploy':p?'Tap a square to move or swap · Rank '+p.rank:
-    !total?'Choose a card, then place the troop on the field':count?count+' protected · '+total+'/15 deployed':'Put infantry ahead of ranged troops in the same row');
+    !total?'Choose a card, then place the troop on the field':count?count+' protected · '+total+'/15 deployed':paired?paired+' in packs · +15% attack speed':army.tip);
   changeText('map-view',edit||!field.overview?'Full map':prep?'My camp':'Bridge view');
   changeText('preview-label',recruit&&field.viewWidth<=960?def.ability+' · Tap a square':prep?'Your camp   ·   Front line to the right  ›':(s.paused?'Paused':'Battle in progress')+'   ·   You march in '+clock(Math.ceil(timeToTurn(s))));
   $('board').classList.toggle('placing',!!recruit||!!p);
   slots.forEach((unit,j)=>{
     const cell=$('board').children[j],mini=$('mini').children[j];
     const label='Row '+(1+Math.floor(j/5))+', column '+(1+j%5)+', '+(unit?UNIT_MAP[unit.id].name+' rank '+unit.rank:'empty');
-    const shield=covered(slots,j);
-    const tags=(unit?' occupied':'')+(j===selected?' active':'')+(shield?' covered':'');
+    const shield=covered(slots,j),hasPack=pack(slots,j);
+    const tags=(unit?' occupied':'')+(j===selected?' active':'')+(shield?' covered':hasPack?' paired':'');
     for(const b of [cell,mini]){
-      b.className='square'+tags;b.title=label+(shield?' · 70 shield':'');b.setAttribute('aria-label',b.title);
+      b.className='square'+tags;b.title=label+(shield?' · 70 shield':hasPack?' · +15% attack speed':'');b.setAttribute('aria-label',b.title);
     }
-    setHTML(cell,unit?(shield?glyph('shield'):'')+(unit.rank>1?'<b>'+('★'.repeat(unit.rank))+'</b>':''):'<span>+</span>');
-    setHTML(mini,unit?'<i '+portraits[unit.id]+'></i>':'');
+    setHTML(cell,unit?(shield?glyph('shield'):hasPack?glyph('rank'):'')+(unit.rank>1?'<b>'+('★'.repeat(unit.rank))+'</b>':''):'<span>+</span>');
+    setHTML(mini,unit?portrait(unit.id):'');
   });
   for(const card of $('roster').children){
     const u=UNIT_MAP[card.dataset.unit],lock=unlock(u)>Math.max(1,s.wave),max=u.hero&&units.some(p=>p.id===u.id);
+    const stats=profile(u.id,1,nextTurnWave(s));
+    setHTML(card.querySelector('.stats'),glyph('hp')+fmt(stats.maxHp)+' '+glyph('hit')+fmt(stats.damage));
+    card.classList.toggle('locked',lock||!!max);
     card.classList.toggle('poor',s.gold<price(u.id)||lock||!!max);
     card.setAttribute('aria-pressed',recruit===u.id);
     setHTML(card.querySelector('.purchase'),max?'Recruited':lock?'Wave '+unlock(u):'<i class="coin"></i>'+price(u.id));
@@ -387,13 +395,15 @@ function updateHud(){
       [0,1,2].map(n=>{
         const i=k*3+n;
         const count=prep?(k?'':leaders[i].slots.filter(Boolean).length):counts[i];
-        return '<span class="'+(n===pair?'next':'')+'" style="--banner:'+COLORS[i]+'">'+NAMES[i]+' '+count+'</span>';
+        const known=!k||leaders[i].sent>0;
+        const title=known?name(leaders[i].faction):'Unrevealed';
+        return '<span title="'+NAMES[i]+' · '+title+'" class="'+(n===pair?'next':'')+'" style="--banner:'+COLORS[i]+'">'+NAMES[i]+' '+count+'</span>';
       }).join(''));
   }
   for(const [i,camp] of Array.from($('camps').children).entries()){
     camp.style.setProperty('--banner',COLORS[i]);
     camp.classList.toggle('next',i===pair);
-    setHTML(camp,NAMES[i]+' <small>'+(prep?leaders[i].slots.filter(Boolean).length+' / 15':clock(Math.ceil(timeToTurn(s,i))))+'</small>');
+    setHTML(camp,'<i class="crest '+factionOf(s,i)+'"></i>'+NAMES[i]+' <small>'+(prep?leaders[i].slots.filter(Boolean).length+' / 15':clock(Math.ceil(timeToTurn(s,i))))+'</small>');
   }
   $('crossing').querySelector('.track').hidden=prep;
   changeText('owner',prep?'3 vs 3  ·  King’s Crossing':'Wave '+s.wave+' · '+(s.control>.7?'Allies +4 gold':s.control<-.7?'Enemy +4 gold':'Bridge contested'));
@@ -402,7 +412,7 @@ function updateHud(){
   $('inspection').hidden=!live||field.editing;
   if(live){
     const stats=getUnitStats(s,live.unitId,{team:live.team,live});
-    setHTML($('inspection'),'<b>'+UNIT_MAP[live.unitId].name+'</b> · '+NAMES[live.commander]+'<br>'+fmt(live.hp)+' / '+fmt(live.maxHp)+' HP · '+fmt(stats.damage)+' ATK'+(live.shield?' · '+fmt(live.shield)+' shield':'')+'<br>'+UNIT_MAP[live.unitId].ability);
+    setHTML($('inspection'),'<b>'+UNIT_MAP[live.unitId].name+'</b> · '+NAMES[live.commander]+' · '+name(factionOf(s,live.commander))+'<br>'+fmt(live.hp)+' / '+fmt(live.maxHp)+' HP · '+fmt(stats.damage)+' ATK'+(live.shield?' · '+fmt(live.shield)+' shield':'')+'<br>'+UNIT_MAP[live.unitId].ability+' · Weak to '+UNIT_MAP[live.unitId].counter.toLowerCase());
   }
   formation(s);layout();
 }

@@ -2,12 +2,117 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { teams, resume, position, previewPosition, covered, earnings, timeToWave, timeToTurn, nextPair } from '../skirmish/lineup.js';
 import { createGame, restoreGame } from '../src/engine.js';
+import { FACTION, TROOPS, CARDS, profile, pack } from '../skirmish/armies.js';
+import { createUnitModel } from '../src/unit-models.js';
 
 const act = (g,type,args={}) => {
   const result=g.command({type,...args});
   assert.equal(result.ok,true,result.message);
 };
 const line = g => g.state.muster.leaders[0].slots;
+test('All three armies have nine distinct profiles, silhouettes and named abilities',()=>{
+  assert.equal(FACTION.length,3);
+  for(const f of FACTION){
+    assert.equal(TROOPS[f].length,9);
+    assert.ok(TROOPS[f].every(d=>d.faction===f&&d.text&&d.counter&&d.cost>0));
+    assert.equal(TROOPS[f].filter(d=>d.hero).length,1);
+    assert.ok(TROOPS[f].some(d=>d.canHitAir&&d.cost<=150));
+    for(const d of TROOPS[f]){
+      const m=createUnitModel(d.model);
+      if(d.role==='siege')assert.equal(m.userData.type,'siege');
+      assert.ok(m.children.every(c=>c.geometry.attributes.position.array.every(Number.isFinite)));
+    }
+  }
+  for(const key of ['id','name','model','ability'])assert.equal(new Set(Object.values(CARDS).map(d=>d[key])).size,27);
+});
+test('Each mixed commander fields their own faction, including custom picks and duplicate allies',()=>{
+  for(const faction of FACTION){
+    const g=teams({faction,seed:103}),s=g.state;
+    const fs=s.muster.leaders.map(l=>l.faction);
+    for(const start of [0,3])assert.deepEqual(new Set(fs.slice(start,start+3)),new Set(FACTION));
+    assert.equal(g.command({type:'recruit',slot:4,id:TROOPS[fs[1]][0].id}).ok,false);
+    act(g,'recruit',{id:TROOPS[faction][0].id,slot:4});act(g,'start');
+    for(const step of [0,35,35]){
+      g.update(step);
+      assert.ok(s.units.every(u=>CARDS[u.unitId].faction===fs[u.commander]));
+      assert.equal(resume(g.serialize()).serialize(),g.serialize());
+    }
+    const changed=JSON.parse(g.serialize());
+    changed.units[0].unitId=TROOPS[FACTION.find(f=>f!==CARDS[changed.units[0].unitId].faction)][0].id;
+    assert.throws(()=>resume(changed));
+  }
+  const g=teams({faction:'undead',allies:['undead','horde']});
+  assert.deepEqual(resume(g.serialize()).state.muster.leaders.slice(0,3).map(l=>l.faction),['undead','undead','horde']);
+});
+test('Cinderclan flank pairs trade shielding for attack speed at deployment',()=>{
+  const g=teams({faction:'horde'});
+  act(g,'recruit',{id:'grunt',slot:4});
+  act(g,'recruit',{id:'headhunter',slot:1});
+  assert.ok(pack(line(g),1)&&pack(line(g),4));
+  assert.equal(covered(line(g),1),false);
+  act(g,'move',{slot:1,to:6});
+  assert.equal(pack(line(g),4),false);
+  act(g,'move',{slot:6,to:1});
+  act(g,'start');
+  for(const u of g.state.units.filter(u=>u.commander===0)){
+    assert.equal(u.attackSpeed,CARDS[u.unitId].attackSpeed/1.15);
+    assert.equal(u.shield,0);
+  }
+});
+test('Veilbound summons inherit commander ownership and remain valid after losing their caster',()=>{
+  const g=teams({faction:'undead'});
+  act(g,'recruit',{id:'necromancer',slot:6});
+  act(g,'recruit',{id:'skeleton',slot:9});
+  act(g,'start');
+  for(let i=0;i<35&&!g.state.units.some(u=>u.summonedBy);i++)g.update(1);
+  const raised=g.state.units.filter(u=>u.summonedBy&&u.commander===0);
+  assert.equal(raised.length,2);
+  assert.ok(raised.every(u=>u.unitId==='skeleton'&&u.slot===6&&!u.formed));
+  g.state.units=g.state.units.filter(u=>u.id!==raised[0].summonedBy);
+  const copy=resume(g.serialize());
+  copy.update(24);
+  assert.ok(raised.every(u=>!copy.state.units.some(v=>u.id===v.id)));
+});
+test('A final Veilbound death heals nearby allies once. Summons and revivals give no heal',()=>{
+  for(const kind of ['death','revival','summon']){
+    const g=teams({faction:'undead'});
+    act(g,'recruit',{id:'skeleton',slot:9});
+    act(g,'recruit',{id:'ghoul',slot:8});act(g,'start');
+    const [guard,ally]=g.state.units.filter(u=>u.commander===0);
+    guard.hp=1;
+    guard.resurrected=kind==='death';
+    if(kind==='summon'){guard.summonedBy='caster';guard.lifespan=22;}
+    guard.poisons=[{sourceId:null,unitId:'headhunter',team:'enemy',amount:100,expiresAt:1}];
+    ally.hp=100;
+    g.update(.1);
+    assert.equal(Math.floor(ally.hp),kind==='death'?132:100);
+    assert.equal(guard.hp>0,kind==='revival');
+  }
+});
+test('Soulbell curses its target and nearby troops and has no permanent slow',()=>{
+  const g=teams({faction:'undead'});
+  act(g,'recruit',{id:'graveengine',slot:6});act(g,'start');
+  const [engine,...targets]=g.state.units;
+  engine.formed=false;engine.x=-5;
+  for(const [i,t] of targets.entries()){t.formed=false;t.x=4;t.z=i;t.stunTime=6;}
+  g.update(2);
+  assert.ok(targets.every(u=>u.curseTime>0&&u.slowTime===0));
+  engine.stunTime=5;
+  g.update(4);
+  assert.ok(targets.every(u=>u.curseTime===0));
+});
+test('Card and recruitment stats agree for every unit, including ranked heroes',()=>{
+  for(const d of Object.values(CARDS)){
+    const g=teams({faction:d.faction}),s=g.state;
+    s.gold=s.muster.leaders[0].gold=3000;
+    s.wave=6;
+    act(g,'recruit',{id:d.id,slot:9});
+    act(g,'upgrade',{slot:9});
+    act(g,'start');
+    const u=s.units.find(v=>v.commander===0);
+    for(const [k,v] of Object.entries(profile(d.id,2,7)))assert.equal(u[k],v,d.id+' '+k);
+  }
+});
 const recruits = g => {
   act(g,'recruit',{id:'footman',slot:9});
   act(g,'recruit',{id:'archer',slot:6});
@@ -174,6 +279,12 @@ test('Old simultaneous wave saves keep their purchases, troops and existing dama
   recruits(g);act(g,'start');g.update(1);
   const s=JSON.parse(g.serialize());
   s.muster.version=2;
+  // Legacy saves assigned all three armies the same faction on each side.
+  for(const [i,l] of s.muster.leaders.entries()){
+    delete l.faction;
+    if(i%3)l.slots.fill(null);
+  }
+  delete s.muster.picks;
   s.structures=s.structures.filter(b=>!b.id.includes('inner'));
   for(const b of s.structures){
     b.x=Math.sign(b.x)*(b.kind==='castle'?44:35);
@@ -183,7 +294,7 @@ test('Old simultaneous wave saves keep their purchases, troops and existing dama
   const migrated=resume(s);
   assert.equal(migrated.state.structures.length,10);
   assert.equal(migrated.state.structures[1].hp,1100);
-  assert.deepEqual(migrated.state.muster.leaders,s.muster.leaders);
+  assert.deepEqual(migrated.state.muster.leaders,s.muster.leaders.map((l,i)=>({...l,faction:i<3?s.faction:s.enemyFaction})));
   assert.equal(migrated.state.units.length,s.units.length);
   assert.equal(resume(migrated.serialize()).serialize(),migrated.serialize());
 });

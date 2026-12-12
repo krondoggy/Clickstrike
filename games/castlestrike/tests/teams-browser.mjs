@@ -54,10 +54,27 @@ try {
   const page=await launch(1440,900);
   const click=s=>page.locator(s).click();
   await page.evaluate(key=>localStorage.setItem(key,'duel-save'),DUEL);
+  assert.equal(await page.locator('[data-faction]').count(),3);
+  await screenshot(page,'teams-factions');
+  await click('#menu .codex');
+  for(const f of ['alliance','horde','undead']){
+    await click('[data-tab="'+f+'"]');
+    assert.equal(await page.locator('#book-units button').count(),9);
+    for(const button of await page.locator('#book-units button').all()){
+      await button.click();
+      assert.equal(await page.locator('#book-entry strong').textContent(),await button.innerText());
+      assert.match(await page.locator('#book-entry').innerText(),/Weak to/);
+    }
+  }
+  await screenshot(page,'teams-book');
+  await click('#counter-link');
+  assert.equal(await page.locator('#book-entry strong').textContent(),'Tempest');
+  await click('#codex .close');
   await click('#menu .help');
   await click('#guide .gold');
   await click('#new');
   await checkField(page);
+  assert.deepEqual(await page.evaluate(()=>castleStrike.state.muster.leaders.slice(0,3).map(l=>l.faction)),['alliance','horde','undead']);
   assert.equal(await page.locator('#roster .troop').count(),9);
   assert.equal(await page.locator('#board button').count(),15);
   assert.ok(await page.locator('#march').isDisabled());
@@ -116,9 +133,33 @@ try {
   await checkField(page);
   await page.close();
 
+  const dead=await launch(1280,800);
+  await dead.locator('[data-faction=undead]').click();
+  await dead.locator('#ally1').selectOption('undead');
+  await dead.locator('#ally2').selectOption('horde');
+  await dead.locator('#new').click();
+  await checkField(dead);
+  assert.deepEqual(await dead.evaluate(()=>castleStrike.state.muster.leaders.slice(0,3).map(l=>l.faction)),['undead','undead','horde']);
+  await dead.locator('[data-unit=necromancer]').click();
+  await dead.locator(cell(6)).click();
+  await dead.locator('[data-unit=skeleton]').click();
+  await dead.locator(cell(9)).click();
+  await dead.locator('[data-unit=graveengine]').hover();
+  await dead.waitForSelector('#details');
+  await screenshot(dead,'teams-veilbound');
+  await dead.locator('#march').click();
+  await dead.evaluate(()=>castleStrike.game.update(25));
+  await dead.waitForFunction(()=>castleStrike.state.units.some(u=>u.summonedBy && u.commander===0));
+  await dead.close();
+
   const phone=await launch(390,844,true);
   const tap=s=>phone.locator(s).tap();
   await tap('[data-faction=horde]');
+  await screenshot(phone,'teams-mobile-factions');
+  await tap('#menu .codex');
+  await tap('[data-entry=ironmaw]');
+  await screenshot(phone,'teams-mobile-book');
+  await tap('#codex .close');
   await tap('#new');
   await checkField(phone);
   await tap('[data-unit=grunt]');

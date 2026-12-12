@@ -1,0 +1,68 @@
+import { ARMIES, FACTION, TROOPS, CARDS, COUNTERS, unlock, profile } from './armies.js';
+
+const art = Object.fromEntries(FACTION.flatMap(f=>TROOPS[f].map(({id},i)=>
+  [id,'<i aria-hidden="true" class="art '+f+'" style="background-position:'+i%3*50+'% '+Math.floor(i/3)*50+'%"></i>'])));
+export const portrait = id=>art[id];
+const motifs={
+  alliance:'M3 28V3H28L20 8H10L8 20Z M11 11L19 12L12 19Z M4 35L6 27L8 35L6 40Z',
+  horde:'M2 33V2H31L17 8L21 13L8 10L12 18Z M5 38L16 21L10 36Z',
+  undead:'M3 34V3H33Q12 7 10 19L12 22L7 30Z M11 9L15 4L19 9L15 14Z M15 21L22 13L18 25Z',
+};
+export function frame(f){
+  return '<svg class="edge" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">'+
+    ['','translate(100 0) scale(-1 1)','translate(0 100) scale(1 -1)','translate(100 100) scale(-1 -1)']
+      .map(t=>'<path transform="'+t+' scale(.68)" d="'+motifs[f]+'"/>').join('')+'</svg>';
+}
+export function factionButton(f){
+  const a=ARMIES[f];
+  return '<button data-faction="'+f+'" data-house="'+f+'">'+
+    '<div class="banner-art">'+portrait(TROOPS[f][8].id)+'</div>'+frame(f)+
+    '<i class="crest '+f+'"></i><b>'+a.name+'</b><span>'+a.style+'</span></button>';
+}
+
+export function card(d,i){
+  return '<button class="troop '+(d.hero?'champion':d.role)+'" data-unit="'+d.id+'" '+
+    'aria-label="Recruit '+d.name+' for '+d.cost+' gold. '+d.job+'. '+d.ability+'. '+d.text+'">'+
+    '<div class="portrait">'+portrait(d.id)+frame(d.faction)+'<kbd>'+(i+1)+'</kbd><span>'+d.job+'</span></div>'+
+    '<b>'+d.name+'</b><div class="stats"></div><div class="purchase"></div></button>';
+}
+export function description(id,wave,rank=1,paired=false){
+  const d=CARDS[id], p=profile(id,rank,wave,paired);
+  return '<div class="unit-info"><small>'+d.job+' · '+ARMIES[d.faction].name+'</small>'+
+    '<strong>'+d.name+'</strong><div class="vitals">'+p.maxHp+' HP · '+p.damage+' ATK · '+p.armor+' armor</div>'+
+    '<span><b>'+d.ability+'</b> · '+d.text+'</span>'+
+    '<small>'+d.attackType+' · '+(d.canHitAir?'Air & ground':'Ground only')+' · Range '+p.range+' · '+Number(p.attackSpeed.toFixed(2))+'s per hit</small>'+
+    '<div class="counter">Weak to '+d.counter.toLowerCase()+'</div></div>';
+}
+
+export function initBook(show){
+  const $=id=>document.getElementById(id);
+  const tabs=$('book-tabs'),units=$('book-units'),entry=$('book-entry');
+  let wave=1;
+  function choose(id){
+    for(const b of units.children)b.setAttribute('aria-pressed',b.dataset.entry===id);
+    const d=CARDS[id];
+    const counter=CARDS[COUNTERS[id]];
+    entry.innerHTML='<div class="book-portrait">'+portrait(id)+frame(d.faction)+'</div>'+description(id,wave)+
+      '<div class="book-cost"><i class="coin"></i>'+d.cost+' · '+(unlock(d)>1?'Wave '+unlock(d):'Available at launch')+'</div>'+
+      '<button id="counter-link">View counter · '+counter.name+' →</button>';
+    $('counter-link').onclick=()=>browse(counter.faction,counter.id);
+  }
+  function browse(f,id){
+    $('codex').dataset.house=f;
+    for(const b of tabs.children)b.setAttribute('aria-pressed',b.dataset.tab===f);
+    const a=ARMIES[f];
+    $('book-trait').innerHTML='<b>'+a.trait+'</b> · '+a.effect+' '+a.counter;
+    units.innerHTML=TROOPS[f].map(d=>'<button data-entry="'+d.id+'"><div>'+portrait(d.id)+'</div><b>'+d.name+'</b></button>').join('');
+    choose(id||TROOPS[f][0].id);
+  }
+  tabs.innerHTML=FACTION.map(f=>'<button data-tab="'+f+'">'+ARMIES[f].name+'</button>').join('');
+  tabs.onclick=e=>{const b=e.target.closest('[data-tab]');if(b)browse(b.dataset.tab);};
+  units.onclick=e=>{const b=e.target.closest('[data-entry]');if(b)choose(b.dataset.entry);};
+  return (f,id,currentWave=1)=>{
+    wave=currentWave;
+    browse(f,id);
+    show($('codex'));
+    $('codex').scrollTop=0;
+  };
+}

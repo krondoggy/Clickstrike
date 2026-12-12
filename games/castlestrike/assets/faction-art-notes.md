@@ -16,7 +16,27 @@ Each atlas has a 3-column × 3-row layout with no gutters, margins, borders, or 
 | 7 | gryphon / Stormwing | wyvern / Plaguewing | frostwyrm / Frostbound Wyrm |
 | 8 | paladin / Aldric, the Dawnbringer | blademaster / Korr, the Ashblade | deathknight / Morvath, the Hollow King |
 
-## Saved assets and verification
+## The King's Crossing
+
+The current shared atlases use exaggerated proportions, crisp shadows and distinct silhouettes. The names above are the Classic names. The rotating skirmish maps those same nine slots to the following units, in row order.
+
+| Sunward | Cinderclan | Veilbound |
+| --- | --- | --- |
+| Sun Guard | Ashfang | Gnawer |
+| Skylark | Dartling | Boneguard |
+| Pikeguard | Wolfrider | Silkfang |
+| Dawnrider | Firecaller | Soulbinder |
+| Solace | Ironjaw | Siren |
+| Tempest | Cinderpot | Blightgut |
+| Sunlance | Quakehorn | Soulbell |
+| Skycrest | Venomwing | Rimewing |
+| Aldric | Korr | Morvath |
+
+Each PNG is 1254 × 1254 with nine 418-pixel cells. Sunward uses blue, ivory and gold, Cinderclan uses volcanic reds and copper, and Veilbound uses violet and spectral green. The HTML draws the frames, costs, hotkeys, role labels and selection indicators separately.
+
+## Previous edition
+
+The following file sizes, observations and prompts describe the earlier portraits, retained here for reference.
 
 - `portraits-alliance.png`: 1254 × 1254 pixels, exact 418-pixel cells, PNG, 3,099,129 bytes. Visually inspected: all nine subjects correct; knight includes horse and rider, ballista is an actual machine, gryphon includes eagle-headed mount and rider.
 - `portraits-horde.png`: 1254 × 1254 pixels, exact 418-pixel cells, PNG, 3,021,299 bytes. Visually inspected: all nine subjects correct; wolf mount, distinct berserker and blademaster, minotaur, wyvern, and actual fiery catapult are recognizable.

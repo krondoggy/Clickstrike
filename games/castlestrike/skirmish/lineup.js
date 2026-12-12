@@ -1,10 +1,11 @@
 import { createGame, restoreGame } from '../src/engine.js';
-import { UNIT_MAP, UNITS } from '../src/data.js';
+import { UNIT_MAP } from '../src/data.js';
+import { FACTION, TROOPS, SHIELD_SECONDS, front, price, unlock, covered, pack, profile, HARVEST } from './armies.js';
+export { FACTION, TROOPS, SHIELD_SECONDS, front, price, unlock, covered } from './armies.js';
 
 export const KEY = 'castle-strike-teams-v1';
 export const WAVE = 350; // tenths of a second, one opposing pair per turn
 export const KEEP_X = 66;
-export const SHIELD_SECONDS = 30;
 export const CAMPS = [{x:-46,z:-21},{x:-20,z:-21},{x:-36,z:21}];
 export const FILE_SPACING = 3.15;
 export const ROW_SPACING = 3;
@@ -15,18 +16,10 @@ export const MINES = [
   { name:'Keep mine', cost:120, bonus:7, x:-60, z:-18 },
   { name:'River mine', cost:155, bonus:13, x:-17, z:17 },
 ];
-export const FACTION = ['alliance','horde'];
-export const TROOPS = Object.fromEntries(FACTION.map(f=>[f, UNITS.filter(u=>u.faction===f)]));
-export const front = def => def.role==='frontline';
-const prices = { footman:95, archer:115, spearman:90, knight:195, priest:155, mage:185, ballista:230, gryphon:290, paladin:420,
-  grunt:95, headhunter:105, raider:135, shaman:160, ironmaw:165, demolisher:210, tauren:255, wyvern:260, blademaster:410 };
-export const strength = (faction,rank=1) => (1+(rank-1)*.32)*(faction==='horde'?1.13:1);
-export const price = id => prices[id];
-export const unlock = def => def.hero?5:def.role==='flying'?3:1;
 export const upgrade = p => Math.ceil(price(p.id)*(p.rank===1?.7:1));
 export const spent = p => price(p.id)+(p.rank>1?Math.ceil(price(p.id)*.7):0)+(p.rank>2?price(p.id):0);
 export const refund = (s,p) => Math.floor(spent(p)*(s.status==='preparation'?1:.75));
-export const factionOf = (s,i) => i<3?s.faction:s.enemyFaction;
+export const factionOf = (s,i) => s.muster.leaders[i].faction;
 export const side = i => i<3?'player':'enemy';
 export const direction = i => i<3?1:-1;
 // Camp previews never enter the simulation. Copy the active pair's formations
@@ -51,12 +44,6 @@ function layout(){
     ];
   });
 }
-export function covered(slots,slot) {
-  const p=slots[slot];
-  if(!p || front(UNIT_MAP[p.id]) || ['cavalry','flying','hero'].includes(UNIT_MAP[p.id].role)) return false;
-  for(let j=slot+1;j<slot-slot%5+5;j++) if(slots[j]&&front(UNIT_MAP[slots[j].id]))return true;
-  return false;
-}
 export const timeToWave = s => (WAVE-s.muster.tick%WAVE)/10;
 export const nextPair = s => s.wave%3;
 export const timeToTurn = (s,i=0) => (s.status==='preparation'?0:timeToWave(s))+((i%3-nextPair(s)+3)%3)*WAVE/10;
@@ -74,13 +61,24 @@ const isSlot = x => Number.isInteger(x)&&x>=0&&x<15;
 const success = message => ({ok:true,message});
 const no = message => ({ok:false,message});
 
-function setup(s) {
+export function factionsFor(faction,seed,allies=[]){
+  const index=FACTION.indexOf(faction);
+  const offset=seed%2?2:1;
+  const pick=n=>FACTION[(index+n)%3];
+  // Auto picks complete the trio. Explicit picks can repeat a faction.
+  const remaining=[pick(1),pick(2)].filter(f=>!allies.slice(0,2).includes(f));
+  const friendly=[0,1].map(i=>FACTION.includes(allies[i])?allies[i]:remaining.shift());
+  return [faction,...friendly,pick(offset),pick(offset+1),pick(offset+2)];
+}
+function setup(s,allies=[]) {
   if(!FACTION.includes(s.faction)) throw Error('Choose a team faction.');
-  s.enemyFaction = FACTION.find(f=>f!==s.faction);
+  const picks=[0,1].map(i=>FACTION.includes(allies[i])?allies[i]:'');
+  const factions=factionsFor(s.faction,s.seed,picks);
+  s.enemyFaction=factions[3];
   s.roster=[]; s.enemyRoster=[]; s.supply=0;
   s.gold=s.enemy.gold=300;
-  s.muster={version:3,seed:s.seed,tick:0,mines:{player:[0,0],enemy:[0,0]},log:[],
-    leaders:NAMES.map((name,i)=>({gold:300,slots:Array(15).fill(null),sent:0,plan:0,aiAt:0}))};
+  s.muster={version:4,picks,seed:s.seed,tick:0,mines:{player:[0,0],enemy:[0,0]},log:[],
+    leaders:factions.map(faction=>({faction,gold:300,slots:Array(15).fill(null),sent:0,plan:0,aiAt:0}))};
   s.structures=layout();
 }
 
@@ -109,19 +107,26 @@ function validate(s) {
   const check=v=>{if(!v)throw Error('Invalid team save.');};
   const int=(v,max)=>Number.isInteger(v)&&v>=0&&v<=max;
   if(m?.version===2)migrate(s,check);
-  check(m?.version===3 && int(m.seed,0xffffffff) && int(m.tick,1000000) && m.tick/10===s.time);
+  if(m?.version===3 && Array.isArray(m.leaders)){
+    for(const [i,l] of m.leaders.entries())l.faction=i<3?s.faction:s.enemyFaction;
+    m.picks=['',''];
+    m.version=4;
+  }
+  check(m?.version===4 && int(m.seed,0xffffffff) && int(m.tick,1000000) && m.tick/10===s.time);
   check(FACTION.includes(s.faction)&&FACTION.includes(s.enemyFaction)&&!s.roster.length&&!s.enemyRoster.length);
   check(s.wave===(s.status==='preparation'?0:Math.floor(m.tick/WAVE)+1));
   check(Array.isArray(m.leaders)&&m.leaders.length===6&&Array.isArray(m.log)&&m.log.length<=25000);
+  check(Array.isArray(m.picks)&&m.picks.length===2&&m.picks.every(f=>f===''||FACTION.includes(f)));
   for(const team of SIDES)check(Array.isArray(m.mines[team])&&m.mines[team].length===2&&m.mines[team].every(v=>int(v,2)));
   for(const [i,l] of m.leaders.entries()){
+    check(FACTION.includes(l.faction) && (i%3!==0||l.faction===(i===0?s.faction:s.enemyFaction)));
     check(int(l.gold,99999)&&int(l.sent,15000)&&int(l.plan,1000)&&int(l.aiAt,m.tick+100));
     check(Array.isArray(l.slots)&&l.slots.length===15);
     check(l.slots.filter(p=>p&&UNIT_MAP[p.id]?.hero).length<=1);
     for(const p of l.slots)if(p!==null)check(p&&typeof p.id==='string'&&TROOPS[factionOf(s,i)].some(d=>d.id===p.id)&&int(p.rank,3)&&p.rank>0);
   }
   check(s.gold===m.leaders[0].gold&&s.enemy.gold===m.leaders[3].gold);
-  for(const u of s.units)check(int(u.commander,5)&&side(u.commander)===u.team&&isSlot(u.slot)&&int(u.rank,3)&&u.rank>0&&
+  for(const u of s.units)check(int(u.commander,5)&&side(u.commander)===u.team&&isSlot(u.slot)&&(!u.summonedBy||u.unitId==='skeleton')&&int(u.rank,3)&&u.rank>0&&
     u.rankZ===position(u.commander,u.slot).z&&typeof u.formed==='boolean'&&(!u.escortUntil||Number.isFinite(u.escortUntil)&&u.escortUntil<=s.time+SHIELD_SECONDS));
 }
 
@@ -199,15 +204,16 @@ function attach({state:s,spawn,teamLimit}) {
     }
     const plan=f==='alliance'?
       [0,1,north?2:3,4,6,0,5,shift===1?7:1,2,6,8,3,0,4,1]:
-      [0,1,north?4:2,3,5,0,4,shift===1?7:1,6,5,8,2,0,3,1];
+      f==='horde'?[0,1,north?4:2,3,5,0,4,shift===1?7:1,6,5,8,2,0,3,1]:
+      [1,2,0,3,6,4,5,shift===1?7:2,1,6,8,0,3,2,4];
     let def=troops[plan[count]];
     if(!easy&&count>=2&&count%3===2){
-      if(opposing.some(u=>UNIT_MAP[u.unitId].role==='flying'))def=troops[1];
-      else if(opposing.some(u=>UNIT_MAP[u.unitId].role==='cavalry'))def=troops[f==='alliance'?2:4];
-      else if(opposing.filter(u=>u.range>4).length>=2)def=troops[f==='alliance'?3:2];
+      if(opposing.some(u=>UNIT_MAP[u.unitId].role==='flying'))def=troops[f==='undead'?2:1];
+      else if(opposing.some(u=>UNIT_MAP[u.unitId].role==='cavalry'))def=troops[f==='alliance'?2:f==='horde'?4:1];
+      else if(opposing.filter(u=>u.range>4).length>=2)def=troops[f==='alliance'?3:f==='horde'?2:5];
     }
     if(unlock(def)>Math.max(s.wave,1)||(def.hero&&l.slots.some(p=>p&&UNIT_MAP[p.id].hero)))def=troops[0];
-    const row=(shift+Math.floor(count/2))%3;
+    const row=f==='horde'&&count<10?((shift+Math.floor(count/2))%2)*2:(shift+Math.floor(count/2))%3;
     const cols=front(def)?[4,3,2,1,0]:def.role==='cavalry'||def.hero?[3,4,2,1,0]:def.role==='siege'?[0,1,2,3,4]:[1,2,0,3,4];
     const slot=cols.flatMap(col=>[row,(row+1)%3,(row+2)%3].map(r=>r*5+col)).find(j=>!l.slots[j]);
     if(act(i,{type:'recruit',id:def.id,slot}).ok)l.plan++;
@@ -227,9 +233,8 @@ function attach({state:s,spawn,teamLimit}) {
         if(!u)continue;
         remaining--;l.sent++;
         Object.assign(u,{commander:i,slot,rank:p.rank,rankZ:z,formed:true});
-        const mult=strength(factionOf(s,i),p.rank);
-        u.maxHp=u.hp=Math.round(u.hp*mult);u.damage*=mult;
-        if(p.id==='demolisher')u.range=15;
+        Object.assign(u,profile(p.id,p.rank,s.wave,pack(l.slots,slot)));
+        u.hp=u.maxHp;
         if(covered(l.slots,slot)){u.shield=70;u.escortUntil=s.time+SHIELD_SECONDS;}
       }
     }
@@ -268,15 +273,36 @@ function attach({state:s,spawn,teamLimit}) {
   if(s.status==='preparation' && !leaders[1].slots.some(Boolean)){
     for(let i=1;i<6;i++){think(i);think(i);}
   }
-  return {command,tick,structureDamage:1,towerPower:()=>.85,fortressVictoryOnly:true,controlMessage:'Bridge secured · +4 gold per commander every 10s.'};
+  function onSummon(u,caster){
+    // A raised guard may outlive its caster. Persist ownership on the guard.
+    const {commander,slot,rankZ}=caster;
+    Object.assign(u,{commander,slot,rankZ,formed:false,rank:1});
+  }
+  function onDeath(u,nearby,healGroup){
+    if(UNIT_MAP[u.unitId].faction==='undead'){
+      healGroup(u,nearby(u,u.team,HARVEST.radius),HARVEST.heal);
+    }
+  }
+  function onImpact(attack,target){
+    if(attack.unitId==='graveengine')target.curseTime=Math.max(target.curseTime,3);
+  }
+  return {command,tick,onSummon,onDeath,onImpact,structureDamage:1,towerPower:()=>.85,fortressVictoryOnly:true,controlMessage:'Bridge secured · +4 gold per commander every 10s.'};
 }
 
-const rules={setup,attach,validate,limitX:KEEP_X+5,layout:s=>s.muster?.version===2?null:layout()};
+function ownsUnit(s,team,faction,commander){
+  if(s.muster?.version!==4)return faction===(team==='player'?s.faction:s.enemyFaction);
+  const leaders=s.muster.leaders;
+  if(!Array.isArray(leaders))return false;
+  // Projectiles can outlive their caster. Validate against the team's factions.
+  if(commander===undefined)return leaders.some((l,i)=>side(i)===team&&l?.faction===faction);
+  return side(commander)===team&&leaders[commander]?.faction===faction;
+}
+const rules={setup,ownsUnit,attach,validate,limitX:KEEP_X+5,layout:s=>s.muster?.version===2?null:layout()};
 function wrap(game){
   const {state,command,update,serialize,togglePause,setSpeed,drainAudioEvents}=game;
   return {state,command,update,serialize,togglePause,setSpeed,drainAudioEvents};
 }
-export function teams({faction='alliance',difficulty='normal',seed=42}={}){
-  return wrap(createGame({faction,difficulty,seed},rules));
+export function teams({faction='alliance',difficulty='normal',seed=42,allies=[]}={}){
+  return wrap(createGame({faction,difficulty,seed},{...rules,setup:s=>setup(s,allies)}));
 }
 export function resume(json){return wrap(restoreGame(json,rules));}

@@ -1,15 +1,25 @@
 # Castle Strike | The King's Crossing
 
-[Play 3v3 on GitHub Pages](https://krondoggy.github.io/Clickstrike/games/castlestrike/skirmish/). Join Rowan and Vale in the Dawn Alliance or Ironclad Horde against three enemy commanders. Both teams fight along one wide road. Each side defends two forward towers, two inner towers and one shared castle. Each commander has a separate formation and treasury. **Full map** shows all three friendly camps. Enemy formations stay hidden until their troops march.
+[Play 3v3 on GitHub Pages](https://krondoggy.github.io/Clickstrike/games/castlestrike/skirmish/). Join Rowan and Vale against three enemy commanders. Each commander fields their own faction. Both teams fight along one wide road. Each side defends two forward towers, two inner towers and one shared castle. Each commander has a separate formation and treasury. **Full map** shows all three friendly camps. Enemy formations stay hidden until their troops march.
+
+## Choose an army
+
+**Auto** fills the two allied slots with the other factions. You can choose Rowan’s and Vale’s factions yourself, including duplicates. The enemy rotates through all three factions. **Unit guide** shows all 27 cards before play. During a match, tap **Units** to browse them without spending gold. **View counter** takes you to a unit that can exploit the selected troop’s weakness.
+
+| Faction | What changes in battle | Opening formation for 300 gold |
+| --- | --- | --- |
+| Sunward | Sunwall shields ranged, magic, support and siege troops behind infantry in the same row. Each shield absorbs up to 70 damage in 30 seconds. | Put a Sun Guard in front of a Skylark and a Pikeguard in the next row. |
+| Cinderclan | Pack Hunt grants 15% faster attacks to every member of a top or bottom row with at least two troops. | Put two Ashfangs ahead of a Dartling in one outer row. |
+| Veilbound | Soul Harvest heals allies within 6 meters for 32 HP on a permanent death. Summons and the first Boneguard revival do not trigger a heal. | Place a Boneguard ahead of a Soulbinder. The summons buy time for the next wave. |
 
 ## First match
 
-1. Choose your faction, difficulty and **New 3v3 skirmish**. You have 300 gold. Select a card, then a square. The enemy approaches from the right. Try a Dawnshield on the right end of the middle row and a Ranger three spaces behind it. Spend your last 90 on a Pikeman or save for a mine.
-2. Infantry protect ranged, magic, support and siege troops behind them in the same row. Each shield absorbs up to 70 damage over the first 30 seconds. A turquoise shield marks covered troops. Riders and flyers move independently and can outrun their protection.
+1. Choose your faction, difficulty and **New 3v3 skirmish**. You have 300 gold. Select a card, then a square. The enemy approaches from the right. Try one of the opening formations above.
+2. A turquoise shield marks Sunwall protection. Orange chevrons show an active Cinderclan pair. Move or swap troops before the next deployment to change their bonuses.
 3. Choose **Begin battle**. You and Magnus march first. Rowan and Rook follow at 0:35, then Vale and Ash at 1:10. Your next turn starts at 1:45. Survivors stay on the field. If space runs low, front ranks deploy first.
 4. Watch the bridge meter. Controlling the crossing gives every commander on your team four extra gold per payday. Troops must attack defenses to damage them. Waves continue until a castle falls.
 5. Use **Edit formation** to change the next wave. Tap a troop and another tile to move or swap, or drag it across the grid. Select a troop to promote it twice for an extra 32% of base health and damage per rank. Dismissals refund all spending before launch and 75% afterward. Flyers unlock at wave 3 and heroes at wave 5.
-6. A rematch uses the same starting seed. Try changing which row carries your strongest troops.
+6. A rematch uses the same starting seed and ally picks. Try changing which row carries your strongest troops.
 
 ## Gold
 
@@ -41,9 +51,9 @@ You earn 40 gold every ten seconds and another four when you control the crossin
 
 - Use Node 22 or newer. Run `npm install` and `npm start` from the repository root. Visit [the local skirmish](http://localhost:4173/games/castlestrike/skirmish/).
 - Run `npm run build:castle` to create `dist/Castle-Strike.html` and `dist/Castle-Strike-Duel.html`. Each is independently playable offline. Keep both in one folder to use the mode links. Art, fonts, sound effects, game code and credits are embedded.
-- Continue in the same browser at the same location. The game saves after orders, during battle and on leaving the page. Existing 3v3 matches keep their troops, funds and remaining health percentages. They gain a pair of inner towers per side and switch to the new rotation based on elapsed time. Finishing a match clears only that mode's save.
+- Continue in the same browser at the same location. The game saves after orders, during battle and on leaving the page. Existing 3v3 saves retain their troops and funds. Older teams keep their previous faction for all three commanders. Start a fresh game to mix factions. Finishing a match clears only that mode's save.
 - `npm test` runs the simulation suite. `npm run test:skirmish` builds and checks both offline games in Chrome. Install Playwright with `npm install --no-save playwright` or point `PLAYWRIGHT_MODULE` to its entry module. Set `BROWSER_EXECUTABLE` for a specific Chromium executable.
-- In 3v3, `lineup.js` handles the rules, AI and recorded commands. `war.js`, `theatre.js` and `score.js` handle input, rendering and audio. The shared engine advances in 100 ms steps. The 3v3 save key is `castle-strike-teams-v1`. Games run locally with one human player.
+- In 3v3, `armies.js` defines faction traits and troop profiles. `cards.js` renders the recruitment cards and unit guide. `lineup.js` handles the rules, AI and recorded commands. `war.js`, `theatre.js` and `score.js` handle input, rendering and audio. The shared engine advances in 100 ms steps. The 3v3 save key is `castle-strike-teams-v1`. Games run locally with one human player.
 
 ## 1v1 Manual March
 

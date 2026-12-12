@@ -217,6 +217,7 @@ function makeEngine(state, rules) {
       resurrected: false, summonedBy, lifespan: summonedBy ? ABILITY_RULES.raise.lifespan : null,
     };
     Object.assign(u, combatDefaults(u, state.time));
+    if (summonedBy) mode?.onSummon?.(u, state.units.find(caster => caster.id === summonedBy));
     state.units.push(u);
     state.stats.peakUnits = Math.max(state.stats.peakUnits, state.units.length);
     return u;
@@ -342,6 +343,7 @@ function makeEngine(state, rules) {
         effect('magic', target, target, .7, null, { semanticKind: 'revive' });
       } else {
         target.action = 'dead'; sound('death', target);
+        if (!target.summonedBy) mode?.onDeath?.(target, nearby, healGroup);
         if (!target.summonedBy) { if (target.team === 'enemy') state.stats.kills++; else state.stats.losses++; }
       }
     } else if (target.hp <= 0 && target.kind) {
@@ -475,6 +477,7 @@ function makeEngine(state, rules) {
       if (p.control && p.target.hp > 0) after.push(() => applyControl(p.target, p.control, p.duration, p.source));
       if (!p.attack) continue;
       const a = p.attack, rule = ABILITY_RULES[a.abilityId] || {};
+      if (!p.target.kind) mode?.onImpact?.(a, p.target);
       if (p.main && a.abilityId === 'ravenous' && !p.target.kind) after.push(() => heal(p.source, dealt * rule.healFraction, p.source));
       if (p.main && ['venom', 'sting', 'pitch'].includes(a.abilityId) && legalAir(p.target, rule.canHitAir)) after.push(() => applyStatus(p.target, 'poisons', rule.damage, rule.duration, p.source));
       if (p.main && a.abilityId === 'curse' && !p.target.kind) p.target.curseTime = Math.max(p.target.curseTime, rule.duration);
@@ -854,6 +857,9 @@ export function restoreGame(json, rules = null) {
     if (armySupply(roster) > cap) reject();
   }
   const layout = rules?.layout?.(s);
+  const ownsUnit = (id, team, commander) => !!UNIT_MAP[id] && (rules?.ownsUnit
+    ? rules.ownsUnit(s, team, UNIT_MAP[id].faction, commander)
+    : UNIT_MAP[id].faction === (team === 'player' ? s.faction : s.enemyFaction));
   const boundX = layout ? rules.limitX : 60;
   if (s.supply !== armySupply(s.roster) || !Array.isArray(s.units) || s.units.length > MAX_UNITS || !Array.isArray(s.structures) || s.structures.length !== (layout?.length ?? 6)) reject();
   for (const u of s.units) {
@@ -861,7 +867,7 @@ export function restoreGame(json, rules = null) {
     if (!UNIT_MAP[u.unitId] || !['player', 'enemy'].includes(u.team) || !number(u.x, -boundX, boundX) || !number(u.z, -20, 20) || !number(u.hp, 0, 100000) || !number(u.maxHp, 1, 100000) || u.hp > u.maxHp || !['walk', 'attack', 'idle', 'dead'].includes(u.action)) reject();
     for (const key of ['damage', 'armor', 'range', 'speed', 'attackSpeed', 'cooldown', 'attackFlash', 'hitFlash', 'shield', 'abilityCooldown', 'attacks', 'age', 'poison', 'poisonTime', 'curseTime', 'slowTime', 'slowAmount', 'stunTime', 'hasteTime', 'rallyTime']) if (!number(u[key], key === 'abilityCooldown' ? -100000 : 0, 100000)) reject();
     if (!valid(u.heading) || (u.lifespan !== null && !number(u.lifespan, 0, 1000)) || u.attackSpeed <= 0 || u.speed <= 0 || u.range <= 0 || typeof u.resurrected !== 'boolean' || typeof u.hero !== 'boolean') reject();
-    if (UNIT_MAP[u.unitId].faction !== (u.team === 'player' ? s.faction : s.enemyFaction) || (u.summonedBy !== null && typeof u.summonedBy !== 'string')) reject();
+    if (!ownsUnit(u.unitId, u.team, u.commander) || (u.summonedBy !== null && typeof u.summonedBy !== 'string')) reject();
   }
   const expected = new Set(['player-castle', 'enemy-castle', 'player-tower--7', 'player-tower-7', 'enemy-tower--7', 'enemy-tower-7']);
   for (const [index, st] of s.structures.entries()) {
@@ -919,7 +925,7 @@ export function restoreGame(json, rules = null) {
       for (const a of queue) {
         unique(a);
         if (!reference(a.sourceId) || !reference(a.targetId) || !['player', 'enemy'].includes(a.team) || !['melee', 'arrow', 'bolt', 'siege', 'meteor'].includes(a.kind) || !['normal', 'piercing', 'magic', 'siege'].includes(a.attackType)) reject();
-        if (a.unitId !== null && (!UNIT_MAP[a.unitId] || UNIT_MAP[a.unitId].faction !== (a.team === 'player' ? s.faction : s.enemyFaction))) reject();
+        if (a.unitId !== null && !ownsUnit(a.unitId, a.team)) reject();
         if (![null, 'castle', 'tower', 'commander'].includes(a.sourceKind) || (!a.unitId && !a.sourceKind) || (a.abilityId !== null && !ABILITY_RULES[a.abilityId])) reject();
         if (a.kind === 'meteor' && (a.sourceKind !== 'commander' || a.unitId !== null || a.targetId !== null || !number(a.radius, .1, 30))) reject();
         for (const key of ['startedAt', 'releaseAt', 'impactAt']) if (!absolute(a[key])) reject();
