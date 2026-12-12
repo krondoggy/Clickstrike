@@ -160,3 +160,12 @@
 #field #inspection{pointer-events:auto;text-align:left;z-index:3;top:52px;left:12px;font-family:Inter,sans-serif;font-weight:500;white-space:normal}
 #inspection em{display:block;margin-top:4px;color:var(--gold);font-style:normal;font-weight:700}
 @media(max-width:700px){#field #inspection{top:38px;left:5px}}
+
+#effects-panel{width:min(94%,398px)}
+#effects-panel label{display:flex;align-items:center;justify-content:space-between;font:650 15px Inter;gap:12px;margin:20px 0 7px}
+#effects-panel output{color:var(--gold);font-variant-numeric:tabular-nums}
+#effects-panel input{accent-color:#e9b75c;cursor:pointer}
+#loudness{width:100%;min-height:24px;margin:0}
+#blood{width:21px;height:21px;margin:0}
+#effects-panel p{font-size:13px;color:var(--dim)}
+#effects-panel #listen,#guide .preferences{margin:4px 0 10px}

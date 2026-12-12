@@ -422,6 +422,7 @@ export class Battlefield {
       for (const object of this.units.values()) this.unitGroup?.remove(object);
       this.units.clear();
     }
+    this.onFrame?.(frame);
     if (this.fallback) { this._renderFallback(this.renderedState); this._refreshHover(); return; }
     if (this.contextLost) return;
     this._syncStructures(this.renderedState); this._syncUnits(frame.units); this._syncEffects(frame.effects);

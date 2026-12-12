@@ -1,8 +1,22 @@
-import { BattleAudio } from '../src/audio.js';
+import { BattleAudio, RECORDINGS } from '../src/audio.js';
+import { CARDS } from './armies.js';
+import { locate } from './contacts.js';
+import { makeFoley } from './foley.js';
 
 // Layer short original cues over the battle recordings. Use the same mixer,
 // mute, voice limits and cleanup so a long skirmish cannot accumulate loops.
 export class SkirmishAudio extends BattleAudio {
+  preloadEffects(){
+    const loading=super.preloadEffects();
+    if(this.context && this.unlocked && !this.effectBuffers.has('horn0')){
+      for(const [key,buf] of makeFoley(this.context)) this.effectBuffers.set(key,buf);
+    }
+    return loading;
+  }
+  stopPreview(){ this._stopVoices(true); }
+  layer(name,volume,rate=1,delay=0){
+    return this._sample([name+'0',name+'1',name+'2'],volume,{rate,delay,maxDuration:2});
+  }
   play(kind,details={}){
     if(!this.enabled||this.activity.hidden||this.context?.state!=='running')return;
     const bell=(f,t,g,d=0)=>{this.tone(f,t,'sine',g,d,f*.996);this.tone(f*2.014,t*.46,'sine',g*.29,d);};
@@ -18,34 +32,99 @@ export class SkirmishAudio extends BattleAudio {
       }
       if(kind==='mine')this.tone(154,.37,'triangle',.14,0,72);
     }else if(kind==='wave'){
+      this.layer('horn',.138);
       for(const d of [0,.16,.43]){
-        this._noise(.17,.064,480,d,false,120);
-        this.tone(116,.35,'sine',.19,d,52);
-      }
-      for(const [f,d] of [[196,.06],[293.66,.4]]){
-        this.tone(f*.957,.74,'triangle',.12,d,f);
-        this.tone(f*1.49,.57,'sine',.068,d+.035,f*1.5);
+        this.layer('thud',.21,.82,d);
+        this.tone(116,.42,'sine',.14,d,48,true);
       }
     }else if(kind==='select'){
       this._noise(.052,.032,3600,0,false,520);bell(880,.103,.029);
     }else if(kind==='deny'){
       this.tone(156,.16,'triangle',.09,0,103);
-    }else if(kind==='cast'){
-      if(this.context.currentTime<(this.nextCast||0))return;
-      this.nextCast=this.context.currentTime+.45;
-      this.tone(450,.22,'sine',.033,0,1140,true);
-      this._noise(.23,.035,1830,0,true,530);
     }else super.play(kind,details);
   }
-  _battleSound(kind,details){
-    super._battleSound(kind,details);
-    // Low transient for siege hits, leather and metal for close contact.
-    if(kind==='impact'||kind==='collapse'){
-      this.tone(106,.43,'sine',.108,.015,38,true);
-      this._noise(.26,.048,750,.045,true,130);
-    }else if(kind==='hit'){
-      this._noise(.076,.04,540,.006,true,170);
-      if(details.armorType==='heavy')this.tone(1680,.14,'sine',.021,.01,1480,true);
+  // Listen for one nearby column at a time. No loops, and no footfalls in
+  // camp, from flying troops, or on top of an already crowded mix.
+  march(field){
+    if(!this.enabled||this.context?.state!=='running'||this.activity.paused||this.activity.hidden||field.editing||
+       this.context.currentTime<(this.nextSteps||0)||this.combatEvents.size>=4)return;
+    this.nextSteps=this.context.currentTime+.24;
+    let nearest;
+    for(const u of field.renderedState.units){
+      if(u.action!=='walk'||CARDS[u.unitId]?.role==='flying')continue;
+      const at=locate({x:u.x,z:u.z,unitId:u.unitId},field);
+      if(at.level>.55&&(!nearest||at.level>nearest.level))nearest=at;
     }
+    if(!nearest)return;
+    this.nextSteps=this.context.currentTime+1.18+Math.random()*.29;
+    this._playCombat('steps',nearest);
+  }
+  _battleSound(kind,d){
+    const pitch=.91+Math.random()*.17;
+    const rate=pitch*(d.heavy?.84:1);
+    const {surface,unitId:id,effectType:fx}=d;
+    const flesh=surface==='blood'||surface==='ichor';
+    if(kind==='steps'){
+      this.layer('steps',d.role==='cavalry'?.14:.081,pitch);
+      if(d.role==='cavalry')this.layer('crack',.052,.63,.19);
+      return;
+    }
+    if(kind==='hit'||kind==='arrowHit'){
+      const ranged=kind==='arrowHit';
+      if(ranged)this._sample(RECORDINGS.arrowHit,.16,{rate:pitch,maxDuration:.37});
+      else this._sample(RECORDINGS.swing,.086,{rate:rate*1.12,maxDuration:.21});
+      this.layer('thud',d.heavy?.32:.2,rate);
+      if(surface==='shield'){
+        this._metal(.19,.005,true);
+        this.layer('frost',.096,1.25,.02);
+      }else if(surface==='stone'||surface==='timber'||surface==='bone'){
+        this.layer('crack',.28,rate*(surface==='bone'?1.24:.75));
+        if(surface==='stone')this.layer('rubble',.11,1.36,.04);
+      }else if(surface==='spirit'){
+        this.layer('haunt',.165,pitch*1.26);
+      }else{
+        const claw=['ghoul','abomination','cryptfiend'].includes(id);
+        if(d.armored||!ranged&&!claw)this._metal(d.armored?.23:.12,.004,d.heavy||d.armored);
+        this._sample(RECORDINGS.flesh,claw?.24:.17,{rate,maxDuration:.33});
+        this.layer('cut',d.armored?.14:.22,rate*(surface==='ichor'?.79:1),.017);
+      }
+      return;
+    }
+    if(kind==='magic'){
+      const release=d.phase==='release';
+      if(fx==='heal'||fx==='rally')return super._battleSound(kind,d);
+      if(fx==='armorBreak'){this._metal(.135,0,true);return;}
+      const color=d.faction==='undead'&&id!=='frostwyrm'?'haunt':
+        d.faction==='horde'?'cinders':'frost';
+      if(release){
+        this._noise(.32,.11,550,0,true,3800,1.6);
+        this.layer(color,.081,pitch*1.48);
+      }else{
+        this.layer(color,.205,pitch*(fx==='revive'?.66:1));
+        this.layer('thud',.172,pitch*1.3);
+        if(fx==='chain'||id==='mage'||id==='gryphon')this.layer('crack',.16,1.52,.028);
+      }
+      return;
+    }
+    if(kind==='death'){
+      if(surface==='bone'){
+        this.layer('crack',.32,1.12);
+        this.layer('crack',.18,.78,.22);
+        this._fall(d,.32);
+        return;
+      }
+      if(flesh)this.layer('cut',.29,rate*.74);
+      if(surface==='spirit')this.layer('haunt',.18,.71);
+      if(surface==='timber')this.layer('rubble',.27,.85);
+      this.layer('thud',d.heavy?.28:.18,rate*.79,d.role==='flying'?.47:.29);
+    }else if(kind==='impact'||kind==='collapse'){
+      const ruin=kind==='collapse';
+      this.layer('rubble',ruin?.33:.22,pitch*(ruin?.74:1.14),.026);
+      if(id==='graveengine')this.layer('haunt',.18,.71,.038);
+      if(id==='demolisher')this.layer('cinders',.24,.76,.082);
+    }else if(kind==='siege'){
+      this.layer('crack',.2,rate*.72);
+    }
+    super._battleSound(kind,d);
   }
 }

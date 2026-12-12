@@ -56,6 +56,13 @@ try {
   await page.evaluate(key=>localStorage.setItem(key,'duel-save'),DUEL);
   assert.equal(await page.locator('[data-faction]').count(),3);
   await screenshot(page,'teams-factions');
+  await click('#menu .preferences');
+  assert.ok(await page.isChecked('#blood'));
+  await page.locator('#loudness').fill('48');
+  await click('#listen');
+  await page.waitForFunction(()=>castleStrike.audio.combatEvents.size>0);
+  await click('#effects-panel .gold');
+  await page.waitForFunction(()=>castleStrike.audio.combatEvents.size===0);
   await click('#menu .codex');
   for(const f of ['alliance','horde','undead']){
     await click('[data-tab="'+f+'"]');
@@ -156,6 +163,13 @@ try {
   assert.ok(await page.evaluate(()=>castleStrike.state.muster.leaders[1].sent>0&&castleStrike.state.muster.leaders[4].sent>0));
   await click('#pause');
   await page.waitForSelector('#break');
+  await click('#break .preferences');
+  await click('#blood');
+  await click('#effects-panel .gold');
+  assert.ok(await page.evaluate(()=>{
+    const a=castleStrike.battlefield.aftermath;
+    return !a.blood && [...a.particles,...a.scars.list].every(p=>!['blood','ichor'].includes(p.type));
+  }));
   const tick=await page.evaluate(()=>castleStrike.state.muster.tick);
   await page.keyboard.press('f');
   await checkField(page);
@@ -164,6 +178,8 @@ try {
   await click('#home');
   await page.reload();
   await page.waitForSelector('#continue');
+  assert.equal(await page.isChecked('#blood'),false);
+  assert.equal(await page.inputValue('#loudness'),'48');
   assert.equal(await page.evaluate(()=>castleStrike.state.muster.tick),tick);
   assert.equal(await page.evaluate(()=>castleStrike.state.muster.leaders[0].slots[2].id),'archer');
   assert.equal(await page.evaluate(key=>localStorage.getItem(key),DUEL),'duel-save');
@@ -196,6 +212,9 @@ try {
 
   const phone=await launch(390,844,true);
   const tap=s=>phone.locator(s).tap();
+  await tap('#menu .preferences');
+  await tap('#blood');
+  await tap('#effects-panel .gold');
   await tap('[data-faction=horde]');
   await screenshot(phone,'teams-mobile-factions');
   await tap('#menu .codex');

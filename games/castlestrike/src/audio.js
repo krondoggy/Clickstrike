@@ -5,7 +5,7 @@ const EFFECTS_LEVEL = 2.25;
 const COMBAT_INTERVALS = { hit: 75, arrow: 95, arrowHit: 70, siege: 180, impact: 130, magic: 110, death: 95, collapse: 240 };
 const MAX_VOICES = 96;
 const MAX_COMBAT_EVENTS = 16;
-const RECORDINGS = {
+export const RECORDINGS = {
   human: ['voices/human-1.wav', 'voices/human-2.wav', 'voices/human-3.wav'],
   creature: ['voices/creature-1.wav', 'voices/creature-2.wav', 'voices/creature-3.wav'],
   scream: ['voices/scream-female.ogg'],
@@ -268,7 +268,7 @@ export class BattleAudio {
     const t = this.context.currentTime + delay + (this.currentEvent?.delay || 0);
     const gain = this.context.createGain();
     gain.gain.setValueAtTime(.0001, t);
-    gain.gain.exponentialRampToValueAtTime(Math.max(.0001, volume * EFFECTS_LEVEL), t + Math.min(.008, duration / 4));
+    gain.gain.exponentialRampToValueAtTime(Math.max(.0001, volume * EFFECTS_LEVEL * (this.currentEvent?.level ?? 1)), t + Math.min(.008, duration / 4));
     gain.gain.exponentialRampToValueAtTime(.0001, t + duration);
     if (filter) source.connect(filter).connect(gain);
     else source.connect(gain);
@@ -337,6 +337,7 @@ export class BattleAudio {
     const duration = Math.min(maxDuration, source.buffer.duration / source.playbackRate.value);
     const event = this.currentEvent;
     const t = this.context.currentTime + delay + (event?.delay || 0);
+    volume *= event?.level ?? 1;
     const gain = this.context.createGain();
     gain.gain.setValueAtTime(0, t);
     gain.gain.linearRampToValueAtTime(volume * EFFECTS_LEVEL, t + .003);
@@ -439,7 +440,7 @@ export class BattleAudio {
     const pan = Math.min(.85, Math.max(-.85, Number.isFinite(details.pan) ? details.pan : Number.isFinite(details.x) ? details.x / 48 : 0));
     const key = details.finale ? `${kind}:finale` : kind === 'death' ? `${kind}:${this._profile(details)}:${details.hero ? 'hero' : Math.round(pan * 2)}` : `${kind}:${details.effectType || ''}`;
     const now = this.context.currentTime * 1000;
-    if (!preview && now - (this.lastCombat.get(key) ?? -Infinity) < COMBAT_INTERVALS[kind]) return;
+    if (!preview && now - (this.lastCombat.get(key) ?? -Infinity) < (COMBAT_INTERVALS[kind] ?? 0)) return;
     const priority = details.finale ? 3 : kind === 'death' || kind === 'collapse' ? 2 : kind === 'impact' || kind === 'siege' ? 1 : 0;
     const limit = priority >= 2 ? MAX_COMBAT_EVENTS : MAX_COMBAT_EVENTS - 4;
     while (this.combatEvents.size >= limit || this.voices.size > MAX_VOICES - 12) {
@@ -451,7 +452,7 @@ export class BattleAudio {
     const output = this.context.createStereoPanner();
     output.pan.value = pan;
     output.connect(this.effectsGain);
-    const event = { output, voices: new Set(), priority, finale: !!details.finale, kind, delay: preview ? details.previewDelay || 0 : 0 };
+    const event = { output, level: clampVolume(details.level, 1), voices: new Set(), priority, finale: !!details.finale, kind, delay: preview ? details.previewDelay || 0 : 0 };
     this.combatEvents.add(event);
     this.currentEvent = event;
     try { this._battleSound(kind, details); }

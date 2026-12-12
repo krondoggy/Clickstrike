@@ -40,7 +40,7 @@
         <button class="icon" data-camera="center" data-icon="focus" aria-label="Center camera"></button>
         <button class="icon help" title="How to play" aria-label="How to play">?</button>
       </div>
-      <div id="break" hidden><h2>Battle paused</h2><button id="resume" class="gold">Resume</button></div>
+      <div id="break" hidden><h2>Battle paused</h2><button id="resume" class="gold">Resume</button><button class="preferences">Battle effects</button></div>
     </section>
     <section id="command" aria-label="Command area">
       <aside id="economy">
@@ -65,7 +65,7 @@
     </section>
   </main>
   <section id="menu" aria-label="Skirmish setup">
-    <div class="corner"><button class="icon help" aria-label="How to play" title="How to play">?</button><button class="icon sound" aria-label="Sound" title="Toggle sound"></button></div>
+    <div class="corner"><button class="icon preferences" data-icon="settings" title="Battle effects" aria-label="Battle effects"></button><button class="icon help" aria-label="How to play" title="How to play">?</button><button class="icon sound" aria-label="Sound" title="Toggle sound"></button></div>
     <div class="setup">
       <h1>Castle <em>Strike</em></h1>
       <div class="subtitle">The King’s Crossing</div>
@@ -99,9 +99,22 @@
         <div id="book-entry" aria-live="polite"></div>
       </div></div>
   </dialog>
+  <dialog id="effects-panel" aria-labelledby="effects-title">
+    <form method="dialog">
+      <button class="icon close" aria-label="Close effects">x</button>
+      <div class="eyebrow">Settings</div><h2 id="effects-title">Battle effects</h2>
+      <label for="loudness">Sound volume <output for="loudness" id="percent"></output></label>
+      <input type="range" min="0" max="100" step="1" id="loudness">
+      <button type="button" id="listen">Preview sound</button>
+      <label for="blood">Blood and splatter <input type="checkbox" id="blood"></label>
+      <p>Show blood sprays and stains on the battlefield.</p>
+      <button class="gold">Done</button>
+    </form>
+  </dialog>
   <dialog id="guide">
     <form method="dialog"><button class="icon close" aria-label="Close">×</button>
     <div class="eyebrow">Field guide</div><h2>How to play</h2>
+    <button type="button" class="preferences">Battle effects</button>
     <p>Three commanders defend one castle on each side of the crossing. Break through two forward towers and two inner towers to destroy the enemy castle.</p>
     <h3>Set your line</h3>
     <p>Choose a troop card, then tap a square. The enemy is to your right. Drag troops or tap two squares to move or swap them. Open Units to see abilities, attack types and counters.</p>

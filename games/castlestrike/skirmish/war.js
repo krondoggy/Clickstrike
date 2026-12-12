@@ -1,11 +1,12 @@
 import { WarField } from './theatre.js';
+import { locate } from './contacts.js';
 import { SkirmishAudio } from './score.js';
 import { ARMIES, CARDS as UNIT_MAP, FACTION, pack, profile } from './armies.js';
 import { initBook, portrait, factionButton, card, description } from './cards.js';
 import { getUnitStats } from '../src/unit-stats.js';
 import {
   KEY as SAVE_KEY, SIDES, NAMES, COLORS, MINES, TROOPS, WAVE, teams, resume, covered, price, unlock,
-  CAMPS, KEEP_X, FILE_SPACING, ROW_SPACING, nextPair, timeToTurn, factionOf, upgrade, refund, minePrice, contested, earnings, timeToWave, timeToPay,
+  CAMPS, FILE_SPACING, ROW_SPACING, nextPair, timeToTurn, factionOf, upgrade, refund, minePrice, contested, earnings, timeToWave, timeToPay,
 } from './lineup.js';
 
 const $ = id => document.getElementById(id);
@@ -14,6 +15,7 @@ const paths = {
   castle:'M3 21V4h3v3h3V4h2v6h2V4h2v3h3V4h3v17h-7v-4a2 2 0 0 0-4 0v4z M6 11v2m12-2v2',
   menu:'M4 6h16M4 12h16M4 18h16', pause:'M7 5h3v14H7z M14 5h3v14h-3z', play:'M6 4l14 8-14 8z',
   focus:'M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5 M9 12a3 3 0 1 0 6 0 3 3 0 1 0-6 0',
+  settings:'M3 6h5m4 0h9M3 12h12m4 0h2M3 18h3m4 0h11M8 4h4v4H8z M15 10h4v4h-4z M6 16h4v4H6z',
   sound:'M3 9h4l5-5v16l-5-5H3z M16 8q4 4 0 8m3-11q6 7 0 14',
   mute:'M3 9h4l5-5v16l-5-5H3z M16 9l6 6m0-6-6 6',
   battle:'M4 20l4-4m8-8 5-5-1 5-4 3M3 15l6 6M3 3l5 1 10 12-2 2L4 8z M15 21l6-6m-4 2 4 4M6 18l5-6',
@@ -26,10 +28,12 @@ const clock = t => [Math.floor(t/60),Math.floor(t%60)].map(v=>String(v).padStart
 const name = f=>ARMIES[f].name;
 const read = key => { try { return localStorage.getItem(key); } catch { return null; } };
 let sound = read(SAVE_KEY+'-sound') !== 'off';
-const audio = new SkirmishAudio({sound, music:false, masterVolume:.6});
+const volume = Number(read(SAVE_KEY+'-volume') ?? 60);
+const audio = new SkirmishAudio({sound, music:false, masterVolume:Number.isFinite(volume)?volume/100:.6});
+let blood = read(SAVE_KEY+'-blood') !== 'off';
 let game, field, faction='alliance', difficulty='normal', selected=null, recruit=null, inspected=null;
 let messageTimer, flashTimer, previous=0, lastSave=0, lastHud=0, hover=null, shownWave=0, paid=0;
-let activeDialog = false, finished = false, effects = new Set(), saveFailed = false;
+let activeDialog = false, finished = false, saveFailed = false;
 const menuOpen = () => !$('menu').hidden;
 const updateSound = () => all('.sound').forEach(b => {
   b.innerHTML = icon(sound?'sound':'mute'); b.title = sound?'Mute sound':'Enable sound';
@@ -40,6 +44,30 @@ all('.sound').forEach(b=>b.onclick=()=>{
   try { localStorage.setItem(SAVE_KEY+'-sound',sound?'on':'off'); } catch {}
 });
 updateSound();
+const panel=$('effects-panel'), loudness=$('loudness');
+loudness.value=Math.round(audio.settings.masterVolume*100);
+$('blood').checked=blood;
+function refreshEffects(){
+  $('percent').textContent=loudness.value+'%';
+  $('listen').disabled=!sound||loudness.valueAsNumber===0;
+  $('listen').textContent=!sound?'Sound muted':'Preview sound';
+}
+all('.preferences').forEach(b=>b.onclick=()=>{refreshEffects();show(panel);});
+loudness.oninput=()=>{
+  audio.configure({masterVolume:loudness.valueAsNumber/100});
+  refreshEffects();
+  try{localStorage.setItem(SAVE_KEY+'-volume',loudness.value);}catch{}
+};
+$('blood').onchange=()=>{
+  blood=$('blood').checked;
+  field?.aftermath.setBlood(blood);
+  try{localStorage.setItem(SAVE_KEY+'-blood',blood?'on':'off');}catch{}
+};
+$('listen').onclick=()=>{
+  if(!audio.unlocked)void audio.unlock();
+  audio.stopPreview();void audio.previewBattle();
+};
+panel.onclose=()=>audio.stopPreview();
 document.addEventListener('pointerdown',()=>{ if (sound && !audio.unlocked) void audio.unlock(); });
 function notify(message) {
   clearTimeout(messageTimer);
@@ -58,7 +86,8 @@ function save() {
   }
 }
 function show(dialog) {
-  activeDialog = true; dialog.showModal(); audio.setActivity({paused:true});
+  activeDialog = true; dialog.showModal();
+  audio.setActivity(dialog===$('result')?{ended:true,paused:false}:{paused:true});
 }
 all('dialog').forEach(d=>d.addEventListener('close',()=>{
   activeDialog = !!document.querySelector('dialog[open]'); previous = performance.now();
@@ -126,7 +155,7 @@ function enter(match){
   $('menu').hidden=true;$('arena').inert=false;
   $('message').hidden=$('inspection').hidden=$('wave-flash').hidden=true;
   selected=recruit=inspected=hover=null;
-  shownWave=s.wave;paid=Math.floor(s.muster.tick/100);effects.clear();
+  shownWave=s.wave;paid=Math.floor(s.muster.tick/100);
   if(!field){
     field=new WarField($('field'),{
       onSelect(u){
@@ -145,7 +174,8 @@ function enter(match){
     window.addEventListener('resize',()=>requestAnimationFrame(()=>{field.resize();field.view(field.editing,true,field.overview);}));
     field.canvas.addEventListener('wheel',()=>{field.cameraTarget=null;},{passive:true});
   }
-  field.selected=null;field.embers=[];field.resize();
+  field.aftermath.setBlood(blood);
+  field.selected=null;field.dust=[];field.resize();
   field.view(s.status==='preparation',true,s.status!=='preparation'&&field.viewWidth>=700);
   $('arena').dataset.house=s.faction;
   for(const team of SIDES){
@@ -244,7 +274,8 @@ function details(){
   setHTML(box,'<div class="book-portrait">'+portrait(hover)+'</div>'+description(hover,nextTurnWave(game.state)));
 }
 document.addEventListener('keydown',e=>{
-  if(e.repeat||e.ctrlKey||e.altKey||e.metaKey||menuOpen()||activeDialog||finished)return;
+  // A shortcut may arrive after the dialog closed but before its close event.
+  if(e.repeat||e.ctrlKey||e.altKey||e.metaKey||menuOpen()||document.querySelector('dialog[open]')||finished)return;
   if(e.code==='Escape'){recruit=selected=inspected=hover=null;field.selected=null;updateHud();}
   if(e.code==='Space'){e.preventDefault();$('pause').click();}
   if(e.code==='KeyF')setView(!field.editing);
@@ -428,18 +459,6 @@ function conclude() {
   $('numbers').innerHTML=[['Waves',s.wave],['You sent',s.muster.leaders[0].sent],['Defeated',s.stats.kills]].map(([k,n])=>'<span><b>'+n+'</b>'+k+'</span>').join('');
   audio.play(s.status);show($('result'));
 }
-function sounds(s) {
-  for(const event of game.drainAudioEvents()) audio.play(event.kind,{...event,pan:event.x/KEEP_X});
-  const seen=new Set();
-  for(const fx of s.effects) {
-    seen.add(fx.id);
-    if(effects.has(fx.id)||fx.phase==='windup')continue;
-    const kind=['magic','heal','bloodlust','slow'].includes(fx.semanticKind)?'cast':fx.phase==='release'?(fx.semanticKind==='siege'?'siege':'arrow'):
-      fx.semanticKind==='melee'?'hit':fx.semanticKind==='arrow'?'arrowHit':fx.semanticKind==='siege'?'impact':null;
-    if(kind)audio.play(kind,{...fx,pan:fx.x/KEEP_X});
-  }
-  effects=seen;
-}
 function frame(now) {
   requestAnimationFrame(frame);
   const dt=Math.max(0,Math.min(.25,(now-previous)/1000));previous=now;
@@ -448,8 +467,12 @@ function frame(now) {
   audio.setActivity({paused:s.paused,hidden:false,ended:false});
   game.update(dt*s.speed);
   if (now-lastHud>=100) { updateHud();lastHud=now; }
-  field.draw(s,dt); layout();
-  sounds(s);
+  const cues=field.draw(s,dt,game.drainAudioEvents());layout();
+  if(audio.enabled) {
+    const audible=cues.map(c=>locate(c,field)).sort((a,b)=>b.level-a.level);
+    for(const cue of audible)audio.play(cue.kind,cue);
+    if(s.status==='playing')audio.march(field);
+  }
   if (s.status==='victory'||s.status==='defeat') {updateHud();conclude();}
   else if (now-lastSave>5000 && s.status==='playing' && !s.paused) {save();lastSave=now;}
 }

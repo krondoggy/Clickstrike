@@ -1,4 +1,6 @@
 import * as THREE from '../vendor/three.module.js';
+import { Contacts } from './contacts.js';
+import { Aftermath } from './aftermath.js';
 import { Battlefield } from '../src/battlefield.js';
 import { part, bakedMesh } from '../src/unit-models.js';
 import { COLORS, MINES, CAMPS, KEEP_X, FILE_SPACING, ROW_SPACING, previewPosition, covered, contested } from './lineup.js';
@@ -58,7 +60,41 @@ function yard(p,{x,z},index){
   }
 }
 
+// A single transparent wear layer lets the individual stones and their
+// original shadows show through the grime, chips and hairline fractures.
+function weatherBridge(scene){
+  const canvas=document.createElement('canvas');
+  canvas.width=512;canvas.height=768;
+  const c=canvas.getContext('2d');
+  let n=8400;
+  const r=()=>noise(n++);
+  const edge=c.createLinearGradient(0,0,0,768);
+  for(const [t,color] of [[0,'#18151ec9'],[.2,'#24171838'],[.5,'#422b191f'],[.8,'#33212640'],[1,'#18151ec9']])edge.addColorStop(t,color);
+  c.fillStyle=edge;c.fillRect(0,0,512,768);
+  for(let i=0;i<7800;i++){
+    c.fillStyle=i%4?'#26191827':'#f1e2b93a';
+    c.beginPath();c.ellipse(r()*512,r()*768,r()**4*6+.3,r()*1.5,r()*Math.PI,0,Math.PI*2);c.fill();
+  }
+  for(let i=0;i<60;i++){
+    let x=r()*512,y=r()*768;
+    const angle=r()*Math.PI*2;
+    c.beginPath();c.moveTo(x,y);
+    for(let j=0;j<7;j++){
+      x+=Math.cos(angle)*6+r()*9-4.5;y+=Math.sin(angle)*6+r()*9-4.5;
+      c.lineTo(x,y);
+      if(j===3){c.lineTo(x+r()*17-8,y+r()*20-10);c.moveTo(x,y);}
+    }
+    c.lineWidth=.5+r()*1.3;c.strokeStyle='#1a111161';c.stroke();
+  }
+  const map=new THREE.CanvasTexture(canvas);map.colorSpace=THREE.SRGBColorSpace;
+  const wear=new THREE.Mesh(new THREE.PlaneGeometry(12.3,18.66),new THREE.MeshBasicMaterial({
+    map,transparent:true,depthWrite:false,toneMapped:false,
+  }));
+  wear.rotation.x=-Math.PI/2;wear.position.y=.292;wear.renderOrder=-3;scene.add(wear);
+}
+
 function landscape(world,scene){
+  weatherBridge(scene);
   // Weathered pavers, wildflower banks and banners are batched into one mesh.
   const p=[];
   CAMPS.forEach((camp,i)=>yard(p,camp,i));
@@ -101,8 +137,15 @@ function landscape(world,scene){
     c.fillStyle=n%3?'#fff0ba16':'#48393721';
     c.beginPath();c.ellipse(x,y,1+noise(n)*9,1+noise(n+21)*3,noise(n+8)*.6,0,Math.PI*2);c.fill();
   }
-  world.ground.material.map.needsUpdate=true;
-  world.water.material.color.set('#248fbc');
+  // Scuffed tracks and pockets of churned earth along the approach.
+  for(let n=0;n<5000;n++){
+    const x=noise(n+77)*1740+154,y=512+(noise(9201+n)-.5)*96;
+    c.fillStyle=n%4?'#321e1829':'#ddbd852e';
+    c.beginPath();c.ellipse(x,y,.6+noise(n)*5,.4+noise(n+35)*1.25,noise(n+55)*.7-.35,0,Math.PI*2);c.fill();
+  }
+  map.needsUpdate=true;
+  world.ground.material.color.set('#c0ac9e');
+  world.water.material.color.set('#21596f');
 }
 
 // Camp models use separate IDs and never enter targeting or saved state.
@@ -113,19 +156,20 @@ export class WarField extends Battlefield {
       MINES.some(a=>Math.hypot(Math.abs(x)+a.x,z-a.z)<4+r)||
       Math.abs(x)<KEEP_X+7&&Math.abs(z)<11+r});
     this.minWidth=20;this.maxWidth=190;this.panLimit=KEEP_X;this.panDepth=28;
-    this.clock=0;this.embers=[];this.lastEffects=new Set();this.cameraTarget=null;
+    this.clock=0;this.dust=[];this.cameraTarget=null;
     this.projection=new THREE.Vector3();
     this.fx=document.createElement('canvas');this.fx.className='atmosphere';this.fx.setAttribute('aria-hidden','true');
     container.appendChild(this.fx);this.ink=this.fx.getContext('2d');
+    this.aftermath=new Aftermath(this.fallback?null:this.scene);
     if(this.fallback)return;
-    this.scene.fog.color.set('#688d98');
-    this.sun.color.set('#ffdda2'); this.sun.intensity=2.85;
-    this.sun.position.set(-28,46,24);this.sun.shadow.radius=3;
+    this.scene.fog.color.set('#68717c');
+    this.sun.color.set('#ffcf93'); this.sun.intensity=2.42;
+    this.sun.position.set(-34,38,21);this.sun.shadow.radius=3;
     Object.assign(this.sun.shadow.camera,{left:-88,right:88,top:70,bottom:-70,far:165});
     this.sun.shadow.camera.updateProjectionMatrix();
     this.renderer.toneMappingExposure=1.05;
-    this.scene.children.find(x=>x.isHemisphereLight)?.color.set('#b4dafa');
-    const rim = new THREE.DirectionalLight('#acd5ff',.82);rim.position.set(10,15,-33);this.scene.add(rim);
+    this.scene.children.find(x=>x.isHemisphereLight)?.color.set('#a7bfeb');
+    const rim = new THREE.DirectionalLight('#8fc8ff',.98);rim.position.set(10,15,-33);this.scene.add(rim);
     landscape(this.world,this.scene);
     this.shafts=[0,1,2,3].map(i=>{
       const site=MINES[i%2],model=shaft();model.group.position.set(i<2?site.x:-site.x,0,site.z);
@@ -140,7 +184,9 @@ export class WarField extends Battlefield {
     this.barRight.set(1,0,0);
   }
   project(x,z,y=0){
-    if(this.fallback)return this._fallbackProject(x,z);
+    if(this.fallback){
+      const p=this._fallbackProject(x,z);p.y-=y*this.viewWidth/this.width*.64;return p;
+    }
     const v=this.projection.set(x,y,z).project(this.camera);
     return {x:(v.x+1)*this.viewWidth/2,y:(1-v.y)*this.viewHeight/2};
   }
@@ -191,14 +237,11 @@ export class WarField extends Battlefield {
       }
     }
   }
-  burst(x,z,kind){
-    if(this.reducedMotion)return;
-    const big=kind==='siege'||kind==='crystal',dust=kind==='dust';
-    for(let j=0;j<(big?17:dust?1:5)&&this.embers.length<220;j++){
-      const a=Math.random()*Math.PI*2,speed=Math.random()*(big?6:3);
-      this.embers.push({x,z,y:dust?.06:.82,born:this.clock,dx:Math.cos(a)*speed,dz:Math.sin(a)*speed,
-        vy:Math.random()*(big?7:4)+1,dust,life:big?.68:.4,shade:kind==='crystal'?'#91edff':big?'#ff9b47':dust?'#f0d7a6':'#ffea90'});
-    }
+  onFrame(frame){
+    const cues=this.contacts.read(frame,frame.time,this.audioEvents);
+    this.audioEvents=[];
+    this.cues=cues.sounds;
+    this.aftermath.advance(this,cues.hits,frame.delta);
   }
   glow(x,z,y,color,size,alpha){
     const p=this.project(x,z,y),c=this.ink;
@@ -239,27 +282,29 @@ export class WarField extends Battlefield {
         this.glow(x+Math.sin(j*13+a)*.86,site.z,1.5+a*2.1,gold,4,Math.sin(a*Math.PI));
       }
     }
-    if(!this.editing){
-      for(const fx of s.effects){
-        if(fx.phase==='impact'&&!this.lastEffects.has(fx.id))this.burst(fx.tx??fx.x,fx.tz??fx.z,fx.semanticKind);
+    if(dt>0)for(const u of s.units){
+      if(u.action==='walk'&&Math.random()<dt*(u.speed>3?2:.55)&&this.dust.length<96){
+        this.dust.push({x:u.x,z:u.z,born:t});
       }
-      this.lastEffects=new Set(s.effects.map(e=>e.id));
-      if(dt>0)for(const u of s.units)if(u.action==='walk'&&Math.random()<dt*(u.speed>3?2:.55))this.burst(u.x,u.z,'dust');
     }
-    this.embers=this.embers.filter(e=>t-e.born<e.life);
-    for(const e of this.embers){
-      const a=t-e.born,progress=a/e.life;
-      const pt=this.project(e.x+e.dx*a,e.z+e.dz*a,e.dust?.12:Math.max(.04,e.y+e.vy*a-10*a*a));
-      c.fillStyle=e.shade;c.globalAlpha=(1-progress)*(e.dust?.17:.95);
-      c.beginPath();c.arc(pt.x,pt.y,e.dust?(progress+.3)*scale*.35:Math.max(.75,scale*.075),0,Math.PI*2);c.fill();
+    this.dust=this.dust.filter(e=>t-e.born<.55);
+    for(const e of this.dust){
+      const progress=(t-e.born)/.55;
+      const pt=this.project(e.x,e.z,.13+progress*.32);
+      c.fillStyle='#e7c68c';c.globalAlpha=(1-progress)*.19;
+      c.beginPath();c.arc(pt.x,pt.y,(progress+.3)*scale*.43,0,Math.PI*2);c.fill();
     }
     c.restore();
   }
-  draw(s,dt){
+  draw(s,dt,events=[]){
+    if(this.lastState!==s){this.contacts=new Contacts();this.aftermath.clear();}
+    this.audioEvents=events;
     const delta=s.paused||this.reducedMotion?0:dt;
     this.clock+=delta;this.fly(dt);
     // Keep the camera and the formation overlay in sync during a view change.
     super.render(s,s.paused?0:dt*s.speed);
-    this.ambient(s,delta);
+    this.ambient(this.renderedState,delta);
+    this.aftermath.draw(this);
+    return this.cues;
   }
 }
