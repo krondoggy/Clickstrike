@@ -54,7 +54,7 @@ test('the rendered 3v3 fight emits one casualty cue per death without changing s
   for(const slot of [4,9,14])g.command({type:'recruit',id:'footman',slot});
   g.command({type:'start'});
   const raw=[],played=[];
-  for(let i=0;i<420;i++){
+  for(let i=0;i<610;i++){
     g.update(.1);
     const f=motion.sample(g.state,g.state.units,.1),events=g.drainAudioEvents();
     const before=events.length?g.serialize():null;

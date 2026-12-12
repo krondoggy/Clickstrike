@@ -1,19 +1,21 @@
 import { createGame, restoreGame } from '../src/engine.js';
+import { COSTS, TECH, newForge, forgeLevel, nextResearch } from './forge.js';
 import { UNIT_MAP } from '../src/data.js';
 import { FACTION, TROOPS, SHIELD_SECONDS, front, price, unlock, covered, pack, profile, HARVEST } from './armies.js';
 export { FACTION, TROOPS, SHIELD_SECONDS, front, price, unlock, covered } from './armies.js';
 
 export const KEY = 'castle-strike-teams-v1';
 export const WAVE = 350; // tenths of a second, one opposing pair per turn
-export const KEEP_X = 66;
-export const CAMPS = [{x:-46,z:-21},{x:-20,z:-21},{x:-36,z:21}];
+export const KEEP_X = 90;
+export const OUTER_X = 42, INNER_X = 76;
+export const CAMPS = [{x:-62,z:-23},{x:-26,z:-23},{x:-45,z:23}];
 export const FILE_SPACING = 3.15;
 export const ROW_SPACING = 3;
 export const SIDES = ['player','enemy'];
 export const COLORS = ['#59c6ff','#81edc6','#c997ff','#ff6460','#ffaf59','#ff81ad'];
 export const NAMES = ['You','Rowan','Vale','Magnus','Rook','Ash'];
 export const MINES = [
-  { name:'Keep mine', cost:120, bonus:7, x:-60, z:-18 },
+  { name:'Keep mine', cost:120, bonus:7, x:-80, z:-20 },
   { name:'River mine', cost:155, bonus:13, x:-17, z:17 },
 ];
 export const upgrade = p => Math.ceil(price(p.id)*(p.rank===1?.7:1));
@@ -32,15 +34,15 @@ export const position = (i,slot) => ({
   x: direction(i)*(-KEEP_X+8+slot%5*FILE_SPACING),
   z: (Math.floor(slot/5)-1)*ROW_SPACING,
 });
-function layout(){
+function layout(old=false){
   return SIDES.flatMap((team,k)=>{
     const building=(kind,suffix,x,z,hp)=>({
       id:team+'-'+kind+suffix,team,kind,x:k?x:-x,z,hp,maxHp:hp,cooldown:0,nextAttackAt:0,attackPose:null,
     });
     return [
-      building('castle','',KEEP_X,0,9200),
-      ...[-7,7].map(z=>building('tower','-'+z,31,z,2200)),
-      ...[-7,7].map(z=>building('tower','-inner-'+z,54,z,2200)),
+      building('castle','',old?66:KEEP_X,0,9200),
+      ...[-7,7].map(z=>building('tower','-'+z,old?31:OUTER_X,z,2200)),
+      ...[-7,7].map(z=>building('tower','-inner-'+z,old?54:INNER_X,z,2200)),
     ];
   });
 }
@@ -77,8 +79,8 @@ function setup(s,allies=[]) {
   s.enemyFaction=factions[3];
   s.roster=[]; s.enemyRoster=[]; s.supply=0;
   s.gold=s.enemy.gold=300;
-  s.muster={version:4,picks,seed:s.seed,tick:0,mines:{player:[0,0],enemy:[0,0]},log:[],
-    leaders:factions.map(faction=>({faction,gold:300,slots:Array(15).fill(null),sent:0,plan:0,aiAt:0}))};
+  s.muster={version:5,picks,seed:s.seed,tick:0,mines:{player:[0,0],enemy:[0,0]},log:[],
+    leaders:factions.map(faction=>({faction,gold:300,forge:newForge(),slots:Array(15).fill(null),sent:0,plan:0,aiAt:0}))};
   s.structures=layout();
 }
 
@@ -102,9 +104,29 @@ function migrate(s,check){
   m.version=3;
 }
 
+// Keep the crossing and each siege in place relative to its landmarks.
+function extendRoad(s){
+  const stretch=x=>{
+    const a=Math.abs(x);
+    if(a<=10)return x;
+    const beyond=a>=66?a+KEEP_X-66:a>=54?INNER_X+(a-54)*(KEEP_X-INNER_X)/12:
+      a>=31?OUTER_X+(a-31)*(INNER_X-OUTER_X)/23:10+(a-10)*(OUTER_X-10)/21;
+    return Math.sign(x)*beyond;
+  };
+  for(const u of s.units){
+    u.x=stretch(u.x);
+    if(u.escortUntil>s.time)u.escortUntil+=SHIELD_SECONDS-30;
+  }
+  for(const b of s.structures)b.x=stretch(b.x);
+  for(const e of [...s.projectiles,...s.pendingAttacks,...s.effects]){
+    e.x=stretch(e.x);e.tx=stretch(e.tx);
+  }
+}
+
 function validate(s) {
   const m=s.muster;
   const check=v=>{if(!v)throw Error('Invalid team save.');};
+  const oldRoad=m?.version===3||m?.version===4;
   const int=(v,max)=>Number.isInteger(v)&&v>=0&&v<=max;
   if(m?.version===2)migrate(s,check);
   if(m?.version===3 && Array.isArray(m.leaders)){
@@ -112,7 +134,12 @@ function validate(s) {
     m.picks=['',''];
     m.version=4;
   }
-  check(m?.version===4 && int(m.seed,0xffffffff) && int(m.tick,1000000) && m.tick/10===s.time);
+  if(m?.version===4 && Array.isArray(m.leaders)){
+    if(oldRoad)extendRoad(s);
+    for(const l of m.leaders)l.forge=newForge();
+    m.version=5;
+  }
+  check(m?.version===5 && int(m.seed,0xffffffff) && int(m.tick,1000000) && m.tick/10===s.time);
   check(FACTION.includes(s.faction)&&FACTION.includes(s.enemyFaction)&&!s.roster.length&&!s.enemyRoster.length);
   check(s.wave===(s.status==='preparation'?0:Math.floor(m.tick/WAVE)+1));
   check(Array.isArray(m.leaders)&&m.leaders.length===6&&Array.isArray(m.log)&&m.log.length<=25000);
@@ -120,6 +147,7 @@ function validate(s) {
   for(const team of SIDES)check(Array.isArray(m.mines[team])&&m.mines[team].length===2&&m.mines[team].every(v=>int(v,2)));
   for(const [i,l] of m.leaders.entries()){
     check(FACTION.includes(l.faction) && (i%3!==0||l.faction===(i===0?s.faction:s.enemyFaction)));
+    check(l.forge && !Array.isArray(l.forge) && TECH.every(t=>int(l.forge[t.id],COSTS.length)));
     check(int(l.gold,99999)&&int(l.sent,15000)&&int(l.plan,1000)&&int(l.aiAt,m.tick+100));
     check(Array.isArray(l.slots)&&l.slots.length===15);
     check(l.slots.filter(p=>p&&UNIT_MAP[p.id]?.hero).length<=1);
@@ -137,6 +165,16 @@ function attach({state:s,spawn,teamLimit}) {
     if(!['playing','preparation'].includes(s.status))return no('This match is over.');
     const leader=leaders[i],slots=leader.slots, {type,slot}=cmd;
     const pay=cost=>{leader.gold=Math.min(99999,leader.gold-cost); updateFunds();};
+    if(type==='forge'){
+      const tech=TECH.find(t=>t.id===cmd.tech);
+      if(!tech)return no('Choose an upgrade.');
+      const tier=leader.forge[tech.id],cost=COSTS[tier];
+      if(cost===undefined)return no('Already at maximum level.');
+      if(cost>leader.gold)return no('Need '+(cost-leader.gold)+' more gold.');
+      pay(cost);
+      leader.forge[tech.id]++;
+      return success(tech.name+' '+(tier+1)+' ready for your next wave');
+    }
     if(type==='mine'){
       if(i%3!==0||![0,1].includes(cmd.site))return no('Choose a mine site.');
       const level=m.mines[side(i)][cmd.site],cost=minePrice(s,i,cmd.site);
@@ -193,6 +231,15 @@ function attach({state:s,spawn,teamLimit}) {
       }
     }
     const troops=TROOPS[f], count=l.slots.filter(Boolean).length;
+    // Save up between milestones rather than spending every payday on the
+    // cheapest research. Use the same prices and commander wallets as the player.
+    const level=forgeLevel(l.forge);
+    const target=count<5?0:count<9?1:count<12?2:count<15?3:3+Math.floor(l.slots.reduce((n,p)=>n+p.rank-1,0)/3);
+    const research=nextResearch(l);
+    if(research && (level<target && (!easy||count===15) || count===15 && l.slots.every(p=>p.rank===3))){
+      act(i,{type:'forge',tech:research});
+      return;
+    }
     const promote=()=>{
       const options=l.slots.map((p,slot)=>p&&p.rank<3?{p,slot}:null).filter(Boolean)
         .sort((a,b)=>a.p.rank-b.p.rank||Number(front(UNIT_MAP[b.p.id]))-Number(front(UNIT_MAP[a.p.id]))||a.slot-b.slot);
@@ -233,7 +280,7 @@ function attach({state:s,spawn,teamLimit}) {
         if(!u)continue;
         remaining--;l.sent++;
         Object.assign(u,{commander:i,slot,rank:p.rank,rankZ:z,formed:true});
-        Object.assign(u,profile(p.id,p.rank,s.wave,pack(l.slots,slot)));
+        Object.assign(u,profile(p.id,p.rank,s.wave,pack(l.slots,slot),l.forge));
         u.hp=u.maxHp;
         if(covered(l.slots,slot)){u.shield=70;u.escortUntil=s.time+SHIELD_SECONDS;}
       }
@@ -248,7 +295,7 @@ function attach({state:s,spawn,teamLimit}) {
     }else result=act(0,cmd);
     if(result.ok){
       const entry={tick:m.tick,type:cmd.type};
-      const fields={mine:['site'],move:['slot','to'],recruit:['slot','id'],sell:['slot'],upgrade:['slot'],start:[]};
+      const fields={forge:['tech'],mine:['site'],move:['slot','to'],recruit:['slot','id'],sell:['slot'],upgrade:['slot'],start:[]};
       for(const key of fields[cmd.type])entry[key]=cmd[key];
       m.log.push(entry);
     }
@@ -290,14 +337,14 @@ function attach({state:s,spawn,teamLimit}) {
 }
 
 function ownsUnit(s,team,faction,commander){
-  if(s.muster?.version!==4)return faction===(team==='player'?s.faction:s.enemyFaction);
+  if(![4,5].includes(s.muster?.version))return faction===(team==='player'?s.faction:s.enemyFaction);
   const leaders=s.muster.leaders;
   if(!Array.isArray(leaders))return false;
   // Projectiles can outlive their caster. Validate against the team's factions.
   if(commander===undefined)return leaders.some((l,i)=>side(i)===team&&l?.faction===faction);
   return side(commander)===team&&leaders[commander]?.faction===faction;
 }
-const rules={setup,ownsUnit,attach,validate,limitX:KEEP_X+5,layout:s=>s.muster?.version===2?null:layout()};
+const rules={setup,ownsUnit,attach,validate,limitX:KEEP_X+5,layout:s=>s.muster?.version===2?null:layout(s.muster?.version<5)};
 function wrap(game){
   const {state,command,update,serialize,togglePause,setSpeed,drainAudioEvents}=game;
   return {state,command,update,serialize,togglePause,setSpeed,drainAudioEvents};

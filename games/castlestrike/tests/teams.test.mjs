@@ -124,8 +124,8 @@ test('Three safe allied camps feed one mirrored lane with two tower lines per te
   for(const side of ['player','enemy']){
     const structures=s.structures.filter(b=>b.team===side);
     assert.equal(structures.filter(b=>b.kind==='castle').length,1);
-    assert.equal(structures[0].x,side==='player'?-66:66);
-    assert.deepEqual(structures.slice(1).map(b=>[Math.abs(b.x),b.z]),[[31,-7],[31,7],[54,-7],[54,7]]);
+    assert.equal(structures[0].x,side==='player'?-90:90);
+    assert.deepEqual(structures.slice(1).map(b=>[Math.abs(b.x),b.z]),[[42,-7],[42,7],[76,-7],[76,7]]);
   }
   const cells=new Set();
   for(let i=0;i<3;i++)for(let j=0;j<15;j++){
@@ -165,7 +165,7 @@ test('Each commander pays independently and only the first pair marches at launc
   }
   const [guard,ranger]=s.units.filter(u=>!u.commander);
   assert.equal(ranger.shield,70);
-  assert.equal(ranger.escortUntil,30);
+  assert.equal(ranger.escortUntil,41);
   const gap=guard.x-ranger.x;
   g.update(1);
   assert.ok(guard.x>position(0,9).x);
@@ -258,14 +258,14 @@ test('A castle can be reached beyond the old boundary. Only its destruction ends
   const castle=s.structures.find(b=>b.id==='enemy-castle');
   for(const b of s.structures)if(b.kind==='tower')b.hp=0;
   const guard=s.units[0];s.units=[guard];
-  guard.x=58;guard.z=0;guard.formed=false;
+  guard.x=82;guard.z=0;guard.formed=false;
   g.update(1);
   assert.equal(castle.hp,castle.maxHp);
   assert.equal(s.structures[0].hp,9200);
   assert.equal(s.status,'playing');
-  assert.ok(guard.x>59);
+  assert.ok(guard.x>83);
   g.update(1);
-  assert.ok(guard.x>60);
+  assert.ok(guard.x>84);
   const saved=resume(g.serialize());
   const target=saved.state.structures.find(b=>b.id==='enemy-castle');
   target.hp=1;
@@ -290,7 +290,10 @@ test('Old simultaneous wave saves keep their purchases, troops and existing dama
     b.x=Math.sign(b.x)*(b.kind==='castle'?44:35);
     if(b.kind==='tower'){b.maxHp=3250;b.hp=1625;}
   }
-  for(const u of s.units)u.rankZ=(Math.floor(u.slot/5)-1)*2;
+  for(const u of s.units){
+    u.rankZ=(Math.floor(u.slot/5)-1)*2;
+    u.x=Math.sign(u.x)*(36-u.slot%5*3.15);
+  }
   const migrated=resume(s);
   assert.equal(migrated.state.structures.length,10);
   assert.equal(migrated.state.structures[1].hp,1100);
@@ -324,4 +327,89 @@ test('Save, resume and replay preserve future decisions and reject malformed or 
   }
   replay.update(36);
   assert.equal(replay.serialize(),g.serialize());
+});
+
+test('A longer opening march still reaches combat before the second wave',()=>{
+  const g=teams({seed:2}),s=g.state;
+  recruits(g);act(g,'start');
+  const guard=s.units.find(u=>u.unitId==='footman');
+  g.update(30);
+  assert.ok(guard.x>-9 && guard.x<0);
+  assert.ok(s.units.every(u=>u.hp===u.maxHp));
+  g.update(4);
+  assert.ok(s.units.some(u=>u.hp<u.maxHp));
+  assert.equal(s.wave,1);
+  g.update(1);
+  assert.equal(s.wave,2);
+});
+
+test('Forge purchases charge one commander and affect only new deployments, including after a save',()=>{
+  const g=teams({seed:2}),s=g.state;
+  act(g,'recruit',{id:'footman',slot:9});
+  act(g,'start');
+  const others=structuredClone(s.muster.leaders.slice(1));
+  act(g,'forge',{tech:'health'});
+  assert.equal(s.gold,25);
+  assert.equal(s.muster.leaders[0].gold,25);
+  assert.deepEqual(s.muster.leaders.slice(1),others);
+  assert.equal(s.units.find(u=>u.commander===0).maxHp,430);
+  const save=g.serialize(),restored=resume(save),replay=teams({seed:2});
+  for(const entry of s.muster.log)assert.ok(replay.command(entry).ok);
+  for(const tech of ['health','haste','invalid',undefined])assert.ok(!g.command({type:'forge',tech}).ok);
+  assert.equal(g.serialize(),save);
+  for(const game of [g,restored,replay]){game.update(60);game.update(45);}
+  assert.equal(g.serialize(),restored.serialize());
+  assert.equal(g.serialize(),replay.serialize());
+  assert.equal(s.wave,4);
+  assert.equal(s.units.find(u=>u.commander===0).maxHp,460);
+  for(const value of [7,-1,0.1,'1',null]){
+    const invalid=JSON.parse(save);
+    invalid.muster.leaders[0].forge.health=value;
+    assert.throws(()=>resume(invalid));
+  }
+});
+
+test('All 18 forge levels stack with rank, respect the cap and reset next match',()=>{
+  const g=teams(),s=g.state,l=s.muster.leaders[0];
+  s.gold=l.gold=11000;
+  for(const tech of ['health','power','haste']){
+    for(const cost of [180,280,420,600,820,1080]){
+      const gold=s.gold;
+      act(g,'forge',{tech});
+      assert.equal(s.gold,gold-cost);
+    }
+    assert.equal(g.command({type:'forge',tech}).ok,false);
+  }
+  assert.equal(s.gold,860);
+  act(g,'recruit',{id:'footman',slot:4});
+  act(g,'upgrade',{slot:4});
+  act(g,'start');
+  const u=s.units.find(u=>u.commander===0);
+  assert.equal(u.maxHp,Math.round(430*1.32*1.42));
+  assert.equal(u.damage,Math.round(21*1.32*1.36));
+  assert.equal(u.attackSpeed,1.2/1.24);
+  assert.deepEqual(teams().state.muster.leaders[0].forge,{health:0,power:0,haste:0});
+});
+
+test('Pre-forge saves retain funds, damage, shields and progress along the old road',()=>{
+  const g=teams();
+  recruits(g);act(g,'start');g.update(1);
+  const s=JSON.parse(g.serialize());
+  s.muster.version=4;
+  for(const l of s.muster.leaders)delete l.forge;
+  for(const b of s.structures)b.x=Math.sign(b.x)*(b.kind==='castle'?66:b.id.includes('inner')?54:31);
+  s.structures[1].hp=768;
+  for(const u of s.units){
+    u.x=u.team==='player'?-31:54;
+    if(u.escortUntil)u.escortUntil=30;
+  }
+  const migrated=resume(s),next=migrated.state;
+  assert.equal(next.muster.version,5);
+  assert.equal(next.gold,90);
+  assert.equal(next.structures[1].hp,768);
+  assert.equal(next.structures[1].x,-42);
+  assert.ok(next.units.every(u=>u.x===(u.team==='player'?-42:76)));
+  assert.equal(next.units.find(u=>u.unitId==='archer').escortUntil,41);
+  assert.ok(next.muster.leaders.every(l=>l.forge.health===0));
+  assert.equal(resume(migrated.serialize()).serialize(),migrated.serialize());
 });

@@ -1,11 +1,12 @@
 // Stable unit IDs also identify saved formations, combat abilities and portraits.
 // These profiles belong to the rotating 3v3 ruleset. Classic and Duel set their own stats.
+import { multiplier } from './forge.js';
 import { UNITS, UNIT_MAP } from '../src/data.js';
 
 export const ARMIES = {
   alliance: {
     name:'Sunward', style:'Shield lines', trait:'Sunwall',
-    effect:'Infantry shield archers, casters and siege behind them in the same row for 70 damage over 30s.',
+    effect:'Infantry shield archers, casters and siege behind them in the same row for 70 damage over 41s.',
     tip:'Place infantry to the right of your ranged troops.',
     counter:'Break the line with magic or go around it with riders.',
   },
@@ -23,7 +24,7 @@ export const ARMIES = {
   },
 };
 export const FACTION = Object.keys(ARMIES);
-export const SHIELD_SECONDS = 30;
+export const SHIELD_SECONDS = 41;
 export const PACK_SPEED = 1.15;
 export const HARVEST = {radius:6,heal:32};
 
@@ -88,12 +89,12 @@ export function pack(slots,slot){
   const row=slot<5?0:10;
   return slots.slice(row,row+5).filter(Boolean).length>=2;
 }
-export function profile(id,rank=1,wave=1,paired=false){
+export function profile(id,rank=1,wave=1,paired=false,forge){
   const d=CARDS[id],growth=d.hero?Math.floor((Math.max(1,wave)-1)/5):0;
   const factor=1+(rank-1)*.32;
   return {
-    maxHp:Math.round(d.hp*factor*(1+growth*.12)),
-    damage:Math.round(d.damage*factor*(1+growth*.1)),
-    armor:d.armor,range:d.range,attackSpeed:d.attackSpeed/(paired?PACK_SPEED:1),
+    maxHp:Math.round(d.hp*factor*(1+growth*.12)*multiplier(forge,1)),
+    damage:Math.round(d.damage*factor*(1+growth*.1)*multiplier(forge,0)),
+    armor:d.armor,range:d.range,attackSpeed:d.attackSpeed/(paired?PACK_SPEED:1)/multiplier(forge,2),
   };
 }

@@ -25,7 +25,7 @@ async function launch(width,height,touch=false){
 async function checkField(page){
   await page.waitForFunction(()=>castleStrike.battlefield?.renderer?.info.render.frame>1&&!castleStrike.battlefield.cameraTarget);
   const covered=await page.evaluate(()=>{
-    const boxes=[...document.querySelectorAll('#board button,#march,#mines button')];
+    const boxes=[...document.querySelectorAll('#board button,#march,#forge,#mines button')];
     return boxes.filter(b=>{
       const r=b.getBoundingClientRect();
       return !r.width||!r.height||!b.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
@@ -189,6 +189,19 @@ try {
   assert.equal(await page.evaluate(key=>localStorage.getItem(key),KEY),null);
   await click('#rematch');
   await checkField(page);
+  await click('#forge');
+  await click('[data-tech=health]');
+  assert.equal(await page.locator('#forge-gold').textContent(),'120');
+  assert.equal(await page.locator('.tech.health .lit').count(),1);
+  assert.ok(await page.locator('[data-tech=health]').isDisabled());
+  assert.equal(await page.evaluate(()=>castleStrike.state.muster.leaders[0].forge.health),1);
+  await click('#smithy .gold');
+  await click('[data-unit=footman]');
+  await click(cell(9));
+  await click('#march');
+  await click('#follow');
+  await page.waitForFunction(()=>castleStrike.battlefield.following && castleStrike.battlefield.center.x<-30);
+  assert.equal(await page.evaluate(()=>castleStrike.state.units.find(u=>u.commander===0).maxHp),460);
   await page.close();
 
   const dead=await launch(1280,800);
@@ -206,7 +219,7 @@ try {
   await dead.waitForSelector('#details');
   await screenshot(dead,'teams-veilbound');
   await dead.locator('#march').click();
-  await dead.evaluate(()=>castleStrike.game.update(25));
+  await dead.evaluate(()=>castleStrike.game.update(34));
   await dead.waitForFunction(()=>castleStrike.state.units.some(u=>u.summonedBy && u.commander===0));
   await dead.close();
 
@@ -232,9 +245,18 @@ try {
   assert.equal(await phone.locator('#gold').textContent(),'50');
   await tap('#march');
   await phone.waitForFunction(()=>castleStrike.state.wave===1);
+  assert.equal(await phone.locator('#follow').getAttribute('aria-pressed'),'true');
+  await tap('#map-view');
+  await checkMap(phone);
+  await tap('#map-view');
+  assert.equal(await phone.locator('#follow').getAttribute('aria-pressed'),'false');
   await tap('#map-view');
   await checkMap(phone);
   await screenshot(phone,'teams-mobile-map');
+  await tap('[data-jump="1"]');
+  await phone.waitForFunction(()=>castleStrike.battlefield.center.x>80);
+  await tap('#map-view');
+  await checkMap(phone);
   await tap('#march');
   await phone.setViewportSize({width:375,height:667});
   await checkField(phone);

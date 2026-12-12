@@ -1,4 +1,5 @@
 import * as THREE from '../vendor/three.module.js';
+import { paintRoad, fortifications } from './kingdom.js';
 import { Contacts } from './contacts.js';
 import { Aftermath } from './aftermath.js';
 import { Battlefield } from '../src/battlefield.js';
@@ -100,12 +101,12 @@ function landscape(world,scene){
   CAMPS.forEach((camp,i)=>yard(p,camp,i));
   for(const sign of [-1,1]){
     for(let n=0;n<160;n++){
-      const x=(7.8+noise(n+213)*56)*(n%2?1:-1),z=sign*(9.3+noise(n)*6);
+      const x=(7.8+noise(n+213)*(KEEP_X-14))*(n%2?1:-1),z=sign*(9.3+noise(n)*6);
       if(MINES.some(a=>Math.hypot(Math.abs(x)+a.x,z-a.z)<3))continue;
       for(let k=0;k<3;k++)part(p,'cone',k===1?'#859553':'#527c46',x+k*.14,.2,z,.2,.48+noise(n*k+15)*.6,.19,0,n,.38-k*.36);
       if(n%3===0)part(p,'sphere',n%4?'#ffca6d':'#e2bbfc',x,.49,z,.28,.27,.29);
     }
-    for(let n=0;n<61;n++){
+    for(let n=0;7.7+n*.87<KEEP_X-4;n++){
       const x=(7.7+n*.87)*sign;
       for(const z of [-8.9,8.9])part(p,'box',n%3?'#a59578':'#b8aa85',x,-.03,z+noise(n)*.24,.72,.21,.48,0,noise(n)*.35);
     }
@@ -122,40 +123,20 @@ function landscape(world,scene){
       part(p,'taper','#d5a056',x,1.98,9.52*sign,.92,.65,.92,Math.PI);
     }
   }
+  const fires=fortifications(p);
   const details=bakedMesh(p);scene.add(details);
-  const map=world.ground.material.map,canvas=map.image,c=canvas.getContext('2d');
-  // Stretch the meadow, then repaint the riverbanks at the actual bridge width.
-  map.repeat.x=240/168;map.offset.x=(1-map.repeat.x)/2;
-  c.fillStyle='#527c4c';c.fillRect(962,0,124,1024);
-  c.fillStyle='#ab996f';c.fillRect(978,0,92,1024);
-  c.fillStyle='#657c5a';c.fillRect(986,0,76,1024);
-  const tint=c.createLinearGradient(0,0,0,1024);
-  for(const [t,color] of [[0,'#112e54c9'],[.36,'#0e68504d'],[.5,'#cc96531f'],[.68,'#195a5c60'],[1,'#101838ba']])tint.addColorStop(t,color);
-  c.fillStyle=tint;c.fillRect(0,0,2048,1024);
-  for(let n=1;n<1800;n++){
-    const x=noise(29+n)*2048,y=512+(noise(3381+n)-.5)*285;
-    c.fillStyle=n%3?'#fff0ba16':'#48393721';
-    c.beginPath();c.ellipse(x,y,1+noise(n)*9,1+noise(n+21)*3,noise(n+8)*.6,0,Math.PI*2);c.fill();
-  }
-  // Scuffed tracks and pockets of churned earth along the approach.
-  for(let n=0;n<5000;n++){
-    const x=noise(n+77)*1740+154,y=512+(noise(9201+n)-.5)*96;
-    c.fillStyle=n%4?'#321e1829':'#ddbd852e';
-    c.beginPath();c.ellipse(x,y,.6+noise(n)*5,.4+noise(n+35)*1.25,noise(n+55)*.7-.35,0,Math.PI*2);c.fill();
-  }
-  map.needsUpdate=true;
-  world.ground.material.color.set('#c0ac9e');
-  world.water.material.color.set('#21596f');
+  paintRoad(world);
+  return fires;
 }
 
 // Camp models use separate IDs and never enter targeting or saved state.
 export class WarField extends Battlefield {
   constructor(container,handlers){
     super(container,{...handlers,reserveGround:(x,z,r)=>
-      CAMPS.some(a=>Math.abs(x-a.x)<10+r&&Math.abs(z-a.z)<7+r)||
+      CAMPS.some(a=>Math.abs(x-a.x)<10+r&&Math.abs(z-a.z+1)<10+r)||
       MINES.some(a=>Math.hypot(Math.abs(x)+a.x,z-a.z)<4+r)||
       Math.abs(x)<KEEP_X+7&&Math.abs(z)<11+r});
-    this.minWidth=20;this.maxWidth=190;this.panLimit=KEEP_X;this.panDepth=28;
+    this.minWidth=20;this.maxWidth=2*KEEP_X+34;this.panLimit=KEEP_X;this.panDepth=28;
     this.clock=0;this.dust=[];this.cameraTarget=null;
     this.projection=new THREE.Vector3();
     this.fx=document.createElement('canvas');this.fx.className='atmosphere';this.fx.setAttribute('aria-hidden','true');
@@ -164,13 +145,13 @@ export class WarField extends Battlefield {
     if(this.fallback)return;
     this.scene.fog.color.set('#68717c');
     this.sun.color.set('#ffcf93'); this.sun.intensity=2.42;
-    this.sun.position.set(-34,38,21);this.sun.shadow.radius=3;
-    Object.assign(this.sun.shadow.camera,{left:-88,right:88,top:70,bottom:-70,far:165});
+    this.sun.position.set(-68,76,42);this.sun.shadow.radius=3;
+    Object.assign(this.sun.shadow.camera,{left:-99,right:99,top:92,bottom:-92,far:235});
     this.sun.shadow.camera.updateProjectionMatrix();
     this.renderer.toneMappingExposure=1.05;
     this.scene.children.find(x=>x.isHemisphereLight)?.color.set('#a7bfeb');
     const rim = new THREE.DirectionalLight('#8fc8ff',.98);rim.position.set(10,15,-33);this.scene.add(rim);
-    landscape(this.world,this.scene);
+    this.fires=landscape(this.world,this.scene);
     this.shafts=[0,1,2,3].map(i=>{
       const site=MINES[i%2],model=shaft();model.group.position.set(i<2?site.x:-site.x,0,site.z);
       this.scene.add(model.group);return model;
@@ -190,15 +171,51 @@ export class WarField extends Battlefield {
     const v=this.projection.set(x,y,z).project(this.camera);
     return {x:(v.x+1)*this.viewWidth/2,y:(1-v.y)*this.viewHeight/2};
   }
-  view(editing,immediate=false,overview=false){
+  view(editing,immediate=false,overview=false,x=0){
+    this.following=false;
     this.editing=editing;
     this.overview=overview;
     const narrow=this.viewWidth<700;
     const ratio=this.viewWidth/Math.max(this.viewHeight,1);
     const wide=Math.min(this.maxWidth,Math.max(2*KEEP_X+22,ratio*51));
     const width=editing?Math.max(narrow?21:37,Math.min(63,ratio*20)):overview?wide:narrow?30:Math.max(40,Math.min(66,ratio*18));
-    this.cameraTarget=editing?{...CAMPS[0],width}:{x:0,z:0,width};
+    this.cameraTarget=editing?{...CAMPS[0],width}:{x,z:0,width};
     if(immediate||this.reducedMotion)this.fly(1);
+  }
+  follow(s){
+    this.view(false,false,false);
+    this.following=true;
+    this.track(s,1);
+  }
+  track(s,dt){
+    // Stay with the front rather than jumping back to the keep on each wave.
+    let front=null,foe=null;
+    for(const unit of s.units){
+      if(unit.hp<=0)continue;
+      if(unit.team==='player'){
+        if(!front||front.x<unit.x)front=unit;
+      }else if(!foe||foe.x>unit.x)foe=unit;
+    }
+    const lead=front||foe;
+    if(!lead)return;
+    const x=lead.x+(front?1:-1)*Math.min(5,this.width*.15);
+    if(this.cameraTarget){
+      this.cameraTarget.x=x;
+      // A moving target may never reach the stationary fly-to tolerance.
+      // Hand off to steady tracking once zoom and elevation have settled.
+      if(Math.abs(this.width-this.cameraTarget.width)+Math.abs(this.center.z)<.08 &&
+        Math.abs(x-this.center.x)<1)this.fly(1);
+      return;
+    }
+    const gap=x-this.center.x;
+    if(this.reducedMotion && Math.abs(gap)<this.width*.3)return;
+    const step=this.reducedMotion?1:1-Math.exp(-5*dt);
+    this.center.x+=gap*step;
+    this._updateCamera();
+  }
+  focus(x,z){
+    this.following=false;this.cameraTarget=null;
+    super.focus(x,z);
   }
   fly(dt){
     const target=this.cameraTarget;if(!target)return;
@@ -254,11 +271,21 @@ export class WarField extends Battlefield {
     const c=this.ink,w=this.viewWidth,h=this.viewHeight,t=this.clock,scale=w/this.width;
     if(this.fx.width!==w||this.fx.height!==h){this.fx.width=w;this.fx.height=h;}
     c.clearRect(0,0,w,h);
+    // Fade into the shadow of the forest beyond its outermost trees. On a
+    // tall phone a full view of the valley exposes land past the camera.
+    for(const sign of [-1,1]){
+      const start=this.project(0,34*sign).y,end=this.project(0,73*sign).y;
+      if(sign<0?start<=0:start>=h)continue;
+      const mist=c.createLinearGradient(0,start,0,end);
+      mist.addColorStop(0,'#0b212600');mist.addColorStop(.5,'#0b2126b3');mist.addColorStop(1,'#0a1b22');
+      c.fillStyle=mist;c.fillRect(0,start,w,sign<0?-start:h-start);
+    }
     c.save();c.globalCompositeOperation='lighter';
-    for(let n=0;n<48;n++){
+    for(const f of this.fires||[])this.glow(f.x,f.z,2.43,'#ff801d',scale*1.71,.53+Math.sin(t*10+f.x+f.z)*.11);
+    for(let n=0;n<82;n++){
       const z=(n*3.27+t*.71)%90-45;
       if(Math.abs(z)<10.3)continue;
-      const p=this.project(noise(n+46)*5-2.5,z);
+      const p=this.project(noise(n+46)*9.4-4.7,z);
       c.fillStyle='#c1ffff';c.globalAlpha=.13+.11*Math.sin(n+t*2);
       c.fillRect(p.x,p.y,(.2+noise(n+9)*.6)*scale,1.2);
     }
@@ -300,7 +327,9 @@ export class WarField extends Battlefield {
     if(this.lastState!==s){this.contacts=new Contacts();this.aftermath.clear();}
     this.audioEvents=events;
     const delta=s.paused||this.reducedMotion?0:dt;
-    this.clock+=delta;this.fly(dt);
+    this.clock+=delta;
+    if(this.following)this.track(s,dt);
+    this.fly(dt);
     // Keep the camera and the formation overlay in sync during a view change.
     super.render(s,s.paused?0:dt*s.speed);
     this.ambient(this.renderedState,delta);

@@ -27,8 +27,8 @@ export function card(d,i){
     '<div class="portrait">'+portrait(d.id)+frame(d.faction)+'<kbd>'+(i+1)+'</kbd><span>'+d.job+'</span></div>'+
     '<b>'+d.name+'</b><div class="stats"></div><div class="purchase"></div></button>';
 }
-export function description(id,wave,rank=1,paired=false){
-  const d=CARDS[id], p=profile(id,rank,wave,paired);
+export function description(id,wave,rank=1,paired=false,forge){
+  const d=CARDS[id], p=profile(id,rank,wave,paired,forge);
   return '<div class="unit-info"><small>'+d.job+' · '+ARMIES[d.faction].name+'</small>'+
     '<strong>'+d.name+'</strong><div class="vitals">'+p.maxHp+' HP · '+p.damage+' ATK · '+p.armor+' armor</div>'+
     '<span><b>'+d.ability+'</b> · '+d.text+'</span>'+
@@ -40,13 +40,15 @@ export function initBook(show){
   const $=id=>document.getElementById(id);
   const tabs=$('book-tabs'),units=$('book-units'),entry=$('book-entry');
   const display=createDisplay($('codex'),$('figure'),$('pose-controls'));
-  let wave=1, inspectedId, inspectedTeam;
+  let wave=1, inspectedId, inspectedTeam, training;
   function choose(id){
     for(const b of units.children)b.setAttribute('aria-pressed',b.dataset.entry===id);
     const d=CARDS[id];
     const counter=CARDS[COUNTERS[id]];
     display(d,id===inspectedId?inspectedTeam:undefined);
-    entry.innerHTML=description(id,wave)+
+    const own=d.faction===training?.faction;
+    const chosen=own&&training.unit?.id===id;
+    entry.innerHTML=description(id,wave,chosen?training.unit.rank:1,chosen&&training.paired,own?training.forge:null)+
       '<div class="book-cost"><i class="coin"></i>'+d.cost+' · '+(unlock(d)>1?'Wave '+unlock(d):'Available at launch')+'</div>'+
       '<button id="counter-link">View counter · '+counter.name+' →</button>';
     $('counter-link').onclick=()=>browse(counter.faction,counter.id);
@@ -62,7 +64,8 @@ export function initBook(show){
   tabs.innerHTML=FACTION.map(f=>'<button data-tab="'+f+'">'+ARMIES[f].name+'</button>').join('');
   tabs.onclick=e=>{const b=e.target.closest('[data-tab]');if(b)browse(b.dataset.tab);};
   units.onclick=e=>{const b=e.target.closest('[data-entry]');if(b)choose(b.dataset.entry);};
-  return (f,id,currentWave=1,team)=>{
+  return (f,id,currentWave=1,team,preview)=>{
+    training=preview;
     wave=currentWave;inspectedId=id;inspectedTeam=team;
     browse(f,id);
     show($('codex'));

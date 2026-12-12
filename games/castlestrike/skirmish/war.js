@@ -1,3 +1,5 @@
+import { initSmithy } from './smithy.js';
+import { COSTS, TECH, forgeLevel } from './forge.js';
 import { WarField } from './theatre.js';
 import { locate } from './contacts.js';
 import { SkirmishAudio } from './score.js';
@@ -6,7 +8,7 @@ import { initBook, portrait, factionButton, card, description } from './cards.js
 import { getUnitStats } from '../src/unit-stats.js';
 import {
   KEY as SAVE_KEY, SIDES, NAMES, COLORS, MINES, TROOPS, WAVE, teams, resume, covered, price, unlock,
-  CAMPS, FILE_SPACING, ROW_SPACING, nextPair, timeToTurn, factionOf, upgrade, refund, minePrice, contested, earnings, timeToWave, timeToPay,
+  KEEP_X, CAMPS, FILE_SPACING, ROW_SPACING, nextPair, timeToTurn, factionOf, upgrade, refund, minePrice, contested, earnings, timeToWave, timeToPay,
 } from './lineup.js';
 
 const $ = id => document.getElementById(id);
@@ -105,13 +107,16 @@ if (!$('notices').textContent.trim()) $('notices').innerHTML = '<a href="../../.
 const book=initBook(show);
 all('.codex').forEach(b=>b.onclick=()=>{
   if(menuOpen())book(faction);
-  else book(game.state.faction,recruit||me()[selected]?.id,nextTurnWave(game.state));
+  else book(game.state.faction,recruit||me()[selected]?.id,nextTurnWave(game.state),undefined,{
+    faction:game.state.faction,forge:game.state.muster.leaders[0].forge,unit:me()[selected],paired:pack(me(),selected),
+  });
 });
 $('inspection').onclick=()=>{
   const live=game.state.units.find(u=>u.id===inspected);
   if(live)book(UNIT_MAP[live.unitId].faction,live.unitId,game.state.wave,live.team);
 };
 const nextTurnWave=s=>s.wave+(3-s.wave%3)%3+1;
+initSmithy({show,order,match:()=>game.state,selected:()=>selected,wave:nextTurnWave});
 $('menu').querySelector('.choices').innerHTML=FACTION.map(factionButton).join('');
 $('guide-factions').innerHTML=Object.values(ARMIES).map(a=>'<p><b>'+a.name+'</b> · '+a.effect+'</p>').join('');
 const allyInputs=[$('ally1'),$('ally2')];
@@ -171,12 +176,13 @@ function enter(match){
       },
     });
     field.canvas.setAttribute('aria-label','Battlefield. Select a fighter to see its current health. Drag to pan, scroll to zoom.');
-    window.addEventListener('resize',()=>requestAnimationFrame(()=>{field.resize();field.view(field.editing,true,field.overview);}));
+    window.addEventListener('resize',()=>requestAnimationFrame(()=>{field.resize();if(field.following)field.follow(game.state);else field.view(field.editing,true,field.overview);}));
     field.canvas.addEventListener('wheel',()=>{field.cameraTarget=null;},{passive:true});
   }
   field.aftermath.setBlood(blood);
   field.selected=null;field.dust=[];field.resize();
   field.view(s.status==='preparation',true,s.status!=='preparation'&&field.viewWidth>=700);
+  if(s.status==='playing'&&field.viewWidth<700)field.follow(s);
   $('arena').dataset.house=s.faction;
   for(const team of SIDES){
     const f=team==='player'?s.faction:s.enemyFaction;
@@ -215,10 +221,17 @@ all('[data-camera]').forEach(b=>b.onclick=()=>{
   field.resize();
 });
 
-function setView(edit,overview=!edit&&(game.state.status==='preparation'||field.viewWidth>=700)){
+function setView(edit,overview=!edit&&(game.state.status==='preparation'||field.viewWidth>=700),x=0){
   selected=recruit=inspected=hover=null;field.selected=null;
-  field.view(edit,false,overview);audio.play('select');updateHud();
+  field.view(edit,false,overview,x);
+  audio.play('select');updateHud();
 }
+$('follow').onclick=()=>{
+  if(field.following){field.following=false;field.cameraTarget=null;}
+  else field.follow(game.state);
+  audio.play('select');updateHud();
+};
+all('[data-jump]').forEach(b=>b.onclick=()=>setView(false,false,Number(b.dataset.jump)*(KEEP_X-5)));
 $('my-camp').onclick=()=>setView(true);
 $('map-view').onclick=()=>{
   if(field.editing||!field.overview)setView(false,true);
@@ -227,10 +240,13 @@ $('map-view').onclick=()=>{
 function order(type,params={}){
   const res=game.command({type,...params});
   if(!res.ok){audio.play('deny');notify(res.message);return false;}
-  if(type==='start')setView(false);
+  if(type==='start'){
+    setView(false);
+    if(field.viewWidth<700)field.follow(game.state);
+  }
   if(type==='recruit'||type==='sell'||type==='move')selected=recruit=null;
   hover=null;
-  if(type!=='start')audio.play(({mine:'mine',upgrade:'upgrade',move:'swap',recruit:'place',sell:'pay'})[type]);
+  if(type!=='start')audio.play(({forge:'upgrade',mine:'mine',upgrade:'upgrade',move:'swap',recruit:'place',sell:'pay'})[type]);
   if(['mine','sell','upgrade'].includes(type))notify(res.message);
   updateHud();save();return true;
 }
@@ -271,13 +287,14 @@ $('roster').onfocusout=()=>{hover=null;details();};
 function details(){
   const box=$('details');box.hidden=!hover;
   if(!hover)return;
-  setHTML(box,'<div class="book-portrait">'+portrait(hover)+'</div>'+description(hover,nextTurnWave(game.state)));
+  setHTML(box,'<div class="book-portrait">'+portrait(hover)+'</div>'+description(hover,nextTurnWave(game.state),1,false,game.state.muster.leaders[0].forge));
 }
 document.addEventListener('keydown',e=>{
   // A shortcut may arrive after the dialog closed but before its close event.
   if(e.repeat||e.ctrlKey||e.altKey||e.metaKey||menuOpen()||document.querySelector('dialog[open]')||finished)return;
   if(e.code==='Escape'){recruit=selected=inspected=hover=null;field.selected=null;updateHud();}
   if(e.code==='Space'){e.preventDefault();$('pause').click();}
+  if(e.code==='KeyG')$('forge').click();
   if(e.code==='KeyF')setView(!field.editing);
   if(/^Digit[1-9]$/.test(e.code))pickCard(TROOPS[game.state.faction][Number(e.key)-1]?.id||TROOPS[game.state.faction][Number(e.code.slice(-1))-1].id);
 });
@@ -317,6 +334,12 @@ function layout(){
   const edit=field.editing;
   for(const id of ['board','preview-label'])$(id).hidden=!edit;
   const scale=field.viewWidth/field.width;
+  // The whole 180m road fits across a portrait screen, but the landmarks
+  // are too small to tap accurately at this scale.
+  const extra=field.viewHeight/2-47*scale;
+  const summary=$('map-summary');
+  summary.hidden=!field.overview||scale>=5||extra<134||field.center.z!==0||!!field.cameraTarget;
+  if(!summary.hidden)summary.style.setProperty('--gap',Math.round(extra*.5)+'px');
   const project=(x,z)=>field.project(x,z);
   const at=(node,x,y)=>{node.style.left=x+'px';node.style.top=y+'px';};
   const p=project(CAMPS[0].x,CAMPS[0].z);
@@ -325,7 +348,8 @@ function layout(){
   $('board').style.height=Math.max(78,project(0,ROW_SPACING*1.5).y-project(0,-ROW_SPACING*1.5).y)+'px';
   for(const [i,camp] of CAMPS.entries()){
     const label=$('camps').children[i],q=project(camp.x,camp.z-5.3);
-    at(label,q.x,q.y-3);
+    const edge=q.y<62&&scale<5.5&&i===1?Math.min(q.x,field.viewWidth*.5-119):q.x;
+    at(label,edge,q.y-3);
     label.hidden=edit||q.y<18||q.x<0||q.x>field.viewWidth;
     label.classList.toggle('compact',scale<5.5);
   }
@@ -333,7 +357,7 @@ function layout(){
     const site=MINES[Number(b.dataset.site)],p=project(site.x,site.z);
     const y=p.y+(edit||site.z>0?30:-34);
     at(b,Math.max(53,Math.min(field.viewWidth-53,p.x)),y);
-    b.hidden=(!edit&&scale<8)||field.viewWidth<650||p.x<0||p.x>field.viewWidth||y<23||y+23>field.viewHeight;
+    b.hidden=(!edit&&scale<5.6)||field.viewWidth<650||p.x<0||p.x>field.viewWidth||y<23||y+23>field.viewHeight;
   }
 }
 function waveFlash(s){
@@ -353,6 +377,9 @@ function formation(s){
   changeText('line-title',def?def.name:army.name);
   changeText('line-tip',recruit?'Tap an open square to deploy':p?'Tap a square to move or swap · Rank '+p.rank:
     !total?'Choose a card, then place the troop on the field':count?count+' protected · '+total+'/15 deployed':paired?paired+' in packs · +15% attack speed':army.tip);
+  $('follow').hidden=prep||edit;
+  $('follow').setAttribute('aria-pressed',String(!!field.following));
+  changeText('follow',field.following?'Following':'Follow');
   changeText('map-view',edit||!field.overview?'Full map':prep?'My camp':'Bridge view');
   changeText('preview-label',recruit&&field.viewWidth<=960?def.ability+' · Tap a square':prep?'Your camp   ·   Front line to the right  ›':(s.paused?'Paused':'Battle in progress')+'   ·   You march in '+clock(Math.ceil(timeToTurn(s))));
   $('board').classList.toggle('placing',!!recruit||!!p);
@@ -369,7 +396,7 @@ function formation(s){
   });
   for(const card of $('roster').children){
     const u=UNIT_MAP[card.dataset.unit],lock=unlock(u)>Math.max(1,s.wave),max=u.hero&&units.some(p=>p.id===u.id);
-    const stats=profile(u.id,1,nextTurnWave(s));
+    const stats=profile(u.id,1,nextTurnWave(s),false,s.muster.leaders[0].forge);
     setHTML(card.querySelector('.stats'),glyph('hp')+fmt(stats.maxHp)+' '+glyph('hit')+fmt(stats.damage));
     card.classList.toggle('locked',lock||!!max);
     card.classList.toggle('poor',s.gold<price(u.id)||lock||!!max);
@@ -401,6 +428,9 @@ function updateHud(){
   $('pause').setAttribute('aria-label',s.paused?'Resume':'Pause');
   changeText('gold',s.gold);
   changeText('pay','+'+earnings(s,0)+' in '+Math.ceil(timeToPay(s))+'s');
+  const forge=leaders[0].forge;
+  changeText('forge-count',forgeLevel(forge)+' / '+TECH.length*COSTS.length);
+  $('forge').classList.toggle('ready',TECH.some(t=>s.gold>=COSTS[forge[t.id]]));
   const pair=nextPair(s);
   changeText('wave',prep?'Formation':'Next · '+NAMES[pair]);
   changeText('turn',prep?'You march first':'Your turn in '+clock(Math.ceil(timeToTurn(s))));
@@ -420,10 +450,14 @@ function updateHud(){
       node.classList.toggle('blocked',halted);node.disabled=lv===2;
     }
   }
+  changeText('bridge-side',prep?'Neutral':s.control>.7?'Allied':s.control<-.7?'Enemy':'Contested');
   for(const [k,team] of SIDES.entries()){
     const panel=$(team);
     const castle=s.structures.find(b=>b.kind==='castle'&&b.team===team);
     const towers=s.structures.filter(b=>b.kind==='tower'&&b.team===team);
+    const bank=k?'east':'west',liveCount=counts.slice(k*3,k*3+3).reduce((n,a)=>n+a,0);
+    changeText(bank+'-count',liveCount+' '+(liveCount===1?'troop':'troops'));
+    changeText(bank+'-towers',towers.filter(t=>t.hp>0).length+'/4 towers');
     panel.querySelector('.hp').textContent=fmt(castle.hp);
     panel.querySelector('.track i').style.width=(100*castle.hp/castle.maxHp)+'%';
     setHTML(panel.querySelector('small'),towers.map(t=>'<i title="'+(t.id.includes('inner')?'Inner':'Forward')+' tower · '+fmt(t.hp)+' HP" style="--hp:'+100*t.hp/t.maxHp+'%"></i>').join('')+

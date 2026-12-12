@@ -25,6 +25,15 @@
       <div id="crossing"><strong id="owner"></strong><div class="track"><i id="influence"></i></div></div>
       <div id="board" aria-label="Your formation"></div>
       <button id="map-view">Full map</button>
+      <button id="follow" hidden aria-pressed="false" title="Follow the leading army">Follow</button>
+      <div id="map-summary" hidden>
+        <div class="army-totals"><b id="west-count"></b><span>On the field</span><b id="east-count"></b></div>
+        <nav aria-label="Zoom to landmark">
+          <button data-jump="-1"><i data-icon="castle"></i>West keep<small id="west-towers"></small></button>
+          <button data-jump="0"><i data-icon="focus"></i>Bridge<small id="bridge-side"></small></button>
+          <button data-jump="1"><i data-icon="castle"></i>East keep<small id="east-towers"></small></button>
+        </nav>
+      </div>
       <div id="camps" aria-label="Allied formation areas">
         <button class="camp" id="my-camp" aria-label="Edit my formation"></button>
         <div class="camp"></div><div class="camp"></div>
@@ -46,6 +55,10 @@
       <aside id="economy">
         <div class="treasury"><i class="coin"></i><b id="gold"></b><span id="pay"></span></div>
         <div id="mines"><button data-mine="0"></button><button data-mine="1"></button></div>
+        <button id="forge" aria-haspopup="dialog" title="Upgrade your army (G)">
+          <svg viewBox="0 0 32 28" aria-hidden="true"><path fill="currentColor" d="M1 8h9V5h21v7h-3q-6 1-7 7l6 3v3H7v-3l5-3v-5Q6 14 1 8Z"/><path fill="#683415" d="M12 9h17v1H12zM14 22l3-6 3 6Z"/></svg>
+          Forge <span id="forge-count"></span>
+        </button>
       </aside>
       <section id="line">
         <header><h2 id="line-title">Recruit troops</h2><span id="line-tip"></span><button class="codex" aria-label="Open unit guide">Units</button></header>
@@ -99,6 +112,17 @@
         <div id="book-entry" aria-live="polite"></div>
       </div></div>
   </dialog>
+  <dialog id="smithy" aria-labelledby="forge-title">
+    <form method="dialog"><button class="icon close" aria-label="Close forge">x</button></form>
+    <div class="eyebrow" id="forge-army"></div>
+    <h2 id="forge-title">Army forge</h2>
+    <div class="forge-wallet"><i class="coin"></i><b id="forge-gold"></b> gold <span id="forge-wave"></span></div>
+    <p>Upgrades last for this match. They apply to every troop you send from your next wave onward.</p>
+    <div id="tech"></div>
+    <div id="forge-preview"></div>
+    <div id="forge-note" role="status"></div>
+    <form method="dialog"><button class="gold">Return to battle</button></form>
+  </dialog>
   <dialog id="effects-panel" aria-labelledby="effects-title">
     <form method="dialog">
       <button class="icon close" aria-label="Close effects">x</button>
@@ -122,12 +146,14 @@
     <p>Each commander leads a faction. Auto fills missing factions on your team. You can also choose Rowan’s and Vale’s armies before battle, including duplicates.</p>
     <div id="guide-factions"></div>
     <h3>Take turns</h3>
-    <p>You face Magnus first. After 35 seconds, Rowan faces Rook. Vale and Ash follow 35 seconds later. Your formation deploys again at 1:45. Survivors keep fighting alongside the next army.</p>
+    <p>You face Magnus first. After 35 seconds, Rowan faces Rook. Vale and Ash follow 35 seconds later. Your formation deploys again at 1:45. Survivors keep fighting alongside the next army. The castles stand 180 meters apart. Infantry meet at the crossing after about 32 seconds. Choose Follow to ride with the leading army.</p>
     <p>Full map shows all three allied camps. These are safe places to plan. Enemy formations stay hidden until they march. Each commander has a separate treasury.</p>
     <h3>Fight for the bridge</h3>
     <p>All waves use the same road. Bridge control gives each teammate 4 extra gold per payday. Only troops damage defenses. The match continues until a castle falls.</p>
     <h3>Fund your next wave</h3>
     <p>Earn 40 gold every 10 seconds, plus 4 while holding the bridge. Build a keep mine for safe income or a river mine for more gold. Tap a built mine before battle for a full refund, or during battle to upgrade it. Enemies pushing through the southern approach shut the river mine down until cleared. Allies get a quarter of mine proceeds.</p>
+    <h3>Upgrade your army</h3>
+    <p>Open the Forge (G) to improve attack damage, health or attack speed for your future waves. Each has six levels with rising gold costs. Your allies and opponents buy upgrades separately. Forge purchases are permanent for the match.</p>
     <p>Select a placed troop to promote or dismiss it. Each promotion adds 32% base health and damage. Dismissals refund the full cost in preparation and 75% during battle. Edits apply on your next turn. After launch, the battle continues while you edit.</p>
     <p class="tip">F for formation · Space to pause · 1–9 to recruit · Esc to cancel · Scroll to zoom · Right-drag or swipe to pan</p>
     <button class="gold">Understood</button></form>

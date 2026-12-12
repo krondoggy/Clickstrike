@@ -1,0 +1,200 @@
+import * as THREE from '../vendor/three.module.js';
+import { part, bakedMesh } from '../src/model-parts.js';
+import { KEEP_X, INNER_X, OUTER_X, CAMPS, MINES } from './lineup.js';
+
+const TAU=Math.PI*2;
+const stone='#66655f',cap='#b9ad95',oak='#694128',gold='#efb458';
+function seed(){
+  let n=23571;
+  return ()=> (n=Math.imul(1664525,n)+1013904223>>>0)/4294967296;
+}
+
+// Bake all tracks, paths, patches of scrub and fort foundations once. Texture
+// coordinates here are world metres so changing the keep spacing moves the art.
+export function paintRoad(world){
+  const r=seed(),map=world.ground.material.map,c=map.image.getContext('2d');
+  const w=2*KEEP_X+48,h=96;
+  c.canvas.width=4096;c.canvas.height=1536;
+  c.scale(c.canvas.width/w,c.canvas.height/h);c.translate(w/2,h/2);
+  const band=c.createLinearGradient(0,-h/2,0,h/2);
+  for(const [stop,color] of [[0,'#1b3730'],[.21,'#365337'],[.36,'#707740'],[.48,'#8a733e'],[.62,'#717d40'],[.8,'#3f603c'],[1,'#1c382e']])band.addColorStop(stop,color);
+  c.fillStyle=band;c.fillRect(-w/2,-h/2,w,h);
+  const mark=(x,z,a,b,color,t=0)=>{
+    c.fillStyle=color;c.beginPath();c.ellipse(x,z,a,b,t,0,TAU);c.fill();
+  };
+  for(let j=0;j<9300;j++)mark((r()-.5)*w,(r()-.5)*h,r()*3.9,.2+r()*1.5,
+    ['#122c2821','#cab45916','#8dca761a','#11373321'][j%4],r()*TAU);
+  function path(x,z,x2,z2,width,color){
+    c.lineCap='round';c.strokeStyle=color;c.lineWidth=width;
+    c.beginPath();c.moveTo(x,z);c.lineTo(x2,z2);c.stroke();
+  }
+  for(const site of [...CAMPS,...MINES,{...MINES[0],x:-MINES[0].x},{...MINES[1],x:-MINES[1].x}]){
+    for(const width of [4,3,2.4])path(site.x,site.z,site.x-3*Math.sign(site.x),0,width,'#bf915f4a');
+    mark(site.x,site.z,5,4,'#96724c9c');
+  }
+  for(let j=0;j<9;j++)path(-KEEP_X,0,KEEP_X,0,20-j*.88,j<4?'#623f2952':'#b98f6046');
+  for(let j=0;j<5200;j++){
+    const x=(r()-.5)*(KEEP_X*2+6),z=(r()-.5)*17;
+    mark(x,z,.12+r()*2,.035+r()*.36,j%3?'#ffe0a617':'#3b241f24',r()*.4-.2);
+  }
+  for(const side of [-1,1]){
+    // Curved cart ruts break up the long straight stretches.
+    for(const offset of [-3.6,-2.4,2.4,3.6]){
+      for(const line of [.28,.11]){
+        c.strokeStyle=line>.2?'#613e2c34':'#deb37548';c.lineWidth=line;
+        c.beginPath();
+        for(let j=6;j<KEEP_X;j++)c.lineTo(j*side,offset+Math.sin(.32*j)*.26+Math.sin(.12*j)*.6+line*.6);
+        c.stroke();
+      }
+    }
+    for(const x of [OUTER_X,INNER_X,KEEP_X]){
+      const radius=x===KEEP_X?8.1:4.2;
+      for(const z of x===KEEP_X?[0]:[-7,7]){
+        for(let j=0;j<4;j++)mark(side*x,z,radius+1-j*.48,radius+1-j*.48,'#46362a42');
+        for(let j=0;j<27;j++){
+          const a=TAU*j/27;
+          mark(side*x+radius*Math.cos(a),z+radius*Math.sin(a),radius*.11,.29,j%2?'#a39677ad':'#98886a9c',a+Math.PI/2);
+        }
+      }
+    }
+    // Lay the bridge approaches and the inner courtyard in broken flagstone.
+    for(let i=0;i<KEEP_X;i++)for(let j=-6;j<=6;j++){
+      const x=i+(j%2?.4:0)+r()*.12;
+      if(x<5.5||r()>(x>INNER_X?.92:x<13?.77:Math.abs(j)>=5?.34:.065))continue;
+      const z=j+r()*.14;
+      c.save();c.translate(x*side,z);c.rotate((r()-.5)*.19);
+      c.fillStyle='#342d265c';c.fillRect(-.49,-.4,.96,.93);
+      c.fillStyle=['#ab9877','#938469','#b19c77','#93836b'][i%3?j*j%4:2];
+      c.fillRect(-.43,-.43,.88,.83);c.restore();
+    }
+    // Weathered compass mosaics laid into the road.
+    for(const x of [OUTER_X-14,INNER_X-16]){
+      c.save();c.translate(side*x,0);
+      c.strokeStyle='#68483594';c.lineWidth=.14;c.beginPath();c.arc(0,0,1.66,0,TAU);c.stroke();
+      for(let i=0;i<8;i++){
+        c.rotate(TAU/8);
+        c.fillStyle=i%2?'#ebcc8c99':side<0?'#263e51a6':'#792b23a6';
+        c.beginPath();c.moveTo(-.44,0);c.lineTo(0,i%2?1.25:2.13);c.lineTo(.44,0);c.fill();
+      }
+      mark(0,0,.33,.33,'#ecc98d');c.restore();
+    }
+    for(let j=0;j<750;j++)mark(side*(4.2+r()*1.8),(r()-.5)*h,.2+r()*.4,r()*1.43,j%2?'#3e504591':'#a8a28c85');
+  }
+  for(let j=0;j<27000;j++)mark((r()-.5)*w,(r()-.5)*68,.03+r()*.24,.02+r()*.081,j%4?'#301c1633':'#fdd9a239',r()*.85);
+  world.ground.material.color.set('#e0d7d2');
+  world.ground.scale.set(1.7,2,1);
+  map.wrapS=map.wrapT=THREE.ClampToEdgeWrapping;
+  map.repeat.set(240*1.7/w,480/h);map.offset.set((1-map.repeat.x)*.5,(1-map.repeat.y)*.5);
+  map.needsUpdate=true;
+  world.water.scale.set(1.78,2,1);
+  world.foam.scale.x=1.7;
+  const animate=world.animate;
+  world.animate=(time,control)=>{
+    animate(time,control);
+    world.water.material.color.setHSL(.53,.56,.31+.012*Math.sin(time*.9));
+  };
+}
+
+function standard(parts,x,z,side){
+  const fabric=side<0?'#1d64bd':'#b13229';
+  part(parts,'box',oak,x,2.66,z,.19,5.32,.19);
+  part(parts,'cone',gold,x,5.58,z,.5,.85,.5);
+  part(parts,'box',gold,x,4.97,z,1.88,.13,.14);
+  for(const d of [-1,1]){
+    part(parts,'box',fabric,x+d*.38,3.65,z+.08,.76,2.52,.09);
+    part(parts,'box',gold,x+d*.73,3.65,z+.14,.07,2.52,.06);
+    part(parts,'box',gold,x+d*.19,3.47,z+.19,.49,.125,.08,0,0,d*.85);
+  }
+  part(parts,'box',gold,x,4.05,z+.19,.48,.48,.08,0,0,.785);
+}
+
+function tent(p,x,z,color){
+  part(p,'box','#433026',x,.81,z,3.33,1.63,2.6);
+  for(const sign of [-1,1]){
+    part(p,'box',color,x+sign*.96,1.69,z,3.99,.2,3.81,0,0,-sign*1.03);
+    part(p,'box',cap,x+sign*.96,1.73,z+1.78,4.01,.23,.2,0,0,-sign*1.03);
+    part(p,'box',oak,x+sign*1.84,.55,z+1.68,.19,1.1,.19);
+  }
+  part(p,'box',oak,x,3.44,z,.23,.25,4.26);
+  part(p,'box','#211b1b',x,.93,z+1.4,1.65,1.86,.1);
+  part(p,'box','#a16c3f',x+1.8,.46,z+2.4,1.2,.96,1.05,0,.26);
+  for(const d of [-1,1]){
+    part(p,'box','#504136',x+1.8+d*.41,.46,z+2.4-d*.11,.105,1.01,1.11,0,.26);
+  }
+}
+
+// The banks frame the lane. Place tall props outside the playable road and
+// leave the six tower approaches and all of the formation squares unobstructed.
+export function fortifications(p){
+  const r=seed(),fires=[];
+  function brazier(x,z){
+    part(p,'taper','#483c32',x,.78,z,.95,1.6,.95);
+    part(p,'taper','#ac7143',x,1.78,z,1.44,.56,1.44,Math.PI);
+    part(p,'cone','#ff8718',x,2.39,z,.91,1.57,.91);
+    part(p,'cone','#ffe578',x+.12,2.43,z+.18,.52,1.1,.52,0,0,-.32);
+    fires.push({x,z});
+  }
+  for(const sign of [-1,1]){
+    const flag=sign<0?'#2564a2':'#9e3024';
+    for(const bank of [-1,1]){
+      // Tiered ramparts behind the keep wrap around the inner two towers.
+      for(let j=0;j<17;j++){
+        const x=sign*(INNER_X+j*1.45),z=bank*10.6;
+        const high=bank<0?2.66:1.6;
+        part(p,'box',stone,x,high*.5,z,1.46,high,1.01);
+        part(p,'box',cap,x,high,z,1.48,.28,1.3);
+        part(p,'box',stone,x,high+.47,z,.81,.76,1.09);
+        if(j%4===0)part(p,'box','#514738',x,high*.55,z,1,high*1.2,1.56);
+      }
+      for(let j=0;j<7;j++){
+        const x=sign*(KEEP_X+9),z=bank*(j*1.59+.54);
+        part(p,'box',stone,x,1.6,z,1.1,3.2,1.61);
+        part(p,'box',cap,x,3.18,z,1.36,.32,1.62);
+        part(p,'box',stone,x,3.75,z,1.14,.86,.93);
+      }
+      for(const x of [INNER_X,OUTER_X]){
+        standard(p,sign*(x+3.5),10.36*bank,sign);
+        brazier(sign*(x-2.9),9.68*bank);
+      }
+      for(let j=0;j<12;j++){
+        const x=sign*(OUTER_X+5+j*.75), z=bank*10.31;
+        part(p,'box',oak,x,.73,z,.63,1.68,.64,0,.1,.08);
+        part(p,'pyramid','#cd9559',x,1.93,z,.86,.73,.86,0,.785);
+        part(p,'box','#45261c',x,.96,z+.36,.8,.23,.1);
+      }
+      for(let j=0;j<105;j++){
+        const x=sign*(5.3+r()*1.25),z=bank*(10.7+r()*44),s=.32+r()**3*1.43;
+        part(p,'rock',j%3?'#687374':'#a7a493',x,s*.12,z,s*1.32,s,s*1.83,r(),r());
+      }
+      for(let j=0;j<9;j++){
+        const x=sign*(11+j*9.1+r()*3), z=bank*(12+r()*1.6);
+        if(Math.abs(x)>INNER_X||Math.abs(Math.abs(x)-OUTER_X)<5)continue;
+        for(let k=0;k<4;k++){
+          const h=1+r()*1.57;
+          part(p,'rock',k%2?'#63705d':'#736861',x+k*.93,.3,z,2,h,1.82,r(),r());
+        }
+        if(j%3===0||j===1){
+          const h=bank>0?2.6:4.1;
+          part(p,'taper',oak,x+1,h*.46,z,.45,h,.48);
+          for(let k=0;k<3;k++)part(p,'cone',['#703819','#ba6023','#eb973e'][k],x+1,h*(.65+k*.22),z,3.1-k*.67,h*.77,3.1-k*.67);
+        }
+      }
+    }
+    for(const z of [-6,6])brazier(sign*(KEEP_X-6.7),z);
+    tent(p,sign*56,14,flag);
+  }
+  for(const [i,camp] of CAMPS.entries()){
+    const x=camp.x,z=camp.z;
+    for(const d of [-1,1]){
+      brazier(x+d*9,z+5.71);
+      tent(p,x+d*5.65,z-8.05,['#33699c','#2a7568','#74518d'][i]);
+      for(let j=0;j<5;j++){
+        part(p,'cylinder',oak,x+d*9.3,.72,z-4+j*1.86,.36,1.46,.36);
+        part(p,'cylinder',gold,x+d*9.3,1.4,z-4+j*1.86,.4,.16,.4);
+      }
+      for(const y of [.52,1.07])part(p,'box',oak,x+d*9.3,y,z-.32,.17,.16,7.7);
+    }
+    standard(p,x,z-8.84,-1);
+  }
+  return fires;
+}
