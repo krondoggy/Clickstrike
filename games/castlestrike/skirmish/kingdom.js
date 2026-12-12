@@ -44,6 +44,11 @@ export function paintRoad(world){
     mark(x,z,.12+r()*.84,.04+r()*.37,k%3?'#ffdf9e22':'#1f292843',r()*TAU);
   }
   for(let j=0;j<9;j++)path(-KEEP_X,0,KEEP_X,0,20-j*.88,j<4?'#623f2952':'#b98f6046');
+  // Damp wheel ruts, worn shale and moss at the road margins.
+  for(let j=0;j<6200;j++){
+    const x=(r()-.5)*184,z=(j%2?1:-1)*(7.5+r()*4.4+Math.sin(x*.71)*.36);
+    mark(x,z,.16+r()*1.1,.1+r()*.54,j%4?'#24433039':'#a7b85946',r()*2);
+  }
   for(let j=0;j<5200;j++){
     const x=(r()-.5)*(KEEP_X*2+6),z=(r()-.5)*17;
     mark(x,z,.12+r()*2,.035+r()*.36,j%3?'#ffe0a617':'#3b241f24',r()*.4-.2);
@@ -68,15 +73,22 @@ export function paintRoad(world){
         }
       }
     }
-    // Lay the bridge approaches and the inner courtyard in broken flagstone.
-    for(let i=0;i<KEEP_X;i++)for(let j=-6;j<=6;j++){
-      const x=i+(j%2?.4:0)+r()*.12;
-      if(x<5.5||r()>(x>INNER_X?.92:x<13?.77:Math.abs(j)>=5?.34:.065))continue;
-      const z=j+r()*.14;
-      c.save();c.translate(x*side,z);c.rotate((r()-.5)*.19);
-      c.fillStyle='#342d265c';c.fillRect(-.49,-.4,.96,.93);
-      c.fillStyle=['#ab9877','#938469','#b19c77','#93836b'][i%3?j*j%4:2];
-      c.fillRect(-.43,-.43,.88,.83);c.restore();
+    // Staggered, bevelled paving. The transition to dirt follows patches
+    // of wear instead of scattering isolated bricks across the lane.
+    for(let i=0;i<KEEP_X;i++)for(let j=-9;j<=9;j++){
+      const x=i+((j+10)%2)*.55+r()*.08,z=j*.87+r()*.08;
+      const patch=Math.cos(x*.56+z*.46)*.8+Math.sin(x*.93-z*.66)*.55;
+      const reach=Math.max(12-x,x-INNER_X+2,Math.abs(z)-6.6);
+      if(x<5.5||reach+patch+r()*.9<.1)continue;
+      c.save();c.translate(x*side,z);c.rotate((r()-.5)*.125);
+      c.globalAlpha=Math.min(.94,.42+Math.max(0,reach+patch)*.15);
+      c.fillStyle='#312c28';c.beginPath();c.roundRect(-.5,-.42,1,.89,.13);c.fill();
+      c.fillStyle=['#a29579','#857c69','#b19e80','#948774'][Math.floor(r()*4)];
+      c.beginPath();c.roundRect(-.46,-.4,.93,.76,.12);c.fill();
+      c.fillStyle='#edd8a363';c.fillRect(-.34,-.39,.71,.082);
+      c.fillStyle='#4b443a6b';c.fillRect(-.35,.27,.73,.09);
+      for(let n=0;n<5;n++)mark(r()*.76-.38,r()*.54-.25,r()*.1,.05,'#4037344a');
+      c.restore();
     }
     // Weathered compass mosaics laid into the road.
     for(const x of [OUTER_X-14,INNER_X-16]){
@@ -92,7 +104,8 @@ export function paintRoad(world){
     for(let j=0;j<750;j++)mark(side*(4.2+r()*1.8),(r()-.5)*h,.2+r()*.4,r()*1.43,j%2?'#3e504591':'#a8a28c85');
   }
   for(let j=0;j<27000;j++)mark((r()-.5)*w,(r()-.5)*68,.03+r()*.24,.02+r()*.081,j%4?'#301c1633':'#fdd9a239',r()*.85);
-  world.ground.material.color.set('#e0d7d2');
+  world.ground.material.color.set('#dedbda');
+  map.anisotropy=4;
   world.ground.scale.set(1.7,2,1);
   map.wrapS=map.wrapT=THREE.ClampToEdgeWrapping;
   map.repeat.set(240*1.7/w,480/h);map.offset.set((1-map.repeat.x)*.5,(1-map.repeat.y)*.5);
@@ -102,7 +115,7 @@ export function paintRoad(world){
   const animate=world.animate;
   world.animate=(time,control)=>{
     animate(time,control);
-    world.water.material.color.setHSL(.53,.56,.31+.012*Math.sin(time*.9));
+    world.water.material.color.setHSL(.51,.62,.35+.012*Math.sin(time*.9));
   };
 }
 

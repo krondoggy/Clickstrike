@@ -246,7 +246,10 @@ export function createWorld(scene, reserveGround = () => false) {
       part(stone, 'box', '#7e603b', sign * (29 + i * 1.1), .5, 12.5, .95, 1, .92, 0, .14 * i);
       part(stone, 'box', '#b09a64', sign * (29 + i * 1.1), .5, 13.0, .09, 1.08, .025, 0, .14 * i);
     }
-    for (let i = 0; i < 8; i++) part(stone, 'box', '#999d82', sign * (8.5 + i * 3.8), -.005, -.8 + r() * 1.6, .78 + r() * .45, .12, .56, 0, r());
+    for (let i = 0; i < 8; i++) {
+      const x = sign * (8.5 + i * 3.8), z = -.8 + r() * 1.6, width = .78 + r() * .45, angle = r();
+      if (!reserveGround(x, z, 0)) part(stone, 'box', '#999d82', x, -.005, z, width, .12, .56, 0, angle);
+    }
   }
   scene.add(bakedMesh(stone));
   const flames = [], torches = [];

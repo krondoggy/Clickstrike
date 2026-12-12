@@ -42,6 +42,11 @@
       <div id="sites"><button data-site="0"></button><button data-site="1"></button>
         <button data-work="hall"></button><button data-work="armory"></button><button data-work="academy"></button></div>
       <div id="preview-label">Next wave</div>
+      <div id="lane" hidden>
+        <button data-nav="west" title="West castle" aria-label="West castle" data-icon="castle"></button>
+        <canvas id="radar" role="slider" tabindex="0" aria-label="Battle camera" aria-valuemin="-90" aria-valuemax="90"></canvas>
+        <button data-nav="east" title="East castle" aria-label="East castle" data-icon="castle"></button>
+      </div>
       <div id="wave-flash" hidden></div>
       <div id="message" role="status" hidden></div>
       <button id="inspection" hidden></button>
@@ -63,7 +68,7 @@
         </div>
       </aside>
       <section id="line">
-        <header><h2 id="line-title">Recruit troops</h2><span id="line-tip"></span><button class="codex" aria-label="Open unit guide">Units</button></header>
+        <header><h2 id="line-title">Recruit troops</h2><span id="line-tip"></span><button id="repeat" aria-pressed="false" title="Keep placing the same recruit (Shift)">Repeat</button><button id="scout" aria-haspopup="dialog" title="Scout enemy waves (R)" hidden>Scout</button><button class="codex" aria-label="Open unit guide">Units</button></header>
         <div id="roster"></div>
         <div id="details" hidden></div>
       </section>
@@ -81,6 +86,7 @@
   </main>
   <section id="menu" aria-label="Skirmish setup">
     <div class="corner"><button class="icon preferences" data-icon="settings" title="Battle effects" aria-label="Battle effects"></button><button class="icon help" aria-label="How to play" title="How to play">?</button><button class="icon sound" aria-label="Sound" title="Toggle sound"></button></div>
+    <div class="embers" aria-hidden="true"></div>
     <div class="setup">
       <h1>Castle <em>Strike</em></h1>
       <div class="subtitle">The King’s Crossing</div>
@@ -113,6 +119,15 @@
         </div>
         <div id="book-entry" aria-live="polite"></div>
       </div></div>
+  </dialog>
+  <dialog id="intel" aria-labelledby="intel-title">
+    <form method="dialog"><button class="icon close" aria-label="Close scout report">×</button></form>
+    <div class="eyebrow">Enemy waves</div><h2 id="intel-title">Scout report</h2>
+    <div id="commanders" role="group" aria-label="Enemy commanders"></div>
+    <div id="last-march"></div>
+    <div id="intel-list"></div>
+    <div id="intel-tip"></div>
+    <div id="responses"><button id="answer-wave" class="gold" hidden></button><button id="return-board">Edit formation</button></div>
   </dialog>
   <dialog id="keep-panel" aria-labelledby="keep-title">
     <form method="dialog"><button class="icon close" aria-label="Close keep">×</button></form>
@@ -158,6 +173,8 @@
       <label for="loudness">Sound volume <output for="loudness" id="percent"></output></label>
       <input type="range" min="0" max="100" step="1" id="loudness">
       <button type="button" id="listen">Preview sound</button>
+      <label for="feedback">Combat text <input type="checkbox" id="feedback"></label>
+      <p>Show damage, healing and special names in close views.</p>
       <label for="blood">Blood and splatter <input type="checkbox" id="blood"></label>
       <p>Show blood sprays and stains on the battlefield.</p>
       <button class="gold">Done</button>
@@ -169,12 +186,12 @@
     <button type="button" class="preferences">Battle effects</button>
     <p>Three commanders defend one castle on each side of the crossing. Break through two forward towers and two inner towers to destroy the enemy castle.</p>
     <h3>Set your line</h3>
-    <p>Choose a troop card, then tap a square. Line up eight troops across and six ranks deep. The gold edge on your right marches first. Keep ranged troops to the left. Drag troops or tap two squares to move or swap them. Open Units to see abilities, attack types and counters.</p>
+    <p>Choose a troop card, then tap a square. Line up eight troops across and six ranks deep. The gold edge on your right marches first. Keep ranged troops to the left. Drag troops or tap two squares to move or swap them. Turn on Repeat or hold Shift to place several copies. Highlighted squares show where a faction bonus will activate. Open Units for abilities and counters.</p>
     <h3>Mix your armies</h3>
     <p>Each commander leads a faction. Auto fills missing factions on your team. You can also choose Rowan’s and Vale’s armies before battle, including duplicates.</p>
     <div id="guide-factions"></div>
     <h3>Take turns</h3>
-    <p>You face Magnus first. After 35 seconds, Rowan faces Rook. Vale and Ash follow 35 seconds later. Your formation deploys again at 1:45. Survivors keep fighting alongside the next army. The castles stand 180 meters apart. Infantry meet at the crossing after about 32 seconds. Choose Follow to ride with the leading army.</p>
+    <p>You face Magnus first. After 35 seconds, Rowan faces Rook. Vale and Ash follow 35 seconds later. Your formation deploys again at 1:45. Survivors keep fighting alongside the next army. The castles stand 180 meters apart. Infantry meet at the crossing after about 32 seconds. Follow tracks the action. Tap the lane map to jump to a fight or a castle. Scout (R) shows each opponent’s last deployment. Select a unit there to check its abilities and counters.</p>
     <p>Full map shows all three allied camps. These are safe places to plan. Enemy formations stay hidden until they march. Each commander has a separate treasury.</p>
     <h3>Fight for the bridge</h3>
     <p>All waves use the same road. Bridge control gives each teammate 4 extra gold per payday. Only troops damage defenses. The match continues until a castle falls.</p>
@@ -190,6 +207,7 @@
   <dialog id="result">
     <div class="eyebrow">The King’s Crossing</div><h2 id="outcome"></h2><p id="reason"></p>
     <div id="numbers"></div>
+    <div id="debrief"></div>
     <button class="gold" id="rematch">Rematch</button><button id="back">Main menu</button>
   </dialog>
   <dialog id="confirm"><form method="dialog"><h2 id="question"></h2><p id="consequence"></p><button class="gold" value="yes" id="accept"></button><button value="no">Cancel</button></form></dialog>

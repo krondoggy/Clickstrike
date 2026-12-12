@@ -160,6 +160,12 @@ function validate(s) {
     check(l.forge && !Array.isArray(l.forge) && TECH.every(t=>int(l.forge[t.id],COSTS.length)));
     check(int(l.gold,99999)&&int(l.sent,150000)&&int(l.plan,10000)&&int(l.aiAt,m.tick+100));
     check((l.keep>=2||!forgeLevel(l.forge))&&(l.keep>=3||!Object.keys(l.skills).length));
+    if(l.lastMarch!==undefined){
+      const report=l.lastMarch;
+      check(i>=3&&report&&int(report.wave,s.wave)&&report.wave>0&&(report.wave-1)%3===i-3);
+      check(Array.isArray(report.troops)&&report.troops.length<=CAPACITY&&report.troops.length<=l.sent);
+      for(const p of report.troops)check(p&&int(p.rank,3)&&p.rank>0&&TROOPS[l.faction].some(d=>d.id===p.id));
+    }
     check(Array.isArray(l.slots)&&l.slots.length===CAPACITY);
     check(l.slots.filter(p=>p&&UNIT_MAP[p.id]?.hero).length<=1);
     for(const p of l.slots)if(p!==null)check(p&&typeof p.id==='string'&&TROOPS[factionOf(s,i)].some(d=>d.id===p.id)&&int(p.rank,3)&&p.rank>0&&unlock(UNIT_MAP[p.id])<=l.keep);
@@ -318,6 +324,10 @@ function attach({state:s,spawn,teamLimit}) {
     s.wave++;s.stats.waves=s.wave;
     for(const i of [pair,pair+3]){
       const l=leaders[i],team=side(i);
+      // Record only troops that actually made it onto the lane. A commander
+      // can immediately change their next formation without revealing it.
+      const troops=[];
+      if(i>=3)l.lastMarch={wave:s.wave,troops};
       let remaining=teamLimit-s.units.filter(u=>u.team===team&&u.hp>0).length;
       // Fill front ranks first if survivors leave only part of a wave free.
       for(const slot of advanceOrder){
@@ -327,6 +337,7 @@ function attach({state:s,spawn,teamLimit}) {
         const {x,z}=position(i,slot),u=spawn(p.id,team,x,z);
         if(!u)continue;
         remaining--;l.sent++;
+        if(i>=3)troops.push({id:p.id,rank:p.rank});
         Object.assign(u,{commander:i,slot,rank:p.rank,rankZ:z,formed:true,
           specialLevel:l.skills[p.id]||0,specialReady:0,castAt:0});
         Object.assign(u,profile(p.id,p.rank,s.wave,pack(l.slots,slot),l.forge));

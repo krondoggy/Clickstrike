@@ -121,6 +121,7 @@ try {
   await click('[data-unit=footman]');
   await click(cell(23));
   await click('[data-unit=archer]');
+  assert.ok(await page.isVisible(cell(19)+'.hint.guard'));
   await click(cell(19));
   assert.ok(await page.locator(cell(19)+'.covered').isVisible());
   await page.locator(cell(19)).dragTo(page.locator(cell(1)));
@@ -141,6 +142,22 @@ try {
     return audio.enabled && audio.effectBuffers.size>=20 && !audio.effectErrors.length;
   }));
   await click('#march');
+  await page.waitForFunction(()=>castleStrike.battlefield.following&&!castleStrike.battlefield.cameraTarget);
+  assert.ok(await page.isVisible('#radar'));
+  await click('#scout');
+  assert.ok(await page.locator('[data-sighting]').count()>=1);
+  await click('[data-chief="4"]');
+  assert.equal(await page.locator('[data-sighting]').count(),0);
+  assert.ok(await page.isHidden('#answer-wave'));
+  await click('[data-chief="3"]');
+  assert.ok(await page.isVisible('#answer-wave'));
+  await page.locator('[data-sighting]').first().click();
+  assert.ok(await page.isVisible('#codex'));
+  await click('#codex .close');
+  await click('#intel .close');
+  await click('#radar');
+  await page.waitForFunction(()=>!castleStrike.battlefield.following&&Math.abs(castleStrike.battlefield.center.x)<2);
+  await click('#map-view');
   await checkMap(page);
   assert.deepEqual(await page.evaluate(()=>[...new Set(castleStrike.state.units.map(u=>u.commander))]),[0,3]);
   await page.evaluate(()=>castleStrike.game.update(20));
@@ -166,6 +183,7 @@ try {
   await page.waitForSelector('#break');
   await click('#break .preferences');
   await click('#blood');
+  await click('#feedback');
   await click('#effects-panel .gold');
   assert.ok(await page.evaluate(()=>{
     const a=castleStrike.battlefield.aftermath;
@@ -180,6 +198,7 @@ try {
   await page.reload();
   await page.waitForSelector('#continue');
   assert.equal(await page.isChecked('#blood'),false);
+  assert.equal(await page.isChecked('#feedback'),false);
   assert.equal(await page.inputValue('#loudness'),'48');
   assert.equal(await page.evaluate(()=>castleStrike.state.muster.tick),tick);
   assert.equal(await page.evaluate(()=>castleStrike.state.muster.leaders[0].slots[2].id),'archer');
@@ -188,8 +207,19 @@ try {
   await page.evaluate(()=>{for(const b of castleStrike.state.structures)if(b.team==='enemy')b.hp=0;});
   await page.waitForSelector('#result[open]');
   assert.equal(await page.evaluate(key=>localStorage.getItem(key),KEY),null);
+  assert.equal(await page.locator('#debrief section>div').count(),6);
   await click('#rematch');
   await checkField(page);
+  await click('#repeat');
+  await click('[data-unit=footman]');
+  await click(cell(23));
+  await click(cell(29));
+  assert.equal(await page.locator('#board .occupied').count(),2);
+  await click('#repeat');
+  await page.keyboard.press('Escape');
+  await click(cell(23));await click('#dismiss');
+  await click(cell(29));await click('#dismiss');
+  assert.equal(await page.innerText('#gold'),'300');
   await click('[data-unit=gryphon]');
   assert.ok(await page.isDisabled('#upgrade-keep'));
   assert.match(await page.innerText('#keep-note'),/Keep III/);
@@ -214,6 +244,8 @@ try {
   await click('[data-unit=footman]');
   await click(cell(23));
   await click('#march');
+  await click('#follow');
+  assert.equal(await page.locator('#follow').getAttribute('aria-pressed'),'false');
   await click('#follow');
   await page.waitForFunction(()=>castleStrike.battlefield.following && castleStrike.battlefield.center.x<-30);
   assert.equal(await page.evaluate(()=>castleStrike.state.units.find(u=>u.commander===0).maxHp),460);

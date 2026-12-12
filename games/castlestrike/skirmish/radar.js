@@ -1,0 +1,68 @@
+import { KEEP_X, COLORS } from './lineup.js';
+
+const clamp=x=>Math.max(-KEEP_X,Math.min(KEEP_X,x));
+export function lanePoint(fraction){return Math.round(clamp((fraction*2-1)*KEEP_X));}
+
+// World-space positions only. The minimap never includes formation previews.
+export function initRadar(jump){
+  const bar=document.getElementById('lane'),map=document.getElementById('radar');
+  const c=map.getContext('2d');
+  let drag=null,last=null;
+  function scroll(e){
+    const r=map.getBoundingClientRect();
+    const x=lanePoint((e.clientX-r.left)/r.width);
+    if(last!==x)jump(x);
+    last=x;
+  }
+  map.onpointerdown=e=>{
+    if(drag!==null||e.button!==0)return;
+    drag=e.pointerId;last=null;map.setPointerCapture(drag);scroll(e);
+  };
+  map.onpointermove=e=>{if(drag===e.pointerId)scroll(e);};
+  map.onlostpointercapture=()=>{drag=last=null;};
+  map.onkeydown=e=>{
+    const x=+map.getAttribute('aria-valuenow');
+    const next={ArrowLeft:x-10,ArrowRight:x+10,Home:-KEEP_X,End:KEEP_X,Enter:0}[e.key];
+    if(typeof next==='number'){e.preventDefault();jump(clamp(next));}
+  };
+  for(const b of bar.querySelectorAll('button')){
+    b.onclick=()=>jump((b.dataset.nav==='west'?-1:1)*(KEEP_X-5));
+  }
+  return (state,field)=>{
+    bar.hidden=state.status!=='playing'||field.overview||field.baseOnly||
+      field.editing&&(field.viewHeight<430||field.viewWidth<680);
+    if(bar.hidden)return;
+    const width=map.clientWidth,h=map.clientHeight,k=Math.min(2,window.devicePixelRatio||1);
+    if(!width||!h)return;
+    const w=Math.round(width*k),height=Math.round(h*k);
+    if(map.width!==w||map.height!==height){map.width=w;map.height=height;}
+    c.setTransform(k,0,0,k,0,0);c.clearRect(0,0,width,h);
+    const px=x=>(x/KEEP_X+1)*width*.5;
+    const cy=h/2;
+    map.setAttribute('aria-valuenow',Math.round(clamp(field.center.x)));
+    c.fillStyle='#473729';c.fillRect(0,cy-5,width,10);
+    c.fillStyle='#c59d6255';c.fillRect(0,cy-.5,width,1);
+    const control=state.control;
+    c.fillStyle=control>.7?'#50bff5':control<-.7?'#fc735e':'#cca761';
+    c.save();c.translate(width/2,cy);c.rotate(Math.PI/4);c.fillRect(-4,-4,8,8);c.restore();
+    for(const b of state.structures){
+      if(b.kind!=='tower')continue;
+      const x=px(b.x),y=cy+Math.sign(b.z)*(cy-5);
+      c.fillStyle=b.hp>0?b.team==='player'?'#93dbff':'#ff9984':'#474746';
+      c.fillRect(x-3,y-2.5,6,5);
+      c.fillRect(x-3,y-4,1.5,2);c.fillRect(x+1.5,y-4,1.5,2);
+    }
+    for(const u of state.units){
+      if(u.hp<=0)continue;
+      const x=px(u.x),y=cy+u.z*.68;
+      c.fillStyle=COLORS[u.commander];
+      c.beginPath();c.arc(x,y,u.summonedBy?1.3:2.35,0,Math.PI*2);c.fill();
+      c.strokeStyle='#05070ba6';c.lineWidth=.7;c.stroke();
+    }
+    if(!field.editing){
+      const x=px(field.center.x-field.width/2),size=px(field.width)-px(0);
+      c.strokeStyle='#ffdd92';c.lineWidth=1;
+      c.fillStyle='#ffe6a014';c.fillRect(x,1,size,h-2);c.strokeRect(x,1,size,h-2);
+    }
+  };
+}

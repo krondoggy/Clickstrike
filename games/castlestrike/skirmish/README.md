@@ -14,6 +14,16 @@ Each commander buys their own mines and keep tiers. Select the keep or press **K
 | Keep II | 320 gold | Three advanced units | Armory for damage, health and attack speed |
 | Keep III | 540 gold | Flyer and hero | Academy for special upgrades |
 
+## Reading the battle
+
+The camera follows the opening march and frames both front lines when they meet. Tap or drag along the narrow lane map to jump to a fight. The small towers show which defenses still stand. Select **Follow** to return to automatic tracking. The bronze bridge emblem fills blue or red as control shifts. Only owning the crossing earns the existing four-gold bonus. Fire and smoke mark heavily damaged defenses.
+
+In formation view, choose a recruit to preview placement bonuses. A shield marks Sunwall protection and orange chevrons show Pack Hunt. Purple hearts mark units that would start within Soul Harvest range. Battle movement can change that distance. **Repeat** or holding Shift leaves the same troop selected after purchase while you can afford more. Card badges show how many copies you have in formation.
+
+During combat, open **Scout** to review an enemy commander's last wave. Select a troop for its abilities and counters. The suggested response uses your own faction and unlocked units. Selecting it takes you to the board. You spend gold when you place the troop. Existing saves collect reports starting with the next deployment.
+
+Turn off **Combat text** in Battle effects to hide damage, healing and special names. The full map and reduced motion mode omit this text. At the end of the game, the report counts actual deployments by all six commanders and excludes summoned guards.
+
 ## Training unit skills
 
 Every recruited troop has a special in addition to its normal attacks and faction traits. It casts automatically after the first attack, then again when its cooldown ends and it has a target in range. Siege specials can hit buildings. Summoned guards cannot cast.
@@ -64,6 +74,8 @@ You earn 40 gold every ten seconds and another four when you control the crossin
 | Click or tap a square | Place, select, move or swap a troop |
 | Full map | See both castles and all three friendly camps |
 | Your camp banner | Return to your formation |
+| R | Open the Scout report |
+| Shift while placing | Repeat the selected recruit |
 | K | Inspect and upgrade your keep |
 | G | Open upgrades for your current tier |
 | F | Switch between formation and battle |

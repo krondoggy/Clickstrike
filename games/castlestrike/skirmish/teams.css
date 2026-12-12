@@ -1,5 +1,6 @@
 @import './app.css';
 @import './factions.css';
+@import './crossing.css';
 :root{--line:#ad9057;--dim:#c9c6b7;--banner:#51b9ff}
 .versus{display:flex;align-items:center;gap:13px;letter-spacing:.19em;font-weight:650;font-size:11px;color:#a6cadd;text-transform:uppercase;margin-top:18px}
 .versus i{width:5px;height:5px;background:#abdbf5;transform:rotate(45deg);box-shadow:0 0 9px #4ebbff}

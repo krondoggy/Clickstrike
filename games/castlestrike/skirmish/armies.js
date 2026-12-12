@@ -1,4 +1,4 @@
-import { RANKS, FILES, fileOf, rankOf } from './board.js';
+import { RANKS, FILES, fileOf, rankOf, position, isSlot } from './board.js';
 // Stable unit IDs also identify saved formations, combat abilities and portraits.
 // These profiles belong to the rotating 3v3 ruleset. Classic and Duel set their own stats.
 import { multiplier } from './forge.js';
@@ -90,6 +90,26 @@ export function pack(slots,slot){
   if(CARDS[slots[slot]?.id]?.faction!=='horde'||![0,FILES-1].includes(fileOf(slot)))return false;
   const row=fileOf(slot)*RANKS;
   return slots.slice(row,row+RANKS).filter(Boolean).length>=2;
+}
+// Preview the same formation effects used by deployment, without issuing orders.
+export function placementHint(slots,slot,id){
+  const d=CARDS[id];
+  if(!d||!isSlot(slot)||slots[slot])return '';
+  if(d.faction==='undead'){
+    const a=position(0,slot);
+    return slots.some((u,j)=>{
+      if(!u)return false;
+      const b=position(0,j);
+      return Math.hypot(a.x-b.x,a.z-b.z)<=HARVEST.radius;
+    })?'harvest':'';
+  }
+  const plan=slots.slice();plan[slot]={id};
+  if(pack(plan,slot))return 'pack';
+  if(covered(plan,slot))return 'guard';
+  if(front(d))for(let j=slot-rankOf(slot);j<slot;j++){
+    if(covered(plan,j)&&!covered(slots,j))return 'guard';
+  }
+  return '';
 }
 export function profile(id,rank=1,wave=1,paired=false,forge){
   const d=CARDS[id],growth=d.hero?Math.floor((Math.max(1,wave)-1)/5):0;
