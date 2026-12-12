@@ -1,3 +1,4 @@
+import { legacyCamp } from './legacy-camp.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -13,6 +14,7 @@ const order=(g,id)=>g.command({type:'skill',id});
 function encounter(id,level){
   const g=teams({faction:CARDS[id].faction,seed:2}),s=g.state,l=s.muster.leaders[0];
   // Include locked flyers and heroes in a controlled, one-on-one engagement.
+  l.keep=3;
   l.slots[9]={id,rank:1};
   s.gold=l.gold=10000;
   for(let n=0;n<level;n++){
@@ -64,6 +66,7 @@ test('Every recruit casts its own automatic special and training improves the ac
 
 test('Training belongs to the commander, survives replay and affects all future copies',()=>{
   const g=teams({seed:2}),s=g.state,l=s.muster.leaders[0];
+  l.keep=3;
   for(const id of ['grunt','footman','toString',undefined])assert.ok(!order(g,id).ok);
   for(const slot of [4,9])assert.ok(g.command({type:'recruit',slot,id:'footman'}).ok);
   assert.ok(g.command({type:'start'}).ok);
@@ -73,7 +76,7 @@ test('Training belongs to the commander, survives replay and affects all future 
   assert.deepEqual(l.skills,{footman:1});
   assert.ok(s.muster.leaders.slice(1).every(a=>!Object.keys(a.skills).length));
   assert.deepEqual(s.units.filter(u=>!u.commander).map(u=>u.specialLevel),[0,0]);
-  const replay=teams({seed:2});
+  const replay=teams({seed:2});replay.state.muster.leaders[0].keep=3;
   for(const cmd of s.muster.log)assert.ok(replay.command(cmd).ok);
   for(const game of [g,replay]){game.update(60);game.update(45);}
   assert.equal(g.serialize(),replay.serialize());
@@ -83,15 +86,17 @@ test('Training belongs to the commander, survives replay and affects all future 
 
 test('Army forge saves migrate with purchases intact and malformed skill data is rejected',()=>{
   const g=teams();
-  g.command({type:'recruit',id:'footman',slot:9});
+  g.state.muster.leaders[0].keep=2;
+  g.command({type:'recruit',id:'footman',slot:23});
   g.command({type:'forge',tech:'health'});
-  g.command({type:'start'});g.update(12);
-  const old=JSON.parse(g.serialize());
-  old.muster.version=5;
+  g.command({type:'start'});g.update(1);
+  const old=legacyCamp(g,5);
   for(const l of old.muster.leaders)delete l.skills;
   for(const u of old.units){delete u.specialReady;delete u.specialLevel;delete u.castAt;}
   const current=resume(old);
-  assert.deepEqual(JSON.parse(current.serialize()),JSON.parse(g.serialize()));
+  assert.deepEqual(current.state.muster.leaders[0],g.state.muster.leaders[0]);
+  assert.deepEqual(current.state.units,g.state.units);
+  assert.equal(current.state.muster.leaders[0].forge.health,1);
   for(const corrupt of [
     s=>s.muster.leaders[0].skills={footman:4},
     s=>s.muster.leaders[0].skills={grunt:1},

@@ -52,6 +52,7 @@ export function initSmithy({show,order,match,selected,wave,preview}){
     $('forge-gold').textContent=s.gold.toLocaleString('en-US');
     $('forge-wave').textContent='Next deployment · Wave '+wave(s);
     panel.dataset.house=l.faction;
+    $('forge-title').textContent=skills?'Academy':'Armory';
     $('army-shop').hidden=skills;
     $('skill-shop').hidden=!skills;
     $('army-tab').setAttribute('aria-pressed',!skills);
@@ -75,13 +76,16 @@ export function initSmithy({show,order,match,selected,wave,preview}){
     $('forge-preview').innerHTML='<div>'+portrait(id)+'</div><div><b>'+CARDS[id].name+
       ' · Rank '+rank+'</b><small>'+stats.maxHp+' HP &nbsp; '+stats.damage+' ATK &nbsp; '+stats.attackSpeed.toFixed(2)+'s per hit</small></div>';
   };
-  $('forge').onclick=()=>{
+  function openForge(tab){
     const leader=match().muster.leaders[0];
-    skills=!!leader.slots[selected()];
+    skills=leader.keep>=3&&(tab==='academy'||(!tab&&!!leader.slots[selected()]));
+    $('skill-tab').disabled=leader.keep<3;
+    $('skill-tab').textContent=leader.keep<3?'Academy · Keep III':'Academy · Specials';
+    $('army-tab').textContent='Armory · Army';
     active=(leader.slots[selected()]||leader.slots.find(Boolean)||TROOPS[leader.faction][0]).id;
     $('forge-note').textContent='';
     render();show(panel);panel.scrollTop=0;
-  };
+  }
   function switchTab(value){
     skills=value;$('forge-note').textContent='';render();
   }
@@ -104,4 +108,5 @@ export function initSmithy({show,order,match,selected,wave,preview}){
     const l=match().muster.leaders[0],t=TECH.find(t=>t.id===id);
     $('forge-note').textContent=t.name+' forged · +'+l.forge[id]*t.bonus+'% '+t.stat.toLowerCase();
   };
+  return openForge;
 }

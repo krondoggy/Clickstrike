@@ -1,3 +1,4 @@
+import { keepName } from './lineup.js';
 import { SPECIALS, skillText } from './specials.js';
 import { createDisplay } from './display.js';
 import { ARMIES, FACTION, TROOPS, CARDS, COUNTERS, unlock, profile } from './armies.js';
@@ -52,7 +53,7 @@ export function initBook(show,listen){
     const own=d.faction===training?.faction;
     const chosen=own&&training.unit?.id===id;
     entry.innerHTML=description(id,wave,chosen?training.unit.rank:1,chosen&&training.paired,own?training.forge:null,own?training.skills?.[id]:id===inspectedId?training?.liveTier:0)+
-      '<div class="book-cost"><i class="coin"></i>'+d.cost+' · '+(unlock(d)>1?'Wave '+unlock(d):'Available at launch')+'</div>'+
+      '<div class="book-cost"><i class="coin"></i>'+d.cost+' · '+(keepName(unlock(d)))+'</div>'+
       '<button id="counter-link">View counter · '+counter.name+' →</button>';
     $('counter-link').onclick=()=>browse(counter.faction,counter.id);
   }

@@ -1,3 +1,4 @@
+import { legacyCamp } from './legacy-camp.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { teams, resume, position, previewPosition, covered, earnings, timeToWave, timeToTurn, nextPair } from '../skirmish/lineup.js';
@@ -91,6 +92,7 @@ test('A final Veilbound death heals nearby allies once. Summons and revivals giv
 });
 test('Soulbell curses its target and nearby troops and has no permanent slow',()=>{
   const g=teams({faction:'undead'});
+  g.state.muster.leaders[0].keep=2;
   act(g,'recruit',{id:'graveengine',slot:6});act(g,'start');
   const [engine,...targets]=g.state.units;
   engine.formed=false;engine.x=-5;
@@ -105,6 +107,7 @@ test('Card and recruitment stats agree for every unit, including ranked heroes',
   for(const d of Object.values(CARDS)){
     const g=teams({faction:d.faction}),s=g.state;
     s.gold=s.muster.leaders[0].gold=3000;
+    s.muster.leaders[0].keep=3;
     s.wave=6;
     act(g,'recruit',{id:d.id,slot:9});
     act(g,'upgrade',{slot:9});
@@ -114,8 +117,8 @@ test('Card and recruitment stats agree for every unit, including ranked heroes',
   }
 });
 const recruits = g => {
-  act(g,'recruit',{id:'footman',slot:9});
-  act(g,'recruit',{id:'archer',slot:6});
+  act(g,'recruit',{id:'footman',slot:23});
+  act(g,'recruit',{id:'archer',slot:19});
 };
 
 test('Three safe allied camps feed one mirrored lane with two tower lines per team',()=>{
@@ -128,15 +131,15 @@ test('Three safe allied camps feed one mirrored lane with two tower lines per te
     assert.deepEqual(structures.slice(1).map(b=>[Math.abs(b.x),b.z]),[[42,-7],[42,7],[76,-7],[76,7]]);
   }
   const cells=new Set();
-  for(let i=0;i<3;i++)for(let j=0;j<15;j++){
+  for(let i=0;i<3;i++)for(let j=0;j<48;j++){
     const p=previewPosition(i,j);
-    assert.ok(Math.abs(p.z)>14&&p.x<0);
+    assert.ok(p.x<-90);
     cells.add(p.x+'/'+p.z);
     assert.deepEqual(position(i,j),position(0,j));
     assert.equal(position(i+3,j).x,-position(i,j).x);
     assert.equal(position(i+3,j).z,position(i,j).z);
   }
-  assert.equal(cells.size,45);
+  assert.equal(cells.size,144);
 });
 
 test('Each commander pays independently and only the first pair marches at launch',()=>{
@@ -146,15 +149,15 @@ test('Each commander pays independently and only the first pair marches at launc
   assert.equal(g.command({type:'start'}).ok,false);
   assert.equal(g.command({type:'recruit',id:'grunt',slot:0}).ok,false);
   assert.equal(g.command({type:'recruit',id:'gryphon',slot:0}).ok,false);
-  assert.equal(g.command({type:'recruit',id:'footman',slot:15}).ok,false);
+  assert.equal(g.command({type:'recruit',id:'footman',slot:48}).ok,false);
   const others=structuredClone(leaders.slice(1));
   recruits(g);
   assert.equal(s.gold,90);
   assert.deepEqual(leaders.slice(1),others);
-  assert.equal(covered(line(g),6),true);
-  act(g,'move',{slot:6,to:9});
-  assert.equal(covered(line(g),9),false);
-  act(g,'move',{slot:6,to:9});
+  assert.equal(covered(line(g),19),true);
+  act(g,'move',{slot:19,to:23});
+  assert.equal(covered(line(g),23),false);
+  act(g,'move',{slot:19,to:23});
   act(g,'start');
   assert.equal(s.wave,1);
   assert.deepEqual(leaders.map(l=>l.sent),[2,0,0,2,0,0]);
@@ -168,7 +171,7 @@ test('Each commander pays independently and only the first pair marches at launc
   assert.equal(ranger.escortUntil,41);
   const gap=guard.x-ranger.x;
   g.update(1);
-  assert.ok(guard.x>position(0,9).x);
+  assert.ok(guard.x>position(0,23).x);
   assert.ok(Math.abs(guard.x-ranger.x-gap)<.001);
   assert.equal(guard.z,ranger.z);
 });
@@ -176,12 +179,12 @@ test('Each commander pays independently and only the first pair marches at launc
 test('Automatic turns rotate every 35s and purchases wait for the owner’s turn at 105s',()=>{
   const g=teams(),s=g.state;
   recruits(g);act(g,'start');
-  const ranger=s.units.find(u=>!u.commander&&u.slot===6);
-  act(g,'move',{slot:6,to:1});
+  const ranger=s.units.find(u=>!u.commander&&u.slot===19);
+  act(g,'move',{slot:19,to:1});
   act(g,'upgrade',{slot:1});
   assert.equal(covered(line(g),1),false);
   assert.equal(ranger.rank,1);
-  assert.equal(ranger.slot,6);
+  assert.equal(ranger.slot,19);
   assert.equal(ranger.shield,70);
   assert.equal(timeToTurn(s),105);
   assert.equal(nextPair(s),1);
@@ -213,7 +216,7 @@ test('Automatic turns rotate every 35s and purchases wait for the owner’s turn
   assert.ok(s.muster.leaders.some(l=>l.plan>2));
 });
 
-test('Mine locations are refundable before combat and the river can be cut off',()=>{
+test('Personal mines refund before combat and continue paying during a push',()=>{
   const g=teams({faction:'horde'}),s=g.state;
   assert.equal(g.command({type:'mine',site:2}).ok,false);
   act(g,'mine',{site:0});
@@ -223,17 +226,17 @@ test('Mine locations are refundable before combat and the river can be cut off',
   assert.equal(s.gold,145);
   act(g,'recruit',{id:'grunt',slot:8});act(g,'start');
   assert.equal(earnings(s,0),53);
-  assert.equal(earnings(s,1),43);
+  assert.equal(earnings(s,1),40);
   g.update(10);
   assert.equal(s.gold,103);
   const enemy=s.units.find(u=>u.team==='enemy');
   enemy.x=-20;enemy.z=5;
-  assert.equal(earnings(s,0),40);
+  assert.equal(earnings(s,0),53);
   enemy.z=-6;
   assert.equal(earnings(s,0),53);
   g.update(40);
   act(g,'mine',{site:1});
-  assert.equal(s.muster.mines.player[1],2);
+  assert.equal(s.muster.leaders[0].mines[1],2);
   assert.equal(g.command({type:'mine',site:1}).ok,false);
 });
 
@@ -277,8 +280,7 @@ test('A castle can be reached beyond the old boundary. Only its destruction ends
 test('Old simultaneous wave saves keep their purchases, troops and existing damage',()=>{
   const g=teams();
   recruits(g);act(g,'start');g.update(1);
-  const s=JSON.parse(g.serialize());
-  s.muster.version=2;
+  const s=legacyCamp(g,2);
   // Legacy saves assigned all three armies the same faction on each side.
   for(const [i,l] of s.muster.leaders.entries()){
     delete l.faction;
@@ -297,7 +299,8 @@ test('Old simultaneous wave saves keep their purchases, troops and existing dama
   const migrated=resume(s);
   assert.equal(migrated.state.structures.length,10);
   assert.equal(migrated.state.structures[1].hp,1100);
-  assert.deepEqual(migrated.state.muster.leaders,s.muster.leaders.map((l,i)=>({...l,faction:i<3?s.faction:s.enemyFaction})));
+  assert.deepEqual(migrated.state.muster.leaders[0],g.state.muster.leaders[0]);
+  assert.deepEqual(migrated.state.muster.leaders.map(l=>l.faction),Array(3).fill(s.faction).concat(Array(3).fill(s.enemyFaction)));
   assert.equal(migrated.state.units.length,s.units.length);
   assert.equal(resume(migrated.serialize()).serialize(),migrated.serialize());
 });
@@ -313,8 +316,8 @@ test('Save, resume and replay preserve future decisions and reject malformed or 
   assert.throws(()=>restoreGame(save));
   assert.throws(()=>resume(createGame().serialize()));
   for (const corrupt of [
-    s=>s.muster.leaders.pop(),s=>s.muster.leaders[0].slots[6].rank=5,
-    s=>s.units[0].commander=9,s=>s.muster.mines.player[0]=3,s=>s.muster.tick++,
+    s=>s.muster.leaders.pop(),s=>s.muster.leaders[0].slots[19].rank=5,
+    s=>s.units[0].commander=9,s=>s.muster.leaders[0].mines[0]=3,s=>s.muster.tick++,
     s=>s.structures.pop(),s=>s.structures[3].x++,s=>s.structures[0].team='enemy',
   ]) {
     const state=JSON.parse(save);corrupt(state);
@@ -345,7 +348,8 @@ test('A longer opening march still reaches combat before the second wave',()=>{
 
 test('Forge purchases charge one commander and affect only new deployments, including after a save',()=>{
   const g=teams({seed:2}),s=g.state;
-  act(g,'recruit',{id:'footman',slot:9});
+  s.muster.leaders[0].keep=2;
+  act(g,'recruit',{id:'footman',slot:23});
   act(g,'start');
   const others=structuredClone(s.muster.leaders.slice(1));
   act(g,'forge',{tech:'health'});
@@ -354,6 +358,7 @@ test('Forge purchases charge one commander and affect only new deployments, incl
   assert.deepEqual(s.muster.leaders.slice(1),others);
   assert.equal(s.units.find(u=>u.commander===0).maxHp,430);
   const save=g.serialize(),restored=resume(save),replay=teams({seed:2});
+  replay.state.muster.leaders[0].keep=2;
   for(const entry of s.muster.log)assert.ok(replay.command(entry).ok);
   for(const tech of ['health','haste','invalid',undefined])assert.ok(!g.command({type:'forge',tech}).ok);
   assert.equal(g.serialize(),save);
@@ -371,7 +376,7 @@ test('Forge purchases charge one commander and affect only new deployments, incl
 
 test('All 18 forge levels stack with rank, respect the cap and reset next match',()=>{
   const g=teams(),s=g.state,l=s.muster.leaders[0];
-  s.gold=l.gold=11000;
+  s.gold=l.gold=11000;l.keep=2;
   for(const tech of ['health','power','haste']){
     for(const cost of [180,280,420,600,820,1080]){
       const gold=s.gold;
@@ -394,8 +399,7 @@ test('All 18 forge levels stack with rank, respect the cap and reset next match'
 test('Pre-forge saves retain funds, damage, shields and progress along the old road',()=>{
   const g=teams();
   recruits(g);act(g,'start');g.update(1);
-  const s=JSON.parse(g.serialize());
-  s.muster.version=4;
+  const s=legacyCamp(g,4);
   for(const l of s.muster.leaders)delete l.forge;
   for(const b of s.structures)b.x=Math.sign(b.x)*(b.kind==='castle'?66:b.id.includes('inner')?54:31);
   s.structures[1].hp=768;
@@ -404,7 +408,7 @@ test('Pre-forge saves retain funds, damage, shields and progress along the old r
     if(u.escortUntil)u.escortUntil=30;
   }
   const migrated=resume(s),next=migrated.state;
-  assert.equal(next.muster.version,6);
+  assert.equal(next.muster.version,7);
   assert.equal(next.gold,90);
   assert.equal(next.structures[1].hp,768);
   assert.equal(next.structures[1].x,-42);

@@ -1,6 +1,8 @@
 import { SPECIALS,costOf } from './specials.js';
 import { initSmithy } from './smithy.js';
 import { COSTS, TECH } from './forge.js';
+import { initBase } from './base.js';
+import { CAPACITY, RANKS, FILES, rankOf, fileOf, YARD_WIDTH, YARD_DEPTH, works } from './board.js';
 import { WarField } from './theatre.js';
 import { locate } from './contacts.js';
 import { SkirmishAudio } from './score.js';
@@ -9,7 +11,7 @@ import { initBook, portrait, factionButton, card, description } from './cards.js
 import { getUnitStats } from '../src/unit-stats.js';
 import {
   KEY as SAVE_KEY, SIDES, NAMES, COLORS, MINES, TROOPS, WAVE, teams, resume, covered, price, unlock,
-  KEEP_X, CAMPS, FILE_SPACING, ROW_SPACING, nextPair, timeToTurn, factionOf, upgrade, refund, minePrice, contested, earnings, timeToWave, timeToPay,
+  KEEP_X, CAMPS, keepName, nextPair, timeToTurn, factionOf, upgrade, refund, minePrice, earnings, timeToWave, timeToPay,
 } from './lineup.js';
 
 const $ = id => document.getElementById(id);
@@ -117,13 +119,14 @@ $('inspection').onclick=()=>{
   if(live)book(UNIT_MAP[live.unitId].faction,live.unitId,game.state.wave,live.team,{liveTier:live.summonedBy?null:live.specialLevel});
 };
 const nextTurnWave=s=>s.wave+(3-s.wave%3)%3+1;
-initSmithy({show,order,match:()=>game.state,selected:()=>selected,wave:nextTurnWave,
+const openForge=initSmithy({show,order,match:()=>game.state,selected:()=>selected,wave:nextTurnWave,
   preview(id){
     const s=game.state,leader=s.muster.leaders[0],j=leader.slots.findIndex(p=>p?.id===id);
     book(s.faction,id,nextTurnWave(s),undefined,{...leader,unit:leader.slots[j],paired:pack(leader.slots,j)});
     document.querySelector('[data-pose=special]').click();
   },
 });
+const base=initBase({show,order,match:()=>game.state,openForge});
 $('menu').querySelector('.choices').innerHTML=FACTION.map(factionButton).join('');
 $('guide-factions').innerHTML=Object.values(ARMIES).map(a=>'<p><b>'+a.name+'</b> · '+a.effect+'</p>').join('');
 const allyInputs=[$('ally1'),$('ally2')];
@@ -179,11 +182,12 @@ function enter(match){
         if(!field.editing){inspected=u?.id||null;updateHud();}
       },
       onGround(x,z){
-        if(Math.abs(x-CAMPS[0].x)<8.5&&Math.abs(z-CAMPS[0].z)<5)setView(true);
+        if(Math.abs(x-CAMPS[0].x)<YARD_WIDTH/2&&Math.abs(z-CAMPS[0].z)<YARD_DEPTH/2)setView(true);
+        else if(Math.abs(x-works.hall.x)<12&&Math.abs(z)<13)setView(true,false,0,true);
       },
     });
     field.canvas.setAttribute('aria-label','Battlefield. Select a fighter to see its current health. Drag to pan, scroll to zoom.');
-    window.addEventListener('resize',()=>requestAnimationFrame(()=>{field.resize();if(field.following)field.follow(game.state);else field.view(field.editing,true,field.overview);}));
+    window.addEventListener('resize',()=>requestAnimationFrame(()=>{field.resize();if(field.following)field.follow(game.state);else field.view(field.editing,true,field.overview,0,field.baseOnly);}));
     field.canvas.addEventListener('wheel',()=>{field.cameraTarget=null;},{passive:true});
   }
   field.aftermath.setBlood(blood);
@@ -193,7 +197,7 @@ function enter(match){
   $('arena').dataset.house=s.faction;
   for(const team of SIDES){
     const f=team==='player'?s.faction:s.enemyFaction;
-    $(team).innerHTML='<i class="crest '+f+'"></i><div><div class="row"><b>'+(team==='player'?'West keep':'East keep')+'</b><span class="hp"></span></div><div class="track"><i></i></div><small></small></div>';
+    $(team).innerHTML='<i class="crest '+f+'"></i><div><div class="row"><b>'+(team==='player'?'West castle':'East castle')+'</b><span class="hp"></span></div><div class="track"><i></i></div><small></small></div>';
   }
   $('roster').innerHTML=TROOPS[s.faction].map(card).join('');
   previous=performance.now();lastSave=previous;
@@ -223,14 +227,14 @@ $('speed').onclick=()=>{
 };
 all('[data-camera]').forEach(b=>b.onclick=()=>{
   const mode = b.dataset.camera;
-  if(mode==='center'){field.view(field.editing,true,field.overview);return;}
+  if(mode==='center'){field.view(field.editing,true,field.overview,0,field.baseOnly);return;}
   field.cameraTarget=null;field.width=Math.max(field.minWidth,Math.min(field.maxWidth,field.width*(mode==='in'?.8:1.25)));
   field.resize();
 });
 
-function setView(edit,overview=!edit&&(game.state.status==='preparation'||field.viewWidth>=700),x=0){
+function setView(edit,overview=!edit&&(game.state.status==='preparation'||field.viewWidth>=700),x=0,baseOnly=false){
   selected=recruit=inspected=hover=null;field.selected=null;
-  field.view(edit,false,overview,x);
+  field.view(edit,false,overview,x,baseOnly);
   audio.play('select');updateHud();
 }
 $('follow').onclick=()=>{
@@ -239,6 +243,7 @@ $('follow').onclick=()=>{
   audio.play('select');updateHud();
 };
 all('[data-jump]').forEach(b=>b.onclick=()=>setView(false,false,Number(b.dataset.jump)*(KEEP_X-5)));
+$('base-view').onclick=()=>setView(true,false,0,!field.baseOnly);
 $('my-camp').onclick=()=>setView(true);
 $('map-view').onclick=()=>{
   if(field.editing||!field.overview)setView(false,true);
@@ -253,22 +258,24 @@ function order(type,params={}){
   }
   if(type==='recruit'||type==='sell'||type==='move')selected=recruit=null;
   hover=null;
-  if(type!=='start')audio.play(({skill:'upgrade',forge:'upgrade',mine:'mine',upgrade:'upgrade',move:'swap',recruit:'place',sell:'pay'})[type]);
-  if(['mine','sell','upgrade'].includes(type))notify(res.message);
+  if(type!=='start')audio.play(({keep:'upgrade',skill:'upgrade',forge:'upgrade',mine:'mine',upgrade:'upgrade',move:'swap',recruit:'place',sell:'pay'})[type]);
+  if(['mine','sell','upgrade','keep'].includes(type))notify(res.message);
   updateHud();save();return true;
 }
 function pickCard(id){
   const s=game.state;
   const u=UNIT_MAP[id];
-  if(unlock(u)>Math.max(1,s.wave)){notify('Available on wave '+unlock(u));return;}
+  if(unlock(u)>s.muster.leaders[0].keep){
+    hover=null;details();base.openKeep(u.name+' requires '+keepName(unlock(u))+'.');return;
+  }
   if(s.gold<price(id)){notify('Need '+(price(id)-s.gold)+' more gold for '+u.name+'.');audio.play('deny');return;}
-  if(!field.editing)setView(true);
+  if(!field.editing||field.baseOnly)setView(true);
   if(u.hero&&me().some(p=>p&&UNIT_MAP[p.id].hero)){notify('You already have a hero.');return;}
   recruit=recruit===id?null:id;selected=null;hover=null;
   audio.play('select');updateHud();
 }
 function choose(j){
-  if(!field.editing)setView(true);
+  if(!field.editing||field.baseOnly)setView(true);
   if(recruit && !me()[j]){order('recruit',{id:recruit,slot:j});return;}
   if(selected!==null && selected!==j){order('move',{slot:selected,to:j});return;}
   if(!me()[j]){notify('Select a troop card, then place it here.');return;}
@@ -301,13 +308,17 @@ document.addEventListener('keydown',e=>{
   if(e.repeat||e.ctrlKey||e.altKey||e.metaKey||menuOpen()||document.querySelector('dialog[open]')||finished)return;
   if(e.code==='Escape'){recruit=selected=inspected=hover=null;field.selected=null;updateHud();}
   if(e.code==='Space'){e.preventDefault();$('pause').click();}
+  if(e.code==='KeyK')$('keep').click();
   if(e.code==='KeyG')$('forge').click();
   if(e.code==='KeyF')setView(!field.editing);
   if(/^Digit[1-9]$/.test(e.code))pickCard(TROOPS[game.state.faction][Number(e.key)-1]?.id||TROOPS[game.state.faction][Number(e.code.slice(-1))-1].id);
 });
 
 let drag=null;
-for(let j=0;j<15;j++){
+for(const id of ['board','mini']){
+  $(id).style.setProperty('--ranks',RANKS);$(id).style.setProperty('--files',FILES);
+}
+for(let j=0;j<CAPACITY;j++){
   for(const id of ['board','mini']){
     const b=document.createElement('button');
     b.dataset[id==='board'?'cell':'mini']=j;
@@ -335,11 +346,17 @@ $('board').onpointerup=e=>{
   else choose(to);
 };
 function layout(){
-  const key=[field.editing,field.width,field.viewWidth,field.viewHeight,field.center.x,field.center.z].join('/');
+  const key=[field.editing,field.baseOnly,field.split,!!field.cameraTarget,field.overview,field.width,field.viewWidth,field.viewHeight,field.center.x,field.center.z].join('/');
   if(field.layoutKey===key)return;
   field.layoutKey=key;
   const edit=field.editing;
-  for(const id of ['board','preview-label'])$(id).hidden=!edit;
+  const board=edit&&!field.baseOnly;
+  $('board').hidden=!board;
+  $('field').classList.toggle('editing',edit);
+  $('preview-label').hidden=!edit||field.viewHeight<310;
+  $('base-view').hidden=!edit;
+  changeText('base-view',field.baseOnly?'Formation':'My base');
+  $('crossing').hidden=edit;
   const scale=field.viewWidth/field.width;
   // The whole 180m road fits across a portrait screen, but the landmarks
   // are too small to tap accurately at this scale.
@@ -351,20 +368,20 @@ function layout(){
   const at=(node,x,y)=>{node.style.left=x+'px';node.style.top=y+'px';};
   const p=project(CAMPS[0].x,CAMPS[0].z);
   at($('board'),p.x,p.y);
-  $('board').style.width=(FILE_SPACING*5*scale)+'px';
-  $('board').style.height=Math.max(78,project(0,ROW_SPACING*1.5).y-project(0,-ROW_SPACING*1.5).y)+'px';
+  $('board').style.width=YARD_WIDTH*scale+'px';
+  $('board').style.height=project(0,YARD_DEPTH/2).y-project(0,-YARD_DEPTH/2).y+'px';
   for(const [i,camp] of CAMPS.entries()){
-    const label=$('camps').children[i],q=project(camp.x,camp.z-5.3);
-    const edge=q.y<62&&scale<5.5&&i===1?Math.min(q.x,field.viewWidth*.5-119):q.x;
-    at(label,edge,q.y-3);
-    label.hidden=edit||q.y<18||q.x<0||q.x>field.viewWidth;
+    const label=$('camps').children[i],q=project(camp.x,camp.z);
+    at(label,q.x,q.y+8);
+    label.hidden=edit||q.y<24||q.y>field.viewHeight||q.x<0||q.x>field.viewWidth;
     label.classList.toggle('compact',scale<5.5);
   }
   for(const b of $('sites').children){
-    const site=MINES[Number(b.dataset.site)],p=project(site.x,site.z);
-    const y=p.y+(edit||site.z>0?30:-34);
-    at(b,Math.max(53,Math.min(field.viewWidth-53,p.x)),y);
-    b.hidden=(!edit&&scale<5.6)||field.viewWidth<650||p.x<0||p.x>field.viewWidth||y<23||y+23>field.viewHeight;
+    const site=works[b.dataset.work||'mine'+b.dataset.site],p=project(site.x,site.z);
+    const y=project(site.x,site.z+3.65).y;
+    at(b,p.x,y);
+    b.style.setProperty('--model',Math.max(28,scale*4.4)+'px');
+    b.hidden=(!edit&&scale<7)||(board&&field.split)||p.x<35||p.x>field.viewWidth-35||y<20||y+18>field.viewHeight;
   }
 }
 function waveFlash(s){
@@ -383,18 +400,18 @@ function formation(s){
   const army=ARMIES[s.faction];
   changeText('line-title',def?def.name:army.name);
   changeText('line-tip',recruit?'Tap an open square to deploy':p?'Tap a square to move or swap · Rank '+p.rank:
-    !total?'Choose a card, then place the troop on the field':count?count+' protected · '+total+'/15 deployed':paired?paired+' in packs · +15% attack speed':army.tip);
+    !total?'Choose a card, then place the troop on the field':count?count+' protected · '+total+'/'+CAPACITY+' deployed':paired?paired+' in packs · +15% attack speed':army.tip);
   $('follow').hidden=prep||edit;
   $('follow').setAttribute('aria-pressed',String(!!field.following));
   changeText('follow',field.following?'Following':'Follow');
   changeText('map-view',edit||!field.overview?'Full map':prep?'My camp':'Bridge view');
-  changeText('preview-label',recruit&&field.viewWidth<=960?def.ability+' · Tap a square':prep?'Your camp   ·   Front line to the right  ›':(s.paused?'Paused':'Battle in progress')+'   ·   You march in '+clock(Math.ceil(timeToTurn(s))));
+  changeText('preview-label',field.baseOnly?'Your base  ·  Select a building':recruit&&field.viewWidth<=960?def.ability+' · Tap a square':prep?'Your formation   ·   '+total+' / '+CAPACITY:(s.paused?'Paused':'Battle in progress')+'   ·   You march in '+clock(Math.ceil(timeToTurn(s))));
   $('board').classList.toggle('placing',!!recruit||!!p);
   slots.forEach((unit,j)=>{
     const cell=$('board').children[j],mini=$('mini').children[j];
-    const label='Row '+(1+Math.floor(j/5))+', column '+(1+j%5)+', '+(unit?UNIT_MAP[unit.id].name+' rank '+unit.rank:'empty');
+    const label='Row '+(1+fileOf(j))+', rank '+(1+rankOf(j))+(rankOf(j)===0?' rear':rankOf(j)===RANKS-1?' front':'')+', '+(unit?UNIT_MAP[unit.id].name+' rank '+unit.rank:'empty');
     const shield=covered(slots,j),hasPack=pack(slots,j);
-    const tags=(unit?' occupied':'')+(j===selected?' active':'')+(shield?' covered':hasPack?' paired':'');
+    const tags=(rankOf(j)===RANKS-1?' front':'')+(unit?' occupied':'')+(j===selected?' active':'')+(shield?' covered':hasPack?' paired':'');
     for(const b of [cell,mini]){
       b.className='square'+tags;b.title=label+(shield?' · 70 shield':hasPack?' · +15% attack speed':'');b.setAttribute('aria-label',b.title);
     }
@@ -402,7 +419,7 @@ function formation(s){
     setHTML(mini,unit?portrait(unit.id):'');
   });
   for(const card of $('roster').children){
-    const u=UNIT_MAP[card.dataset.unit],lock=unlock(u)>Math.max(1,s.wave),max=u.hero&&units.some(p=>p.id===u.id);
+    const u=UNIT_MAP[card.dataset.unit],lock=unlock(u)>s.muster.leaders[0].keep,max=u.hero&&units.some(p=>p.id===u.id);
     const stats=profile(u.id,1,nextTurnWave(s),false,s.muster.leaders[0].forge);
     setHTML(card.querySelector('.stats'),glyph('hp')+fmt(stats.maxHp)+' '+glyph('hit')+fmt(stats.damage));
     const tier=s.muster.leaders[0].skills[u.id]||0;
@@ -410,7 +427,7 @@ function formation(s){
     card.classList.toggle('locked',lock||!!max);
     card.classList.toggle('poor',s.gold<price(u.id)||lock||!!max);
     card.setAttribute('aria-pressed',recruit===u.id);
-    setHTML(card.querySelector('.purchase'),max?'Recruited':lock?'Wave '+unlock(u):'<i class="coin"></i>'+price(u.id));
+    setHTML(card.querySelector('.purchase'),max?'Recruited':lock?keepName(unlock(u)):'<i class="coin"></i>'+price(u.id));
   }
   $('actions').hidden=!p;$('mini').hidden=!!p;
   if(p){
@@ -437,28 +454,29 @@ function updateHud(){
   $('pause').setAttribute('aria-label',s.paused?'Resume':'Pause');
   changeText('gold',s.gold);
   changeText('pay','+'+earnings(s,0)+' in '+Math.ceil(timeToPay(s))+'s');
-  const forge=leaders[0].forge;
-  const affordable=leaders[0].slots.some(p=>p&&s.gold>=(costOf(p.id,leaders[0].skills[p.id]||0)??Infinity));
-  $('forge').classList.toggle('ready',affordable||TECH.some(t=>s.gold>=COSTS[forge[t.id]]));
+  base.refresh();
+  const {forge,keep}=leaders[0];
+  const affordable=keep>=3&&leaders[0].slots.some(p=>p&&s.gold>=(costOf(p.id,leaders[0].skills[p.id]||0)??Infinity));
+  $('forge').classList.toggle('ready',affordable||keep>=2&&TECH.some(t=>s.gold>=COSTS[forge[t.id]]));
   const focus=me()[selected];
-  changeText('forge-count',focus?'Skill '+(leaders[0].skills[focus.id]||0)+'/3':'& Skills');
+  changeText('forge-count',keep===1?'Upgrades':keep===2?'Armory':focus?'Skill '+(leaders[0].skills[focus.id]||0)+'/3':'Upgrades');
   const pair=nextPair(s);
   changeText('wave',prep?'Formation':'Next · '+NAMES[pair]);
   changeText('turn',prep?'You march first':'Your turn in '+clock(Math.ceil(timeToTurn(s))));
-  changeText('eta',prep?me().filter(Boolean).length+' / 15':Math.ceil(timeToWave(s))+'s');
-  $('wave-progress').style.width=(prep?me().filter(Boolean).length/15*100:m.tick%WAVE/WAVE*100)+'%';
+  changeText('eta',prep?me().filter(Boolean).length+' / '+CAPACITY:Math.ceil(timeToWave(s))+'s');
+  $('wave-progress').style.width=(prep?me().filter(Boolean).length/CAPACITY*100:m.tick%WAVE/WAVE*100)+'%';
   for(const [j,site] of MINES.entries()){
-    const mine=$('mines').children[j],label=$('sites').children[j],lv=m.mines.player[j];
-    const halted=j===1&&contested(s,0), cost=minePrice(s,0,j);
-    const detail=halted?'Enemy nearby':(lv?'+'+(site.bonus*lv)+'g':'+'+site.bonus+'g')+' / 10s';
+    const mine=$('mines').children[j],label=$('sites').children[j],lv=leaders[0].mines[j];
+    const cost=minePrice(s,0,j);
+    const detail=(lv?'+'+(site.bonus*lv)+'g':'+'+site.bonus+'g')+' / 10s';
     const action=prep&&lv?'Refund '+site.cost+'g':lv===2?'Max':(lv?'Upgrade ':'Build ')+cost+'g';
     const desc=site.name+' · '+action+' · '+detail;
     setHTML(mine,glyph('mine')+'<span><b>'+site.name+(lv?' '+lv:'')+'</b><small>'+detail+'</small></span><em>'+action+'</em>');
-    setHTML(label,glyph('mine')+'<span>'+site.name+'<small>'+(lv&&prep?'Refund':lv?detail:cost+'g')+'</small></span>');
+    setHTML(label,glyph('mine')+'<span>'+site.name+'<small>'+(lv&&prep?'Refund':lv===2?detail:lv?'↑ '+cost+'g':cost+'g')+'</small></span>');
     for(const node of [mine,label]){
-      node.title=desc+(j?' · Pauses during a southern breach':' · Safe income');
+      node.title=desc;
       node.setAttribute('aria-label',desc);node.classList.toggle('worked',!!lv);
-      node.classList.toggle('blocked',halted);node.disabled=lv===2;
+      node.disabled=lv===2;
     }
   }
   changeText('bridge-side',prep?'Neutral':s.control>.7?'Allied':s.control<-.7?'Enemy':'Contested');
@@ -483,7 +501,7 @@ function updateHud(){
   for(const [i,camp] of Array.from($('camps').children).entries()){
     camp.style.setProperty('--banner',COLORS[i]);
     camp.classList.toggle('next',i===pair);
-    setHTML(camp,'<i class="crest '+factionOf(s,i)+'"></i>'+NAMES[i]+' <small>'+(prep?leaders[i].slots.filter(Boolean).length+' / 15':clock(Math.ceil(timeToTurn(s,i))))+'</small>');
+    setHTML(camp,'<i class="crest '+factionOf(s,i)+'"></i>'+NAMES[i]+' <small>'+(prep?leaders[i].slots.filter(Boolean).length+' / '+CAPACITY:clock(Math.ceil(timeToTurn(s,i))))+'</small>');
   }
   $('crossing').querySelector('.track').hidden=prep;
   changeText('owner',prep?'3 vs 3  ·  King’s Crossing':'Wave '+s.wave+' · '+(s.control>.7?'Allies +4 gold':s.control<-.7?'Enemy +4 gold':'Bridge contested'));

@@ -1,6 +1,6 @@
 import * as THREE from '../vendor/three.module.js';
 import { part, bakedMesh } from '../src/model-parts.js';
-import { KEEP_X, INNER_X, OUTER_X, CAMPS, MINES } from './lineup.js';
+import { KEEP_X, INNER_X, OUTER_X, CAMPS, works } from './board.js';
 
 const TAU=Math.PI*2;
 const stone='#66655f',cap='#b9ad95',oak='#694128',gold='#efb458';
@@ -13,7 +13,7 @@ function seed(){
 // coordinates here are world metres so changing the keep spacing moves the art.
 export function paintRoad(world){
   const r=seed(),map=world.ground.material.map,c=map.image.getContext('2d');
-  const w=2*KEEP_X+48,h=96;
+  const w=356,h=148;
   c.canvas.width=4096;c.canvas.height=1536;
   c.scale(c.canvas.width/w,c.canvas.height/h);c.translate(w/2,h/2);
   const band=c.createLinearGradient(0,-h/2,0,h/2);
@@ -28,9 +28,20 @@ export function paintRoad(world){
     c.lineCap='round';c.strokeStyle=color;c.lineWidth=width;
     c.beginPath();c.moveTo(x,z);c.lineTo(x2,z2);c.stroke();
   }
-  for(const site of [...CAMPS,...MINES,{...MINES[0],x:-MINES[0].x},{...MINES[1],x:-MINES[1].x}]){
-    for(const width of [4,3,2.4])path(site.x,site.z,site.x-3*Math.sign(site.x),0,width,'#bf915f4a');
-    mark(site.x,site.z,5,4,'#96724c9c');
+  c.fillStyle='#204c3870';c.fillRect(-178,-74,76,148);
+  for(const width of [5.6,4.3,3.5]){
+    path(-103,-34,-103,34,width,'#b6926248');
+    for(const {z} of CAMPS){
+      path(-151,z,z===0?-90:-103,z,width,'#c3926259');
+      for(const a of Object.values(works)){
+        path(a.x,z,a.x,z+a.z,width,'#af835d47');
+        mark(a.x,z+a.z,4.3,4,'#987a5050');
+      }
+    }
+  }
+  for(let k=0;k<2100;k++){
+    const x=-158+57*r(),z=98*r()-49;
+    mark(x,z,.12+r()*.84,.04+r()*.37,k%3?'#ffdf9e22':'#1f292843',r()*TAU);
   }
   for(let j=0;j<9;j++)path(-KEEP_X,0,KEEP_X,0,20-j*.88,j<4?'#623f2952':'#b98f6046');
   for(let j=0;j<5200;j++){
@@ -146,12 +157,16 @@ export function fortifications(p){
         part(p,'box',stone,x,high+.47,z,.81,.76,1.09);
         if(j%4===0)part(p,'box','#514738',x,high*.55,z,1,high*1.2,1.56);
       }
-      for(let j=0;j<7;j++){
+      for(let j=2;j<7;j++){
         const x=sign*(KEEP_X+9),z=bank*(j*1.59+.54);
         part(p,'box',stone,x,1.6,z,1.1,3.2,1.61);
         part(p,'box',cap,x,3.18,z,1.36,.32,1.62);
         part(p,'box',stone,x,3.75,z,1.14,.86,.93);
       }
+      const gate=sign*(KEEP_X+9);
+      part(p,'box',stone,gate,2.1,bank*3.12,1.72,4.2,1.4);
+      part(p,'pyramid',flag,gate,5,bank*3.12,2.9,2.05,2.9,0,.785);
+      part(p,'box',gold,gate,4.24,bank*3.12,1.93,.23,1.78);
       for(const x of [INNER_X,OUTER_X]){
         standard(p,sign*(x+3.5),10.36*bank,sign);
         brazier(sign*(x-2.9),9.68*bank);
@@ -184,17 +199,25 @@ export function fortifications(p){
     tent(p,sign*56,14,flag);
   }
   for(const [i,camp] of CAMPS.entries()){
-    const x=camp.x,z=camp.z;
+    const {x,z}=camp;
     for(const d of [-1,1]){
-      brazier(x+d*9,z+5.71);
-      tent(p,x+d*5.65,z-8.05,['#33699c','#2a7568','#74518d'][i]);
-      for(let j=0;j<5;j++){
-        part(p,'cylinder',oak,x+d*9.3,.72,z-4+j*1.86,.36,1.46,.36);
-        part(p,'cylinder',gold,x+d*9.3,1.4,z-4+j*1.86,.4,.16,.4);
+      brazier(x-12.8,z+d*11.7);
+      brazier(x+12.8,z+d*11.7);
+      tent(p,-143,z+d*11.7,['#33699c','#2a7568','#74518d'][i]);
+      for(let j=0;j<13;j++){
+        const px=-155+j*2;
+        part(p,'cylinder',oak,px,.73,z+d*13.9,.38,1.5,.38);
+        part(p,'cone',gold,px,1.63,z+d*13.9,.47,.48,.47);
       }
-      for(const y of [.52,1.07])part(p,'box',oak,x+d*9.3,y,z-.32,.17,.16,7.7);
+      for(const y of [.55,1.15])part(p,'box',oak,-143,y,z+d*13.9,24,.21,.25);
     }
-    standard(p,x,z-8.84,-1);
+  }
+  for(let i=0;i<420;i++){
+    const x=-173+r()*74,z=(r()-.5)*118;
+    if(x>-156&&Math.abs(z)<50&&Math.abs(Math.abs(z)-17)>1.5)continue;
+    const h=x>-156&&Math.abs(z)<53?1.65+r()*.61:2.9+r()*4;
+    part(p,'cylinder',oak,x,h*.24,z,.6,h*.48,.6);
+    for(let k=0;k<3;k++)part(p,'cone',['#143f37','#235337','#527244'][k],x,h*(.48+.19*k),z,h*(.68-.11*k),h*.62,h*(.68-.11*k));
   }
   return fires;
 }

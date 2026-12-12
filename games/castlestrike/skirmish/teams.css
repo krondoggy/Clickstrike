@@ -14,7 +14,7 @@
 .side small i:nth-child(2){margin-right:4px}
 #field .atmosphere{pointer-events:none;z-index:-1;width:100%;height:100%;left:0;top:0}
 #field:before{background:linear-gradient(#0a131f75,transparent 17%,transparent 78%,#07101adb),radial-gradient(ellipse at center,transparent 45%,#00102366)}
-#board{position:absolute;transform:translate(-50%,-50%);display:grid;grid-template-columns:repeat(5,1fr);grid-template-rows:repeat(3,1fr);gap:3px;touch-action:none;outline:1px solid #ffda858f;outline-offset:4px;z-index:1}
+#board{position:absolute;transform:translate(-50%,-50%);display:grid;grid-template-columns:repeat(var(--ranks),minmax(0,1fr));grid-template-rows:repeat(var(--files),minmax(0,1fr));gap:3px;touch-action:none;outline:1px solid #ffda858f;outline-offset:4px;z-index:1}
 .square{padding:0;min-width:0;min-height:0;position:relative;font:600 17px Inter;border:1px solid #fff0bba8;border-radius:2px;box-shadow:0 2px 5px #0c1c1760,inset 0 0 14px #020f2247;background:#102c3e3d;overflow:hidden}
 .square span{opacity:.62;color:#ffefc8;pointer-events:none}
 .square.occupied{background:#134cad12;cursor:grab;border-color:#6cc9ff;box-shadow:inset 0 -4px 1px #46b5edbb,0 1px 4px #0005}
@@ -87,7 +87,7 @@
 .troop[aria-pressed=true] .purchase{background:linear-gradient(#ffde8c,#e1a73d);color:#2e1b0e}
 #eta{font-weight:700;color:#8ce6d2;font-size:16px}
 #orders .track{--team:#88d4c7;margin-top:-5px;height:6px}
-#mini{display:grid;grid-template-columns:repeat(5,1fr);grid-template-rows:repeat(3,1fr);gap:3px;flex:1;min-height:64px}
+#mini{display:grid;grid-template-columns:repeat(var(--ranks),minmax(0,1fr));grid-template-rows:repeat(var(--files),minmax(0,1fr));gap:3px;flex:1;min-height:64px}
 #mini .square{background-color:#0c141e;border:1px dashed #6b6b60}
 #mini .occupied{border:1px solid #6da7d9}
 #mini .covered{border-color:#81f9cf}
@@ -309,3 +309,80 @@
  .training button{font-size:12px}
 }
 @media(max-width:380px){#skill-grid button div{width:26px;height:29px}#skill-grid span{font-size:9px}}
+
+/* Formation and personal base */
+#base-view{position:absolute;right:12px;top:11px;font:700 12px var(--serif);color:var(--gold);padding:8px 13px;z-index:2}
+#board:before,#board:after{position:absolute;bottom:calc(100% + 7px);pointer-events:none;font:800 11px Inter,sans-serif;letter-spacing:1.5px;padding:4px 9px;background:#132433eb;color:#bcd9eb;border:1px solid #6292b0;border-radius:3px;box-shadow:0 2px 5px #0006}
+#board:before{content:'REAR';left:-4px}
+#board:after{content:'FRONT  ❯';right:-4px;background:linear-gradient(#fada84,#bd8841);border-color:#ffdf91;color:#261d0d}
+#board{outline:1px solid #d3b57a88;gap:2px}
+#board .square{border-color:#c2c6ac73}
+#board .square.front{background-color:#f4be4226;border-color:#fbd175bf;box-shadow:inset -3px 0 #f6b740a3}
+#board .square.occupied{border-color:#6cc9ff}
+#board .square.covered{border-color:#86ffea}
+#board .square.paired{border-color:#ff9770}
+#board.placing .square:not(.occupied){border-color:#ffda7f}
+#board .square span{opacity:.45;font-family:system-ui}
+#mini{gap:1px;align-self:center;width:100%;max-width:145px}
+#mini .square.front{border-right:2px solid #d09f48}
+#mini .occupied{background:#347ca6}
+#mini .square i{width:auto;height:100%;left:50%;transform:translate(-50%,-50%)}
+#sites button{justify-content:center;text-align:center;min-width:85px;border-color:#c6a360;line-height:1.1;padding:5px 7px;color:#ffe2a5;cursor:pointer}
+#sites button:before{content:'';position:absolute;bottom:100%;height:var(--model);width:100%;left:0}
+#sites button.unbuilt{background:#192129ea;color:#ccd3d7;border-color:#778490}
+#sites button.unbuilt small{color:#b2bac0}
+#sites button:enabled:hover{border-color:#fff7b1;background:#3b3320}
+#sites [data-work=hall]{color:#ffe7b5;font:700 14px var(--serif);background:#24212afc;min-width:108px}
+#sites [data-work=hall] small{font:600 11px Inter,sans-serif}
+#sites .mine{display:none}
+.base-actions{display:flex;gap:5px}
+.base-actions button,.base-actions #forge{flex:1;min-width:0;padding:3px;white-space:nowrap;color:#ffd68b;font:700 13px var(--serif)}
+.base-actions button.ready,#sites .ready{border-color:#fee091;background:linear-gradient(#885731,#402411)}
+.base-actions #forge-count{font:inherit}
+#keep-panel{width:min(465px,94vw);max-height:92dvh;overflow:auto}
+#keep-panel h2{margin:4px 0 12px}
+#keep-panel p{font:500 13px/1.5 Inter,sans-serif;color:#ced7de;margin:10px 0}
+#keep-levels section{border:1px solid #485664;padding:13px;margin-top:10px;background:#111c27;border-radius:4px}
+#keep-levels .next{border-color:#c59952;background:linear-gradient(115deg,#35291b,#111b25)}
+#keep-levels .built{border-color:#4d886f}
+#keep-levels header{display:flex;align-items:center;justify-content:space-between;font:700 16px var(--serif);color:#ffda95}
+#keep-levels header button{margin:0;padding:5px 15px;font-size:13px}
+#keep-levels p{font-size:12px;margin:6px 0 11px}
+.unlocks{display:flex;gap:12px;flex-wrap:wrap}
+.unlocks span{display:flex;align-items:center;gap:5px;font:650 11px Inter,sans-serif;color:#f8f1dd}
+.unlocks .art{display:block;height:36px;width:36px;border:1px solid #cfb171}
+#keep-panel #upgrade-keep{margin:16px 0 0;width:100%;min-height:43px;font-size:15px;white-space:normal}
+#keep-panel #upgrade-keep:disabled{color:#cfccd2;background:#29313c;filter:none;border-color:#646464}
+#field.editing .tools{flex-direction:column;bottom:50%;top:auto;transform:translateY(50%)}
+@media(max-width:960px){
+  .base-actions button,.base-actions #forge{font-size:11px}
+  #field.editing .tools{display:none}
+  #sites button,#sites [data-work=hall]{min-width:74px;padding:4px;font-size:11px}
+  #sites [data-work=hall] small,#sites small{font-size:10px}
+}
+@media(max-width:700px){
+  #base-view{top:4px;right:5px;font-size:10px;padding:7px}
+  #board:before,#board:after{padding:3px 6px;font-size:9px}
+  #mini{gap:0}
+  #keep-panel{padding:16px}
+  #keep-levels section{padding:9px}
+  .unlocks{gap:6px}
+  .unlocks .art{height:26px;width:26px}
+  .unlocks span{font-size:10px;gap:3px}
+}
+@media(max-height:590px){
+  #preview-label{display:none}
+  .base-actions button,.base-actions #forge{font-size:10px}
+}
+
+@media(max-height:640px),(max-width:700px) and (max-height:755px){
+  #board:before,#board:after{bottom:calc(100% + 5px);font-size:9px;padding:3px 5px;letter-spacing:1px}
+  #board:before{left:14%}#board:after{right:14%}
+  #sites button:before{width:70%;left:15%}
+}
+@media(max-width:350px){
+  #arena{grid-template-columns:minmax(0,1fr)}
+  #command{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #mines button{min-width:0}
+  .base-actions button,.base-actions #forge{font-size:10px}
+}

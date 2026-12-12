@@ -25,7 +25,7 @@ async function launch(width,height,touch=false){
 async function checkField(page){
   await page.waitForFunction(()=>castleStrike.battlefield?.renderer?.info.render.frame>1&&!castleStrike.battlefield.cameraTarget);
   const covered=await page.evaluate(()=>{
-    const boxes=[...document.querySelectorAll('#board button,#march,#forge,#mines button')];
+    const boxes=[...document.querySelectorAll('#board button,#march,#keep,#forge,#mines button')];
     return boxes.filter(b=>{
       const r=b.getBoundingClientRect();
       return !r.width||!r.height||!b.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
@@ -43,7 +43,7 @@ async function checkMap(page){
   assert.ok(await page.evaluate(()=>{
     const field=castleStrike.battlefield;
     const previews=field.renderedState.units.filter(u=>u.rosterId==='plan');
-    return new Set(previews.map(u=>u.commander)).size===3 && previews.every(u=>u.team==='player'&&Math.abs(u.z)>14)
+    return new Set(previews.map(u=>u.commander)).size===3 && previews.every(u=>u.team==='player'&&u.x<-90&&u.heading===Math.PI/2)
       && field.structures.size===10 && castleStrike.state.structures.every(b=>{
         const p=field.project(b.x,b.z);
         return p.x>0&&p.x<field.viewWidth&&p.y>0&&p.y<field.viewHeight;
@@ -113,26 +113,26 @@ try {
   await checkField(page);
   assert.deepEqual(await page.evaluate(()=>castleStrike.state.muster.leaders.slice(0,3).map(l=>l.faction)),['alliance','horde','undead']);
   assert.equal(await page.locator('#roster .troop').count(),9);
-  assert.equal(await page.locator('#board button').count(),15);
+  assert.equal(await page.locator('#board button').count(),48);
   assert.ok(await page.locator('#march').isDisabled());
   await click('[data-site="0"]');
   assert.equal(await page.locator('#gold').textContent(),'180');
   await click('[data-mine="0"]');
   await click('[data-unit=footman]');
-  await click(cell(9));
+  await click(cell(23));
   await click('[data-unit=archer]');
-  await click(cell(6));
-  assert.ok(await page.locator(cell(6)+'.covered').isVisible());
-  await page.locator(cell(6)).dragTo(page.locator(cell(1)));
+  await click(cell(19));
+  assert.ok(await page.locator(cell(19)+'.covered').isVisible());
+  await page.locator(cell(19)).dragTo(page.locator(cell(1)));
   assert.ok(await page.locator(cell(1)+'.occupied').isVisible());
   await click(cell(1));
-  await click(cell(6));
-  await click(cell(9));
+  await click(cell(19));
+  await click(cell(23));
   await click('#rank');
   await screenshot(page,'teams-camp');
   await click('#map-view');
   await checkMap(page);
-  assert.equal(await page.locator('#sites button:visible').count(),2);
+  assert.equal(await page.locator('#sites button:visible').count(),0);
   await click('#my-camp');
   await checkField(page);
   assert.ok(await page.evaluate(async()=>{
@@ -174,7 +174,7 @@ try {
   const tick=await page.evaluate(()=>castleStrike.state.muster.tick);
   await page.keyboard.press('f');
   await checkField(page);
-  await click(cell(6));
+  await click(cell(19));
   await click(cell(2));
   await click('#home');
   await page.reload();
@@ -190,7 +190,21 @@ try {
   assert.equal(await page.evaluate(key=>localStorage.getItem(key),KEY),null);
   await click('#rematch');
   await checkField(page);
-  await click('#forge');
+  await click('[data-unit=gryphon]');
+  assert.ok(await page.isDisabled('#upgrade-keep'));
+  assert.match(await page.innerText('#keep-note'),/Keep III/);
+  await click('#keep-panel .close');
+  await page.evaluate(()=>{const s=castleStrike.state;s.gold=s.muster.leaders[0].gold=1160;});
+  await click('[data-work=hall]');
+  await click('#upgrade-keep');
+  await click('[data-work=armory]');
+  assert.ok(await page.isDisabled('#skill-tab'));
+  await click('#smithy .gold');
+  await click('#keep');
+  await click('#upgrade-keep');
+  await click('[data-work=academy]');
+  assert.equal(await page.locator('#skill-tab').getAttribute('aria-pressed'),'true');
+  await click('#army-tab');
   await click('[data-tech=health]');
   assert.equal(await page.locator('#forge-gold').textContent(),'120');
   assert.equal(await page.locator('.tech.health .lit').count(),1);
@@ -198,13 +212,13 @@ try {
   assert.equal(await page.evaluate(()=>castleStrike.state.muster.leaders[0].forge.health),1);
   await click('#smithy .gold');
   await click('[data-unit=footman]');
-  await click(cell(9));
+  await click(cell(23));
   await click('#march');
   await click('#follow');
   await page.waitForFunction(()=>castleStrike.battlefield.following && castleStrike.battlefield.center.x<-30);
   assert.equal(await page.evaluate(()=>castleStrike.state.units.find(u=>u.commander===0).maxHp),460);
   await page.evaluate(()=>{castleStrike.game.update(40);});
-  await click(cell(9).replace('data-cell','data-mini'));
+  await click(cell(23).replace('data-cell','data-mini'));
   await checkField(page);
   await click('#forge');
   assert.equal(await page.locator('#skill-tab').getAttribute('aria-pressed'),'true');
@@ -232,9 +246,9 @@ try {
   await checkField(dead);
   assert.deepEqual(await dead.evaluate(()=>castleStrike.state.muster.leaders.slice(0,3).map(l=>l.faction)),['undead','undead','horde']);
   await dead.locator('[data-unit=necromancer]').click();
-  await dead.locator(cell(6)).click();
+  await dead.locator(cell(19)).click();
   await dead.locator('[data-unit=skeleton]').click();
-  await dead.locator(cell(9)).click();
+  await dead.locator(cell(23)).click();
   await dead.locator('[data-unit=graveengine]').hover();
   await dead.waitForSelector('#details');
   await screenshot(dead,'teams-veilbound');
@@ -259,15 +273,18 @@ try {
   await tap('#codex .close');
   await tap('#new');
   await checkField(phone);
-  await tap('#forge');
-  await tap('#skill-tab');
-  await tap('[data-student=ironmaw]');
-  assert.equal(await phone.innerText('#skill-name').then(t=>t.toLowerCase()),'rend plate');
-  assert.ok(await phone.isDisabled('#train-skill'));
-  await tap('#smithy .gold');
+  await tap('#base-view');
+  await phone.waitForFunction(()=>!castleStrike.battlefield.cameraTarget);
+  assert.equal(await phone.locator('#sites button:visible').count(),5);
+  await tap('[data-work=academy]');
+  assert.match(await phone.innerText('#keep-note'),/Keep III/);
+  assert.ok(await phone.isDisabled('#upgrade-keep'));
+  await tap('#keep-panel .close');
+  await tap('[data-site="1"]');
+  await tap('#base-view');
+  await checkField(phone);
   await tap('[data-unit=grunt]');
-  await tap(cell(14));
-  await tap('[data-mine="1"]');
+  await tap(cell(47));
   assert.equal(await phone.locator('#gold').textContent(),'50');
   await tap('#march');
   await phone.waitForFunction(()=>castleStrike.state.wave===1);
@@ -287,7 +304,7 @@ try {
   await phone.setViewportSize({width:375,height:667});
   await checkField(phone);
   await screenshot(phone,'teams-mobile-camp');
-  await tap(cell(14));
+  await tap(cell(47));
   await tap(cell(4));
   assert.equal(await phone.evaluate(()=>castleStrike.state.muster.leaders[0].slots[4].id),'grunt');
   await phone.close();

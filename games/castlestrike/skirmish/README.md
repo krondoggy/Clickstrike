@@ -2,13 +2,25 @@
 
 [Play 3v3 on GitHub Pages](https://krondoggy.github.io/Clickstrike/games/castlestrike/skirmish/). Join Rowan and Vale against three enemy commanders. Each commander fields their own faction. Both teams fight along one wide road. Each side defends two forward towers, two inner towers and one shared castle. Each commander has a separate formation and treasury. **Full map** shows all three friendly camps. Enemy formations stay hidden until their troops march.
 
+## Formations and bases
+
+Your board sits behind the shared castle. Arrange up to 48 units in eight files, six ranks deep. The gold edge on the right marches first. Drag or tap two squares to move or swap units. Open **My base** to focus on the buildings behind your board. Select **Formation** to return.
+
+Each commander buys their own mines and keep tiers. Select the keep or press **K** to preview the next tier and its recruits. Selecting a locked card also opens that preview. A keep purchase immediately opens its building. Only the team's shared castle counts toward victory.
+
+| Tier | Cost | New recruits | Training |
+| --- | ---: | --- | --- |
+| Keep I | Starting tier | Four core units | Base specials and individual promotions |
+| Keep II | 320 gold | Three advanced units | Armory for damage, health and attack speed |
+| Keep III | 540 gold | Flyer and hero | Academy for special upgrades |
+
 ## Training unit skills
 
 Every recruited troop has a special in addition to its normal attacks and faction traits. It casts automatically after the first attack, then again when its cooldown ends and it has a target in range. Siege specials can hit buildings. Summoned guards cannot cast.
 
-Select a deployed square in camp and open **Forge** with **G** to train that unit. You can also open **Forge → Unit skills** and browse all nine specialties. **Preview** opens the model and plays the cast. Closing the guide returns you to the Forge.
+At Keep III, select a deployed square in camp and press **G** to train that unit. You can also open the **Academy** to browse all nine specialties. **Preview** opens the model and plays the cast. Closing the guide returns you to the Academy.
 
-A unit begins with its base skill. Three upgrades increase its power, with a higher gold cost each time. Training belongs to your commander for this match, follows the unit type even if you dismiss it, and applies to every copy you deploy from your next wave onward. For example, 100 gold raises every future Sun Guard's Shieldbreaker from 29 to 43 base damage. Troops already fighting keep their original stats. Each AI commander trains independently. **Army upgrades** still offers six levels each of health, damage and attack speed.
+A unit begins with its base skill. Three upgrades increase its power, with a higher gold cost each time. Training belongs to your commander for this match, follows the unit type even if you dismiss it, and applies to every copy you deploy from your next wave onward. For example, 100 gold raises every future Sun Guard's Shieldbreaker from 29 to 43 base damage. Troops already fighting keep their original stats. Each AI commander trains independently. The **Armory** offers six levels each of health, damage and attack speed.
 
 ## Choose an army
 
@@ -32,17 +44,17 @@ Open **Unit guide** before a match or **Units** during play. Choose **Idle**, **
 2. A turquoise shield marks Sunwall protection. Orange chevrons show an active Cinderclan pair. Move or swap troops before the next deployment to change their bonuses.
 3. Choose **Begin battle**. You and Magnus march first. Rowan and Rook follow at 0:35, then Vale and Ash at 1:10. Your next turn starts at 1:45. Survivors stay on the field. If space runs low, front ranks deploy first.
 4. Watch the bridge meter. Controlling the crossing gives every commander on your team four extra gold per payday. Troops must attack defenses to damage them. Waves continue until a castle falls.
-5. Use **Edit formation** to change the next wave. Tap a troop and another tile to move or swap, or drag it across the grid. Select a troop to promote it twice for an extra 32% of base health and damage per rank. Dismissals refund all spending before launch and 75% afterward. Flyers unlock at wave 3 and heroes at wave 5.
+5. Use **Edit formation** to change the next wave. Tap a troop and another tile to move or swap, or drag it across the grid. Select a troop to promote it twice for an extra 32% of base health and damage per rank. Dismissals refund all spending before launch and 75% afterward. Recruits unlock when you upgrade your keep.
 6. A rematch uses the same starting seed and ally picks. Try changing which row carries your strongest troops.
 
 ## Gold
 
-You earn 40 gold every ten seconds and another four when you control the crossing. Select a marked deposit or its mine button to build. Tap a mine again before the first wave for a full refund. Once battle begins, the same button adds a second level. Each AI wing receives a quarter of the team's combined mine income, rounded down.
+You earn 40 gold every ten seconds and another four when you control the crossing. Select a marked deposit or its mine button to build. Tap a mine again before the first wave for a full refund. Once battle begins, the same button adds a second level. Both sites are safe and pay their owner. Each AI commander buys and upgrades mines separately.
 
-| Site | Build | Upgrade | Income per 10 seconds | Risk |
-| --- | ---: | ---: | ---: | --- |
-| Keep | 120 | 185 | 7 per level | Always pays |
-| River | 155 | 220 | 13 per level | Stops while enemies breach the southern approach |
+| Site | Build | Upgrade | Income per 10 seconds |
+| --- | ---: | ---: | ---: |
+| Gold mine | 120 | 185 | 7 per level |
+| Deep mine | 155 | 220 | 13 per level |
 
 ## Controls
 
@@ -52,6 +64,8 @@ You earn 40 gold every ten seconds and another four when you control the crossin
 | Click or tap a square | Place, select, move or swap a troop |
 | Full map | See both castles and all three friendly camps |
 | Your camp banner | Return to your formation |
+| K | Inspect and upgrade your keep |
+| G | Open upgrades for your current tier |
 | F | Switch between formation and battle |
 | Space | Pause or resume, including while editing |
 | Esc | Clear selection |
@@ -65,7 +79,7 @@ You earn 40 gold every ten seconds and another four when you control the crossin
 
 - Use Node 22 or newer. Run `npm install` and `npm start` from the repository root. Visit [the local skirmish](http://localhost:4173/games/castlestrike/skirmish/).
 - Run `npm run build:castle` to create `dist/Castle-Strike.html` and `dist/Castle-Strike-Duel.html`. Each is independently playable offline. Keep both in one folder to use the mode links. Art, fonts, sound effects, game code and credits are embedded.
-- Continue in the same browser at the same location. The game saves after orders, during battle and on leaving the page. Existing 3v3 saves retain their troops and funds. Older teams keep their previous faction for all three commanders. Start a fresh game to mix factions. Finishing a match clears only that mode's save.
+- Continue in the same browser at the same location. The game saves after orders, during battle and on leaving the page. Existing 3v3 saves retain their troops, funds and purchases. Each captain inherits the old team mines. The game assigns the keep tier needed for previously recruited units and paid research. Older teams keep their previous faction for all three commanders. Start a fresh game to mix factions. Finishing a match clears only that mode's save.
 - `npm test` runs the simulation suite. `npm run test:skirmish` builds and checks both offline games in Chrome. Install Playwright with `npm install --no-save playwright` or point `PLAYWRIGHT_MODULE` to its entry module. Set `BROWSER_EXECUTABLE` for a specific Chromium executable.
 - In 3v3, `armies.js` defines faction traits and troop profiles. `cards.js` renders the recruitment cards and unit guide. `lineup.js` handles the rules, AI and recorded commands. `war.js`, `theatre.js` and `score.js` handle input, rendering and audio. The shared engine advances in 100 ms steps. The 3v3 save key is `castle-strike-teams-v1`. Games run locally with one human player.
 

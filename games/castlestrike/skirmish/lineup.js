@@ -7,34 +7,18 @@ export { FACTION, TROOPS, SHIELD_SECONDS, front, price, unlock, covered } from '
 
 export const KEY = 'castle-strike-teams-v1';
 export const WAVE = 350; // tenths of a second, one opposing pair per turn
-export const KEEP_X = 90;
-export const OUTER_X = 42, INNER_X = 76;
-export const CAMPS = [{x:-62,z:-23},{x:-26,z:-23},{x:-45,z:23}];
-export const FILE_SPACING = 3.15;
-export const ROW_SPACING = 3;
+import { KEEP_X, OUTER_X, INNER_X, MINES, position, CAPACITY, RANKS, FILES, isSlot, direction, advanceOrder, oldSlot } from './board.js';
+export { KEEP_X, OUTER_X, INNER_X, MINES, position, CAMPS, previewPosition, FILE_SPACING, ROW_SPACING, direction } from './board.js';
+export const KEEP_COST=[0,320,540];
+export const keepName=tier=>'Keep '+['','I','II','III'][tier];
 export const SIDES = ['player','enemy'];
 export const COLORS = ['#59c6ff','#81edc6','#c997ff','#ff6460','#ffaf59','#ff81ad'];
 export const NAMES = ['You','Rowan','Vale','Magnus','Rook','Ash'];
-export const MINES = [
-  { name:'Keep mine', cost:120, bonus:7, x:-80, z:-20 },
-  { name:'River mine', cost:155, bonus:13, x:-17, z:17 },
-];
 export const upgrade = p => Math.ceil(price(p.id)*(p.rank===1?.7:1));
 export const spent = p => price(p.id)+(p.rank>1?Math.ceil(price(p.id)*.7):0)+(p.rank>2?price(p.id):0);
 export const refund = (s,p) => Math.floor(spent(p)*(s.status==='preparation'?1:.75));
 export const factionOf = (s,i) => s.muster.leaders[i].faction;
 export const side = i => i<3?'player':'enemy';
-export const direction = i => i<3?1:-1;
-// Camp previews never enter the simulation. Copy the active pair's formations
-// to the same wide lane every turn, reflecting the enemy formation in X.
-export const previewPosition = (i,slot) => ({
-  x: CAMPS[i].x+(slot%5-2)*FILE_SPACING,
-  z: CAMPS[i].z+(Math.floor(slot/5)-1)*ROW_SPACING,
-});
-export const position = (i,slot) => ({
-  x: direction(i)*(-KEEP_X+8+slot%5*FILE_SPACING),
-  z: (Math.floor(slot/5)-1)*ROW_SPACING,
-});
 function layout(old=false){
   return SIDES.flatMap((team,k)=>{
     const building=(kind,suffix,x,z,hp)=>({
@@ -51,16 +35,11 @@ export const timeToWave = s => (WAVE-s.muster.tick%WAVE)/10;
 export const nextPair = s => s.wave%3;
 export const timeToTurn = (s,i=0) => (s.status==='preparation'?0:timeToWave(s))+((i%3-nextPair(s)+3)%3)*WAVE/10;
 export const timeToPay = s => (100-s.muster.tick%100)/10;
-export function contested(s,i) {
-  return s.units.some(u=>u.team!==side(i) && u.hp>0 && u.x*direction(i)<-14 && u.z>=-1);
-}
 export function earnings(s,i) {
-  const mines=s.muster.mines[side(i)];
-  const revenue=mines[0]*MINES[0].bonus+(contested(s,i)?0:mines[1]*MINES[1].bonus);
-  return 40+(s.control*direction(i)>.7?4:0)+(i%3===0?revenue:Math.floor(revenue/4));
+  const mines=s.muster.leaders[i].mines;
+  return 40+(s.control*direction(i)>.7?4:0)+mines.reduce((n,lv,j)=>n+lv*MINES[j].bonus,0);
 }
-export const minePrice = (s,i,site) => MINES[site].cost + s.muster.mines[side(i)][site]*65;
-const isSlot = x => Number.isInteger(x)&&x>=0&&x<15;
+export const minePrice=(s,i,site)=>MINES[site].cost+s.muster.leaders[i].mines[site]*65;
 const success = message => ({ok:true,message});
 const no = message => ({ok:false,message});
 
@@ -80,8 +59,8 @@ function setup(s,allies=[]) {
   s.enemyFaction=factions[3];
   s.roster=[]; s.enemyRoster=[]; s.supply=0;
   s.gold=s.enemy.gold=300;
-  s.muster={version:6,picks,seed:s.seed,tick:0,mines:{player:[0,0],enemy:[0,0]},log:[],
-    leaders:factions.map(faction=>({faction,gold:300,forge:newForge(),skills:{},slots:Array(15).fill(null),sent:0,plan:0,aiAt:0}))};
+  s.muster={version:7,picks,seed:s.seed,tick:0,log:[],
+    leaders:factions.map(faction=>({faction,gold:300,keep:1,mines:[0,0],forge:newForge(),skills:{},slots:Array(CAPACITY).fill(null),sent:0,plan:0,aiAt:0}))};
   s.structures=layout();
 }
 
@@ -97,7 +76,7 @@ function migrate(s,check){
   });
   for(const u of s.units){
     check(u.rankZ===([0,-6,6][u.commander%3]+(Math.floor(u.slot/5)-1)*2));
-    u.rankZ=position(u.commander,u.slot).z;
+    u.rankZ=(Math.floor(u.slot/5)-1)*3;
     u.formed=false;
   }
   delete m.pulse;
@@ -145,21 +124,45 @@ function validate(s) {
     for(const u of s.units)Object.assign(u,{specialLevel:0,specialReady:0,castAt:0});
     m.version=6;
   }
-  check(m?.version===6 && int(m.seed,0xffffffff) && int(m.tick,1000000) && m.tick/10===s.time);
+  if(m?.version===6){
+    // The old 5x3 camps had two team mine sites owned by the captains.
+    // Preserve paid training and place each commander at the tier it needs.
+    for(const team of SIDES)check(Array.isArray(m.mines?.[team])&&m.mines[team].length===2&&m.mines[team].every(v=>int(v,2)));
+    for(const [i,l] of m.leaders.entries()){
+      check(Array.isArray(l.slots)&&l.slots.length===15);
+      const expanded=Array(CAPACITY).fill(null);
+      l.slots.forEach((p,j)=>expanded[oldSlot(j)]=p);
+      l.slots=expanded;
+      l.mines=i%3===0?[...m.mines[side(i)]]:[0,0];
+      const owned=l.slots.filter(Boolean).map(p=>unlock(UNIT_MAP[p.id]));
+      l.keep=Math.max(1,...owned,forgeLevel(l.forge)?2:1,Object.keys(l.skills).length?3:1);
+    }
+    for(const u of s.units){
+      check(u.rankZ===(Math.floor(u.slot/5)-1)*3);
+      u.slot=oldSlot(u.slot);u.rankZ=position(u.commander,u.slot).z;
+    }
+    for(const entry of m.log){
+      if('slot' in entry)entry.slot=oldSlot(entry.slot);
+      if('to' in entry)entry.to=oldSlot(entry.to);
+    }
+    delete m.mines;m.version=7;
+  }
+  check(m?.version===7 && int(m.seed,0xffffffff) && int(m.tick,1000000) && m.tick/10===s.time);
   check(FACTION.includes(s.faction)&&FACTION.includes(s.enemyFaction)&&!s.roster.length&&!s.enemyRoster.length);
   check(s.wave===(s.status==='preparation'?0:Math.floor(m.tick/WAVE)+1));
   check(Array.isArray(m.leaders)&&m.leaders.length===6&&Array.isArray(m.log)&&m.log.length<=25000);
   check(Array.isArray(m.picks)&&m.picks.length===2&&m.picks.every(f=>f===''||FACTION.includes(f)));
-  for(const team of SIDES)check(Array.isArray(m.mines[team])&&m.mines[team].length===2&&m.mines[team].every(v=>int(v,2)));
   for(const [i,l] of m.leaders.entries()){
     check(FACTION.includes(l.faction) && (i%3!==0||l.faction===(i===0?s.faction:s.enemyFaction)));
+    check(int(l.keep,3)&&l.keep>=1&&Array.isArray(l.mines)&&l.mines.length===2&&l.mines.every(v=>int(v,2)));
     check(l.skills && typeof l.skills==='object' && !Array.isArray(l.skills));
     for(const [id,tier] of Object.entries(l.skills))check(TROOPS[l.faction].some(t=>t.id===id)&&int(tier,MAX_SKILL));
     check(l.forge && !Array.isArray(l.forge) && TECH.every(t=>int(l.forge[t.id],COSTS.length)));
-    check(int(l.gold,99999)&&int(l.sent,15000)&&int(l.plan,1000)&&int(l.aiAt,m.tick+100));
-    check(Array.isArray(l.slots)&&l.slots.length===15);
+    check(int(l.gold,99999)&&int(l.sent,150000)&&int(l.plan,10000)&&int(l.aiAt,m.tick+100));
+    check((l.keep>=2||!forgeLevel(l.forge))&&(l.keep>=3||!Object.keys(l.skills).length));
+    check(Array.isArray(l.slots)&&l.slots.length===CAPACITY);
     check(l.slots.filter(p=>p&&UNIT_MAP[p.id]?.hero).length<=1);
-    for(const p of l.slots)if(p!==null)check(p&&typeof p.id==='string'&&TROOPS[factionOf(s,i)].some(d=>d.id===p.id)&&int(p.rank,3)&&p.rank>0);
+    for(const p of l.slots)if(p!==null)check(p&&typeof p.id==='string'&&TROOPS[factionOf(s,i)].some(d=>d.id===p.id)&&int(p.rank,3)&&p.rank>0&&unlock(UNIT_MAP[p.id])<=l.keep);
   }
   check(s.gold===m.leaders[0].gold&&s.enemy.gold===m.leaders[3].gold);
   for(const u of s.units)check(int(u.commander,5)&&int(u.specialLevel,MAX_SKILL)&&
@@ -176,7 +179,15 @@ function attach({state:s,spawn,teamLimit}) {
     if(!['playing','preparation'].includes(s.status))return no('This match is over.');
     const leader=leaders[i],slots=leader.slots, {type,slot}=cmd;
     const pay=cost=>{leader.gold=Math.min(99999,leader.gold-cost); updateFunds();};
+    if(type==='keep'){
+      const cost=KEEP_COST[leader.keep];
+      if(!cost)return no('Keep already at maximum tier.');
+      if(cost>leader.gold)return no('Need '+(cost-leader.gold)+' more gold.');
+      pay(cost);leader.keep++;
+      return success(keepName(leader.keep)+' complete · '+(leader.keep===2?'Armory':'Academy')+' opened');
+    }
     if(type==='skill'){
+      if(leader.keep<3)return no('Upgrade to Keep III to open the Academy.');
       const id=cmd.id;
       if(!slots.some(p=>p&&p.id===id))return no('Recruit this troop first.');
       const tier=leader.skills[id]||0,cost=costOf(id,tier);
@@ -186,6 +197,7 @@ function attach({state:s,spawn,teamLimit}) {
       return success(SPECIALS[id].name+' upgraded for your next wave');
     }
     if(type==='forge'){
+      if(leader.keep<2)return no('Upgrade to Keep II to open the Armory.');
       const tech=TECH.find(t=>t.id===cmd.tech);
       if(!tech)return no('Choose an upgrade.');
       const tier=leader.forge[tech.id],cost=COSTS[tier];
@@ -196,15 +208,15 @@ function attach({state:s,spawn,teamLimit}) {
       return success(tech.name+' '+(tier+1)+' ready for your next wave');
     }
     if(type==='mine'){
-      if(i%3!==0||![0,1].includes(cmd.site))return no('Choose a mine site.');
-      const level=m.mines[side(i)][cmd.site],cost=minePrice(s,i,cmd.site);
+      if(![0,1].includes(cmd.site))return no('Choose a mine site.');
+      const level=leader.mines[cmd.site],cost=minePrice(s,i,cmd.site);
       if(s.status==='preparation'&&level){
-        m.mines[side(i)][cmd.site]=0; pay(-MINES[cmd.site].cost);
+        leader.mines[cmd.site]=0; pay(-MINES[cmd.site].cost);
         return success(MINES[cmd.site].name+' refunded');
       }
       if(level>=2)return no('Mine at maximum level.');
       if(cost>leader.gold)return no('Need '+(cost-leader.gold)+' more gold.');
-      pay(cost);m.mines[side(i)][cmd.site]++;
+      pay(cost);leader.mines[cmd.site]++;
       return success(MINES[cmd.site].name+(level?' upgraded':' built'));
     }
     if(!isSlot(slot))return no('Select a square in your formation.');
@@ -212,7 +224,7 @@ function attach({state:s,spawn,teamLimit}) {
     if(type==='recruit'){
       const def=TROOPS[factionOf(s,i)].find(u=>u.id===cmd.id);
       if(!def||unit)return no('Choose an open square.');
-      if(unlock(def)>Math.max(1,s.wave))return no('Unlocks on wave '+unlock(def));
+      if(unlock(def)>leader.keep)return no('Requires '+keepName(unlock(def))+'.');
       if(def.hero&&slots.some(p=>p&&UNIT_MAP[p.id].hero))return no('One hero per commander.');
       const cost=price(def.id);
       if(cost>leader.gold)return no('Need '+(cost-leader.gold)+' more gold.');
@@ -239,27 +251,27 @@ function attach({state:s,spawn,teamLimit}) {
   // Each commander owns a wallet and a formation. Opponents can see only
   // previously sent troops when deciding which counter to train.
   function think(i){
-    const l=leaders[i], f=factionOf(s,i), allies=i<3, commander=i%3===0;
+    const l=leaders[i], f=factionOf(s,i), allies=i<3;
     const hard=!allies&&s.difficulty==='hard',easy=!allies&&s.difficulty==='easy';
     const north=i%3===1, shift=(m.seed+i*5)%3;
     const opposing=s.units.filter(u=>u.team!==side(i));
-    if(commander && s.wave>=2 && !easy){
-      const mines=m.mines.enemy;
-      const site=mines[0]===0?0:mines[1]===0?1:0;
-      if(mines[site]<(hard?2:1)&&s.wave<10&&l.slots.filter(Boolean).length>=3&&!contested(s,i)){
-        if(act(i,{type:'mine',site}).ok || l.gold<minePrice(s,i,site))return;
-      }
-    }
-    const troops=TROOPS[f], count=l.slots.filter(Boolean).length;
-    // Save up between milestones rather than spending every payday on the
-    // cheapest research. Use the same prices and commander wallets as the player.
+    const troops=TROOPS[f],count=l.slots.filter(Boolean).length;
+    // Every commander builds on the same budget. Stagger investment so the
+    // three armies do not skip recruitment on the same rotations.
+    const first=3+i%3;
+    if(!easy&&count>=first&&l.mines[0]===0){act(i,{type:'mine',site:0});return;}
+    if(l.keep<2&&count>=first+1){act(i,{type:'keep'});return;}
+    if(count>=first+2&&l.mines[1]===0){act(i,{type:'mine',site:1});return;}
+    if(l.keep<3&&count>=first+5){act(i,{type:'keep'});return;}
+    if(count>=12&&!easy&&l.mines[1]<2){act(i,{type:'mine',site:1});return;}
+    if(count>=(hard?13:16)&&l.mines[0]<2){act(i,{type:'mine',site:0});return;}
     // Prioritize groups of veterans. Put some of the treasury aside
     // between recruits and promotions to train their specialties.
     const ranks=l.slots.reduce((n,p)=>n+(p?.rank||1)-1,0);
     const learned=Object.values(l.skills).reduce((n,v)=>n+v,0);
     const goal=Math.floor(count/(easy?7:4))+Math.floor(ranks/5);
-    const finished=count===15&&ranks===30;
-    if(learned<goal||finished){
+    const full=count===CAPACITY,finished=full&&ranks===CAPACITY*2;
+    if(l.keep===3&&(learned<goal||finished)){
       const weights=new Map();
       for(const p of l.slots)if(p&&(l.skills[p.id]||0)<MAX_SKILL){
         weights.set(p.id,(weights.get(p.id)||0)+p.rank/(1+(l.skills[p.id]||0)));
@@ -270,7 +282,7 @@ function attach({state:s,spawn,teamLimit}) {
     const level=forgeLevel(l.forge);
     const target=count<5?0:count<9?1:count<12?2:count<15?3:3+Math.floor(ranks/3);
     const research=nextResearch(l);
-    if(research && (level<target && (!easy||count===15) || finished)){
+    if(l.keep>=2&&research && (level<target && (!easy||full) || finished)){
       act(i,{type:'forge',tech:research});
       return;
     }
@@ -279,24 +291,25 @@ function attach({state:s,spawn,teamLimit}) {
         .sort((a,b)=>a.p.rank-b.p.rank||Number(front(UNIT_MAP[b.p.id]))-Number(front(UNIT_MAP[a.p.id]))||a.slot-b.slot);
       return options.length && act(i,{type:'upgrade',slot:options[0].slot}).ok;
     };
-    if(count===15 || count>=7 && l.plan%4===3 && !easy){
+    if(full || count>=7 && l.plan%4===3 && !easy){
       if(promote()){l.plan++;return;}
-      if(count===15)return;
+      if(full)return;
     }
     const plan=f==='alliance'?
       [0,1,north?2:3,4,6,0,5,shift===1?7:1,2,6,8,3,0,4,1]:
       f==='horde'?[0,1,north?4:2,3,5,0,4,shift===1?7:1,6,5,8,2,0,3,1]:
       [1,2,0,3,6,4,5,shift===1?7:2,1,6,8,0,3,2,4];
-    let def=troops[plan[count]];
+    let def=troops[plan[count%plan.length]];
     if(!easy&&count>=2&&count%3===2){
       if(opposing.some(u=>UNIT_MAP[u.unitId].role==='flying'))def=troops[f==='undead'?2:1];
       else if(opposing.some(u=>UNIT_MAP[u.unitId].role==='cavalry'))def=troops[f==='alliance'?2:f==='horde'?4:1];
       else if(opposing.filter(u=>u.range>4).length>=2)def=troops[f==='alliance'?3:f==='horde'?2:5];
     }
-    if(unlock(def)>Math.max(s.wave,1)||(def.hero&&l.slots.some(p=>p&&UNIT_MAP[p.id].hero)))def=troops[0];
-    const row=f==='horde'&&count<10?((shift+Math.floor(count/2))%2)*2:(shift+Math.floor(count/2))%3;
-    const cols=front(def)?[4,3,2,1,0]:def.role==='cavalry'||def.hero?[3,4,2,1,0]:def.role==='siege'?[0,1,2,3,4]:[1,2,0,3,4];
-    const slot=cols.flatMap(col=>[row,(row+1)%3,(row+2)%3].map(r=>r*5+col)).find(j=>!l.slots[j]);
+    if(unlock(def)>l.keep||(def.hero&&l.slots.some(p=>p&&UNIT_MAP[p.id].hero)))def=troops[count%2];
+    const rows=f==='horde'?[0,FILES-1,1,FILES-2,2,5,3,4]:[3,4,2,5,1,6,0,7];
+    const start=f==='horde'&&count<8?(shift+Math.floor(count/2))%2:(north?1:0)+Math.floor(count/2);
+    const cols=front(def)?[5,4,3,2,1,0]:def.role==='cavalry'||def.hero?[4,5,3,2,1,0]:def.role==='siege'?[0,1,2,3,4,5]:[2,1,0,3,4,5];
+    const slot=cols.flatMap(col=>rows.map((_,r)=>rows[(start+r)%FILES]*RANKS+col)).find(j=>!l.slots[j]);
     if(act(i,{type:'recruit',id:def.id,slot}).ok)l.plan++;
   }
 
@@ -306,8 +319,9 @@ function attach({state:s,spawn,teamLimit}) {
     for(const i of [pair,pair+3]){
       const l=leaders[i],team=side(i);
       let remaining=teamLimit-s.units.filter(u=>u.team===team&&u.hp>0).length;
-      // Fill front files first if survivors leave only part of a wave free.
-      for(let col=4;col>=0;col--)for(let slot=col;slot<15&&remaining>0;slot+=5){
+      // Fill front ranks first if survivors leave only part of a wave free.
+      for(const slot of advanceOrder){
+        if(!remaining)break;
         const p=l.slots[slot];
         if(!p)continue;
         const {x,z}=position(i,slot),u=spawn(p.id,team,x,z);
@@ -330,7 +344,7 @@ function attach({state:s,spawn,teamLimit}) {
     }else result=act(0,cmd);
     if(result.ok){
       const entry={tick:m.tick,type:cmd.type};
-      const fields={skill:['id'],forge:['tech'],mine:['site'],move:['slot','to'],recruit:['slot','id'],sell:['slot'],upgrade:['slot'],start:[]};
+      const fields={keep:[],skill:['id'],forge:['tech'],mine:['site'],move:['slot','to'],recruit:['slot','id'],sell:['slot'],upgrade:['slot'],start:[]};
       for(const key of fields[cmd.type])entry[key]=cmd[key];
       m.log.push(entry);
     }
@@ -373,7 +387,7 @@ function attach({state:s,spawn,teamLimit}) {
 }
 
 function ownsUnit(s,team,faction,commander){
-  if(![4,5,6].includes(s.muster?.version))return faction===(team==='player'?s.faction:s.enemyFaction);
+  if(![4,5,6,7].includes(s.muster?.version))return faction===(team==='player'?s.faction:s.enemyFaction);
   const leaders=s.muster.leaders;
   if(!Array.isArray(leaders))return false;
   // Projectiles can outlive their caster. Validate against the team's factions.
