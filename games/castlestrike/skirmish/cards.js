@@ -1,3 +1,4 @@
+import { createDisplay } from './display.js';
 import { ARMIES, FACTION, TROOPS, CARDS, COUNTERS, unlock, profile } from './armies.js';
 
 const art = Object.fromEntries(FACTION.flatMap(f=>TROOPS[f].map(({id},i)=>
@@ -38,12 +39,14 @@ export function description(id,wave,rank=1,paired=false){
 export function initBook(show){
   const $=id=>document.getElementById(id);
   const tabs=$('book-tabs'),units=$('book-units'),entry=$('book-entry');
-  let wave=1;
+  const display=createDisplay($('codex'),$('figure'),$('pose-controls'));
+  let wave=1, inspectedId, inspectedTeam;
   function choose(id){
     for(const b of units.children)b.setAttribute('aria-pressed',b.dataset.entry===id);
     const d=CARDS[id];
     const counter=CARDS[COUNTERS[id]];
-    entry.innerHTML='<div class="book-portrait">'+portrait(id)+frame(d.faction)+'</div>'+description(id,wave)+
+    display(d,id===inspectedId?inspectedTeam:undefined);
+    entry.innerHTML=description(id,wave)+
       '<div class="book-cost"><i class="coin"></i>'+d.cost+' · '+(unlock(d)>1?'Wave '+unlock(d):'Available at launch')+'</div>'+
       '<button id="counter-link">View counter · '+counter.name+' →</button>';
     $('counter-link').onclick=()=>browse(counter.faction,counter.id);
@@ -59,8 +62,8 @@ export function initBook(show){
   tabs.innerHTML=FACTION.map(f=>'<button data-tab="'+f+'">'+ARMIES[f].name+'</button>').join('');
   tabs.onclick=e=>{const b=e.target.closest('[data-tab]');if(b)browse(b.dataset.tab);};
   units.onclick=e=>{const b=e.target.closest('[data-entry]');if(b)choose(b.dataset.entry);};
-  return (f,id,currentWave=1)=>{
-    wave=currentWave;
+  return (f,id,currentWave=1,team)=>{
+    wave=currentWave;inspectedId=id;inspectedTeam=team;
     browse(f,id);
     show($('codex'));
     $('codex').scrollTop=0;

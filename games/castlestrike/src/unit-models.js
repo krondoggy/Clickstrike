@@ -1,440 +1,305 @@
 import * as THREE from '../vendor/three.module.js';
-import { attackPose, ease, lerp } from './render-motion.js';
+import { part as put, bake } from './model-parts.js';
+import { addMount, addFlyer, addCrawler, addSiege } from './unit-beasts.js';
 
-// Every model is original, made from shared low-poly geometry. Vertex colours let
-// an entire articulated body part render in a single draw call.
-export const armyMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .82, metalness: .13, flatShading: true });
-const geometries = new Map();
+export { part, bake, bakedMesh, armyMaterial, geometry } from './model-parts.js';
+export { animateUnit } from './unit-animation.js';
+
 const templates = new Map();
-const matrix = new THREE.Matrix4();
-const quaternion = new THREE.Quaternion();
-const position = new THREE.Vector3();
-const scaling = new THREE.Vector3();
-const euler = new THREE.Euler();
+const figures = new THREE.MeshLambertMaterial({ vertexColors:true, flatShading:true });
+const sides = [-1,1];
+const bone = '#fff0ca', coal = '#211d2d', steel = '#cbdaf4', gold = '#ffbe37';
 
-export function geometry(kind = 'box') {
-  if (!geometries.has(kind)) {
-    let g;
-    if (kind === 'box') g = new THREE.BoxGeometry(1, 1, 1);
-    else if (kind === 'sphere') g = new THREE.IcosahedronGeometry(.5, 1);
-    else if (kind === 'foliage') g = new THREE.IcosahedronGeometry(.5, 2);
-    else if (kind === 'rock') g = new THREE.IcosahedronGeometry(.5, 0);
-    else if (kind === 'cone') g = new THREE.ConeGeometry(.5, 1, 7);
-    else if (kind === 'pyramid') g = new THREE.ConeGeometry(.5, 1, 4);
-    else if (kind === 'cylinder') g = new THREE.CylinderGeometry(.5, .5, 1, 8);
-    else if (kind === 'taper') g = new THREE.CylinderGeometry(.35, .5, 1, 7);
-    else if (kind === 'torus') g = new THREE.TorusGeometry(.5, .075, 4, 12);
-    else if (kind === 'blade') {
-      const shape = new THREE.Shape();
-      shape.moveTo(-.13, 0); shape.lineTo(-.12, .78); shape.lineTo(0, 1); shape.lineTo(.12, .78); shape.lineTo(.13, 0); shape.closePath();
-      g = new THREE.ExtrudeGeometry(shape, { depth: .045, bevelEnabled: false });
-    } else g = new THREE.BoxGeometry(1, 1, 1);
-    geometries.set(kind, g.index ? g.toNonIndexed() : g);
-  }
-  return geometries.get(kind);
+
+function palette(id,team) {
+  const veil=['ghoul','skeleton','cryptfiend','necromancer','banshee','abomination','graveengine','frostwyrm','deathknight'].includes(id);
+  const clan=['grunt','headhunter','raider','shaman','ironmaw','tauren','blademaster','wyvern','demolisher'].includes(id);
+  const trim=veil?'#c9adff':clan?'#ff8335':gold;
+  const plate=veil?'#4e287f':clan?'#502232':'#24459c';
+  const glow=veil?'#49ffed':clan?'#ffcf41':'#78eeff';
+  const cloth=team==='player'?'#197dff':'#f33240';
+  const skin=({priest:'#a05a38',spearman:'#89462c',tauren:'#793d27',ironmaw:'#d94126',
+    skeleton:bone,deathknight:bone,banshee:'#98edff',ghoul:'#9f70ca',abomination:'#95ab52',necromancer:'#87ae7b'})[id]
+    ||(clan?'#8cbe39':'#f8ad74');
+  const fabric=({archer:'#05826c',priest:'#fff3c8',necromancer:'#7424b4',shaman:'#972e19',
+    banshee:'#2997be',ghoul:'#613781',abomination:'#91503d',blademaster:'#b91c15'})[id]||plate;
+  return {veil,clan,trim,plate,cloth,glow,skin,fabric};
 }
 
-export function part(parts, kind, color, x = 0, y = 0, z = 0, sx = 1, sy = 1, sz = 1, rx = 0, ry = 0, rz = 0) {
-  parts.push({ kind, color, x, y, z, sx, sy, sz, rx, ry, rz });
-}
-
-export function bake(parts) {
-  const vertices = [], normals = [], colors = [], uvs = [];
-  const normalMatrix = new THREE.Matrix3();
-  const v = new THREE.Vector3(), n = new THREE.Vector3(), c = new THREE.Color();
-  for (const p of parts) {
-    position.set(p.x, p.y, p.z); scaling.set(p.sx, p.sy, p.sz);
-    quaternion.setFromEuler(euler.set(p.rx, p.ry, p.rz));
-    matrix.compose(position, quaternion, scaling); normalMatrix.getNormalMatrix(matrix);
-    const g = geometry(p.kind), a = g.attributes.position, b = g.attributes.normal, uv = g.attributes.uv;
-    c.set(p.color);
-    for (let i = 0; i < a.count; i++) {
-      v.fromBufferAttribute(a, i).applyMatrix4(matrix);
-      n.fromBufferAttribute(b, i).applyNormalMatrix(normalMatrix);
-      vertices.push(v.x, v.y, v.z); normals.push(n.x, n.y, n.z); colors.push(c.r, c.g, c.b);
-      uvs.push(uv ? uv.getX(i) : 0, uv ? uv.getY(i) : 0);
+// All positions are local to the joint. Faces look along positive Z.
+function sculptHead(id,p,{clan,skin,plate,trim,glow,fabric}) {
+  const helm=id==='footman'||id==='knight';
+  const skull=id==='skeleton'||id==='deathknight';
+  const hood=['archer','headhunter','necromancer','priest'].includes(id);
+  const bull=id==='tauren', ghoul=id==='ghoul', siren=id==='banshee';
+  const savage=clan||ghoul||id==='abomination';
+  const broad=savage?1.14:1;
+  const hair=({archer:'#ef591b',mage:'#fff7e7',paladin:'#f59e24',shaman:bone,banshee:'#84f9ff',necromancer:'#bfd79c'})[id]||'#331d26';
+  put(p,'sphere',skin,0,.24,.035,.91*broad,.94,.88);
+  if(helm){
+    put(p,'armor',plate,0,.27,0,1.1,1.07,1.04);
+    put(p,'armor',trim,0,.42,0,1.17,.15,1.12);
+    put(p,'armor',coal,0,.24,.05,1.1,.24,1.05);
+    put(p,'armor',steel,0,-.008,.12,1.05,.45,.96);
+    put(p,'sash',trim,0,.19,.57,.154,1.04,.08);
+    put(p,'armor',plate,0,-.034,.136,1.094,.402,.971);
+    for(const d of sides){
+      put(p,'box',glow,d*.18,.25,.546,.21,.044,.05,0,d*.24,d*.13);
+      put(p,'box',coal,d*.21,.01,.564,.052,.16,.04,0,d*.27);
+      put(p,'rock',trim,d*.48,.21,.13,.23,.68,.58);
+      if(id==='knight')for(let j=0;j<3;j++)
+        put(p,'cone',j===0?trim:bone,d*(.49+j*.05),.55-j*.095,-.18,.21,.94,.27,-.95-j*.22,0,-d*.47);
     }
-  }
-  const result = new THREE.BufferGeometry();
-  result.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
-  result.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
-  result.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-  result.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-  result.computeBoundingSphere();
-  return result;
-}
-
-export function bakedMesh(parts, material = armyMaterial) {
-  const mesh = new THREE.Mesh(bake(parts), material);
-  mesh.castShadow = true; mesh.receiveShadow = true;
-  return mesh;
-}
-
-function sword(p, x, y, z, gold, length = 1.1) {
-  part(p, 'cylinder', '#493323', x, y, z, .11, .3, .11);
-  part(p, 'box', gold, x, y + .16, z, .47, .09, .14);
-  part(p, 'blade', '#cbdcdf', x, y + .2, z, 1.1, length, 1.1);
-  part(p, 'sphere', gold, x, y - .17, z, .15, .15, .15);
-}
-
-function staff(p, x, y, z, color, crystal) {
-  part(p, 'cylinder', '#6f4b2c', x, y, z, .12, 2.65, .12);
-  part(p, 'torus', color, x, y + 1.25, z, .6, .6, .6);
-  part(p, 'rock', crystal, x, y + 1.25, z, .38, .62, .38);
-  part(p, 'cylinder', color, x, y + .52, z, .17, .1, .17);
-}
-
-function wingGeometry(color, large = false) {
-  const shape = new THREE.Shape();
-  shape.moveTo(0, 0); shape.lineTo(.55, .45); shape.lineTo(1.7, .55);
-  shape.lineTo(3.1, .12); shape.lineTo(2.35, -.18); shape.lineTo(2.25, -.45);
-  shape.lineTo(1.5, -.33); shape.lineTo(1.27, -.64); shape.lineTo(.7, -.45); shape.lineTo(0, -.3);
-  const g = new THREE.ExtrudeGeometry(shape, { depth: large ? .1 : .07, bevelEnabled: false });
-  const non = g.index ? g.toNonIndexed() : g, col = new THREE.Color(color), colors = [];
-  for (let i = 0; i < non.attributes.position.count; i++) colors.push(col.r, col.g, col.b);
-  non.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-  non.rotateX(-Math.PI / 2);
-  if (non !== g) g.dispose();
-  return non;
-}
-
-function buildTemplate(model, team) {
-  const blue = team === 'player';
-  // Team cloth marks allegiance. Armor and magical effects identify the army.
-  const cloth = blue ? '#2582e7' : '#d33644';
-  const undead = ['ghoul','cryptfiend','skeleton','necromancer','abomination','banshee','frostwyrm','deathknight','graveengine'].includes(model);
-  const orc = ['grunt','headhunter','raider','shaman','tauren','wyvern','blademaster','ironmaw','demolisher'].includes(model);
-  const bright = undead?'#57ffea':orc?'#ff9d1d':'#ffe9a7';
-  const trim = undead?'#c7adf1':orc?'#ed8a3e':'#ffc54b';
-  const iron = undead?'#9477af':orc?'#9a7768':'#d6ebfc';
-  const darkIron = undead?'#472a68':orc?'#342a32':'#1c4087';
-  const leather = orc?'#7f291e':'#654334';
-  const skin = ({ghoul:'#a36dc9',skeleton:'#f4e4bc',banshee:'#87f2ed',ironmaw:'#d45132',spearman:'#844732',priest:'#a76447'})[model]
-    || (undead ? '#a9c4aa' : orc ? '#88bb49' : '#e6ae79');
-  const body = [], rightArm = [], leftArm = [], leftLeg = [], rightLeg = [], extra = [];
-  const chunks = [], addChunk = (name, parts, offset) => { if (parts.length) chunks.push({ name, geometry: bake(parts), offset }); };
-  const mounted = ['knight', 'raider', 'deathknight'].includes(model);
-  const flying = ['gryphon', 'wyvern', 'frostwyrm'].includes(model);
-  let height = 2.8, scale = 1.12;
-  const bulky = ['tauren','abomination','ironmaw'].includes(model);
-  const robe = ['priest', 'mage', 'shaman', 'necromancer', 'banshee'].includes(model);
-  const archer = ['archer', 'headhunter'].includes(model);
-
-  if (['ballista','graveengine','demolisher','catapult'].includes(model)) {
-    part(body, 'box', leather, 0, .68, 0, 1.8, .35, 2.2);
-    part(body, 'box', darkIron, 0, 1.1, -.2, 1.2, .38, .8);
-    for (const x of [-.95, .95]) for (const z of [-.75, .75]) {
-      const wheel = [];
-      part(wheel, 'cylinder', '#372e27', 0, 0, 0, .88, .25, .88, 0, 0, Math.PI / 2);
-      part(wheel, 'cylinder', trim, Math.sign(x) * .13, 0, 0, .24, .03, .24, 0, 0, Math.PI / 2);
-      for (let i = 0; i < 3; i++) part(wheel, 'box', '#947444', Math.sign(x) * .14, 0, 0, .035, .7, .055, i * Math.PI / 3);
-      addChunk(`wheel${x < 0 ? 'L' : 'R'}${z < 0 ? 'B' : 'F'}`, wheel, [x, .55, z]);
-    }
-    part(body, 'box', cloth, 0, 1.33, -.4, .85, .06, .7);
-    if(model==='ballista'){
-      part(rightArm,'box',darkIron,0,.44,.2,.52,.35,2.6);
-      for(const side of [-1,1]){
-        part(rightArm,'box',trim,side*.79,.5,.52,1.78,.25,.38,0,side*.45);
-        part(rightArm,'cone',iron,side*1.49,.51,.12,.45,.86,.42,-1.2,0,side*.6);
-      }
-      part(rightArm,'rock',bright,0,.65,1.48,.51,.51,1.55);
-    }else if(model==='graveengine'){
-      part(rightArm,'sphere','#32f9db',0,1.09,0,1.28,1.28,1.28);
-      part(rightArm,'cone','#a1ffec',0,1.72,0,.7,1.27,.7,.22);
-      for(const side of [-1,1])for(const z of [-.65,.05,.75]){
-        part(body,'cone','#f4e3bd',side*.77,1.87,z,.48,1.85,.49,-.15,0,side*.27);
-      }
-    }else{
-      part(rightArm,'box',leather,0,.25,.3,.33,.32,2.8,-.47);
-      part(rightArm,'rock','#fa5215',0,.83,1.46,1.14,1.13,1.08);
-      for(const x of [-.28,0,.28])part(rightArm,'cone',x?bright:'#ffdb42',x,1.38,1.42,.51,x?.8:1.4,.52,-.38);
-    }
-    addChunk('body', body, [0, 0, 0]); addChunk('weapon', rightArm, [0, 1.2, 0]);
-    return { chunks, height: 2.8, scale: 1.12, type: 'siege' };
-  }
-
-  if (model === 'cryptfiend') {
-    part(body, 'sphere', '#49277c', 0, 1.05, -.35, 1.35, 1.0, 1.8);
-    part(body, 'sphere', '#a45ac9', 0, 1.35, .61, .82, .72, .7);
-    part(body, 'cone', '#cbbd95', -.37, 1.2, 1.07, .2, .9, .2, 1.2, 0, -.25);
-    part(body, 'cone', '#cbbd95', .37, 1.2, 1.07, .2, .9, .2, 1.2, 0, .25);
-    for (let i = -1; i <= 1; i++) {
-      for (const side of [-1, 1]) {
-        const limb = side < 0 ? leftLeg : rightLeg;
-        part(limb, 'box', '#635773', side * .8, .8, i * .63, 1.75, .18, .2, 0, side * .3, side * -.55);
-        part(limb, 'cone', '#bcb48a', side * 1.46, .36, i * .8, .18, .9, .17, 0, 0, side * -.22);
-      }
-    }
-    for (const z of [-.84,-.37,.1])part(body,'rock',cloth,0,1.53,z,.42,.21,.48);
-    for (const x of [-.28,-.14,.14,.28])part(body,'sphere','#ff226d',x,1.47,.93,.13,.16,.14);
-    addChunk('body', body, [0, 0, 0]); addChunk('legL', leftLeg, [0, 0, 0]); addChunk('legR', rightLeg, [0, 0, 0]);
-    return { chunks, height: 2.2, scale: 1.15, type: 'spider' };
-  }
-
-  if (flying) {
-    const beast = model === 'gryphon' ? '#da963c' : model === 'frostwyrm' ? '#8edaff' : '#289a70';
-    part(body, 'sphere', beast, 0, .25, 0, 1.1, 1.0, 2.2);
-    part(body, 'sphere', model === 'gryphon' ? '#e2d5b2' : beast, 0, .72, .87, .74, .82, .9);
-    part(body, 'cone', model === 'gryphon' ? '#d3a74f' : '#b7d8c3', 0, .56, 1.44, .35, .8, .33, Math.PI / 2);
-    part(body, 'cone', beast, 0, .03, -1.4, .54, 1.8, .5, -Math.PI / 2);
-    for (const side of [-1, 1]) {
-      part(body,'cone',model==='wyvern'?'#fb6424':model==='gryphon'?'#fff4cf':'#d4fbff',side*.32,1.01,.62,.29,model==='gryphon'?.55:1.1,.38,-.96,0,-side*.32);
-      part(body, 'sphere', '#f8e0a0', side * .24, .86, 1.16, .12, .1, .1);
-      part(body, 'cone', '#e5dfc4', side * .4, -.48, .47, .22, .7, .24, .35);
-    }
-    part(body, 'box', cloth, 0, .9, -.2, .72, .36, .84);
-    part(body, 'sphere', skin, 0, 1.38, -.12, .47, .5, .45);
-    part(body, 'sphere', darkIron, 0, 1.57, -.16, .56, .34, .53);
-    if (model === 'frostwyrm') for (let i = 0; i < 6; i++) part(body, 'cone', '#e2f5ec', 0, .8, -1.2 + i * .32, .19, .52, .2, -.2);
-    addChunk('body', body, [0, 0, 0]);
-    const wingColor=model==='gryphon'?'#fff0bd':model==='wyvern'?'#ef6e2b':'#5fb3ea';
-    chunks.push({ name: 'wingL', geometry: wingGeometry(wingColor), offset: [-.36, .48, 0], wing: -1 });
-    chunks.push({ name: 'wingR', geometry: wingGeometry(wingColor), offset: [.36, .48, 0], wing: 1 });
-    return { chunks, height: 4.6, scale: 1.08, type: 'flying' };
-  }
-
-  const width = bulky ? 1.48 : orc ? .95 : .78;
-  const torsoColor = ({priest:'#fff6d9',archer:'#168573',necromancer:'#783abd',banshee:'#56cbd6',shaman:'#ae4925',ironmaw:'#ae3727'})[model] || (robe ? '#244eb2' : undead ? '#593293' : orc ? '#734334' : iron);
-  part(body, robe ? 'taper' : 'box', torsoColor, 0, 1.4, 0, width, 1.06, .62);
-  part(body, 'box', cloth, 0, 1.28, .34, width * .65, .67, .055);
-  part(body, 'box', leather, 0, .98, 0, width + .04, .15, .64);
-  part(body, 'box', trim, 0, .98, .35, .18, .18, .06);
-  part(body, 'sphere', skin, 0, 2.09, .035, .62, .7, .59);
-  part(body, 'box', skin, 0, 2.03, .33, .18, .19, .19);
-  if (undead) {
-    for (const side of [-1, 1]) part(body, 'sphere', '#83e5c9', side * .16, 2.2, .3, .13, .09, .085);
   } else {
-    for (const side of [-1, 1]) part(body, 'box', '#263f37', side * .145, 2.19, .304, .085, .06, .04);
-  }
-  if (['footman', 'spearman', 'knight', 'paladin', 'deathknight'].includes(model)) {
-    part(body, 'sphere', darkIron, 0, 2.36, 0, .75, .42, .72);
-    part(body, 'box', iron, 0, 2.18, .34, .59, .12, .085);
-    part(body, 'box', '#202f32', 0, 2.2, .391, .41, .048, .025);
-    part(body, 'box', trim, 0, 2.33, .38, .06, .38, .06);
-    part(body, 'box', cloth, 0, 2.64, -.055, .14, .37, .42);
-  } else if (robe || model === 'archer') {
-    part(body, 'sphere', torsoColor, 0, 2.28, -.07, .8, .66, .7);
-    part(body, 'box', '#363d39', 0, 2.11, .288, .53, .42, .04);
-    part(body, 'sphere', skin, 0, 2.11, .33, .4, .4, .17);
-    if (model==='mage'||model==='necromancer')part(body,'cone',model==='mage'?'#eceafa':'#749548',0,1.82,.38,.52,.93,.38,0,0,Math.PI);
-  } else if (orc) {
-    part(body, 'box', '#382e25', 0, 2.41, -.12, .5, .18, .52);
-    for (const side of [-1, 1]) {
-      part(body, 'cone', skin, side * .4, 2.2, -.02, .26, .48, .25, 0, 0, side * 1.1);
-      part(body, 'cone', '#e9e0bc', side * .21, 1.99, .36, .115, .28, .12, .2, 0, side * -.18);
-    }
-  }
-  // Distinct head silhouettes remain visible from the overhead camera.
-  if(model==='footman'||model==='spearman'||model==='knight'){
-    for(let i=0;i<4;i++)part(body,'sphere',model==='spearman'?'#2865e0':'#fff5ce',0,2.73+.12*Math.sin(i),-.16*i,.26,.39,.52);
-    if(model==='footman')part(body,'box',trim,0,2.2,.405,.09,.52,.08);
-  }
-  if(model==='archer'){
-    part(body,'cone','#106a63',0,2.31,-.34,.71,.87,.63,-.8);
-    for(let i=0;i<4;i++)part(body,'sphere','#c15e24',-.28,2.29-.16*i,.25,.22,.25,.22);
-  }
-  if(model==='priest')part(body,'torus',trim,0,2.68,-.24,1.35,1.35,1.35,-.72);
-  if(['paladin','mage','deathknight','banshee'].includes(model)){
-    const gem=undead?bright:'#59caff';
-    for(let i=-2;i<=2;i++)part(body,'rock',i===0?gem:trim,i*.2,2.72,.21-.09*Math.abs(i),.24,(undead?.96:.72)-.16*Math.abs(i),.3,0,0,-i*.25);
-    if(model==='paladin')part(body,'cone','#ffae3f',0,1.92,.43,.76,.89,.5,0,0,Math.PI);
-    if(model==='banshee')for(const side of [-1,1])part(body,'cone','#91fafa',side*.4,2.1,-.53,.51,1.5,.44,-1.87,0,side*.24);
-  }
-  if(model==='grunt')for(let i=-2;i<=2;i++)part(body,'pyramid','#f04218',0,2.55,-.15+i*.16,.39,.95-.22*Math.abs(i),.4,-.43);
-  if(model==='ironmaw'){
-    part(body,'box','#383340',0,1.94,.32,1,.32,.45);
-    for(const side of [-1,1])part(body,'cone','#ffe3b6',side*.33,2.1,.5,.25,.68,.22,0,0,-side*.19);
-  }
-  if(model==='shaman'||model==='skeleton'){
-    part(body,'sphere',model==='shaman'?'#fae5bf':darkIron,0,2.38,0,.95,.57,.79);
-    for(const side of [-1,1])part(body,'cone',model==='shaman'?'#bba389':trim,side*.49,2.55,0,.24,model==='shaman'?1.08:.43,.32,-.23,0,-side*.9);
-  }
-  if(model==='necromancer'||model==='headhunter')part(body,'cone',model==='necromancer'?'#7841b3':'#76402e',0,2.6,-.14,1,.96,.9,-.37);
-  if(model==='ghoul')for(let i=-2;i<=2;i++)part(body,'cone','#321f50',i*.16,2.38,-.24,.34,.86,.38,-.93,0,-i*.26);
-  const shoulderColor = bulky || orc ? '#453342' : darkIron;
-  for (const side of [-1, 1]) {
-    part(body, 'sphere', shoulderColor, side * width * .68, 1.74, 0, .57, .45, .66);
-    part(body, 'box', trim, side * width * .68, 1.75, .31, .39, .08, .06);
-    if (orc || model === 'deathknight') for (const z of [-.15, .15]) part(body, 'cone', '#d9d1af', side * width * .71, 2.02, z, .14, .36, .14, 0, 0, side * -.25);
-  }
-  if (!['ghoul', 'skeleton', 'abomination', 'tauren'].includes(model)) {
-    part(body, 'box', cloth, 0, 1.39, -.4, width * .93, 1.2, .11, -.11);
-    part(body, 'box', trim, 0, .83, -.47, width * .95, .09, .13);
-  }
-  for (const side of [-1, 1]) {
-    const arm = side < 0 ? leftArm : rightArm;
-    part(arm, 'box', robe ? torsoColor : skin, 0, -.31, 0, .28, .59, .32, -.08);
-    part(arm, 'box', darkIron, 0, -.61, .1, .34, .29, .36);
-    part(arm, 'sphere', skin, 0, -.8, .17, .3, .28, .3);
-    const leg = side < 0 ? leftLeg : rightLeg;
-    part(leg, 'box', robe ? torsoColor : darkIron, 0, -.32, 0, .3, .64, .36);
-    part(leg, 'box', leather, 0, -.64, .12, .37, .32, .55);
-  }
-  if (robe) part(body, 'taper', torsoColor, 0, .61, -.015, 1.08, .97, .78);
-  if (['footman', 'knight', 'deathknight', 'paladin', 'skeleton'].includes(model)) {
-    part(leftArm, 'box', trim, -.14, -.53, .37, .72, .99, .15);
-    part(leftArm, 'box', cloth, -.14, -.53, .465, .58, .82, .06);
-    part(leftArm, 'box', trim, -.14, -.53, .51, .09, .58, .025);
-    part(leftArm, 'box', trim, -.14, -.39, .51, .39, .09, .025);
-    part(leftArm, 'pyramid', trim, -.14, -1.03, .38, .68, .25, .19, 0, 0, Math.PI);
-    if (model === 'paladin') {
-      part(rightArm, 'cylinder', leather, 0, -.41, .25, .13, 1.25, .13);
-      part(rightArm, 'box', '#c5c9be', 0, .16, .25, .85, .46, .46);
-      part(rightArm, 'box', trim, 0, .16, .5, .3, .32, .045);
-    } else sword(rightArm, 0, -.8, .3, trim, model === 'deathknight' ? 1.5 : 1.18);
-  } else if (model === 'spearman' || model === 'headhunter') {
-    part(rightArm, 'cylinder', leather, 0, -.26, .27, .095, 3.4, .095, .17);
-    part(rightArm, 'cone', '#dbe0ca', 0, 1.47, .56, .3, .62, .2, .17);
-    part(leftArm, 'cylinder', cloth, -.12, -.53, .35, .79, .17, .79, Math.PI / 2);
-    part(leftArm, 'sphere', trim, -.12, -.53, .48, .23, .23, .14);
-  } else if (archer) {
-    part(leftArm, 'torus', '#b59c62', -.02, -.37, .5, .5, 1.35, .45);
-    part(leftArm, 'box', '#e7d7b0', -.02, -.37, .51, .025, 1.22, .025);
-    part(rightArm, 'cylinder', '#ceb589', 0, -.52, .55, .043, 1.65, .043, Math.PI / 2, 0, -.2);
-    part(body, 'cylinder', leather, .3, 1.47, -.6, .3, 1.09, .32, 0, 0, -.2);
-    for (let i = 0; i < 3; i++) part(body, 'box', '#cfdfc0', .22 + i * .08, 2.1 + i * .06, -.6, .05, .29, .09);
-  } else if (robe) {
-    staff(rightArm, 0, -.05, .28, trim, undead ? bright : orc ? '#ff740a' : '#80daf1');
-    if (model === 'priest') {
-      part(leftArm, 'box', '#724e3c', 0, -.69, .3, .49, .15, .53, -.35);
-      part(leftArm, 'box', '#eee7bb', 0, -.59, .3, .42, .035, .43, -.35);
-    }
-  } else if (['grunt', 'raider', 'ironmaw', 'tauren', 'abomination'].includes(model)) {
-    part(rightArm, 'cylinder', leather, 0, -.16, .27, .14, 1.6, .14);
-    part(rightArm, 'box', iron, .17, .47, .27, .8, .57, .2, 0, 0, -.22);
-    part(rightArm, 'blade', '#d5d5bd', .47, .22, .16, 1.4, .68, 2.5, 0, 0, -.4);
-    if (model === 'tauren') {
-      part(body, 'sphere', '#71563f', 0, 2.21, .23, 1.08, .8, .84);
-      for (const side of [-1, 1]) part(body, 'cone', '#e1d6ad', side * .64, 2.58, .02, .32, .96, .3, 0, 0, -side * .75);
-    }
-    if (model === 'abomination') {
-      part(body, 'sphere', '#adb586', 0, 1.2, .32, 1.69, 1.55, 1.07);
-      part(body, 'box', '#564b42', 0, 1.12, .9, .12, .95, .06, 0, 0, -.31);
-      for (let i = 0; i < 4; i++) part(body, 'box', '#c2bda6', -.1 + i * .075, .84 + i * .17, .94, .31, .04, .035, 0, 0, -.22);
-    }
-  } else if (model === 'blademaster') {
-    sword(rightArm, 0, -.65, .3, trim, 1.85);
-    part(body,'sphere','#211d2a',0,2.7,-.24,.55,.62,.55);
-    part(body,'box','#fa381c',0,1.84,.13,.88,.25,.78);
-    part(body, 'box', cloth, 0, 2.01, -.62, .75, .85, .055);
-  } else {
-    for (const arm of [leftArm, rightArm]) for (let i = 0; i < 3; i++) part(arm, 'cone', '#d9dfc2', -.12 + i * .12, -.94, .29, .07, .48, .075, .68);
-  }
-  let bodyOffset = mounted ? .8 : 0;
-  if (mounted) {
-    const horse = [], horseColor = model === 'deathknight' ? '#52656a' : model === 'raider' ? '#544d60' : '#efe6d3';
-    part(horse, 'sphere', horseColor, 0, .94, -.15, .9, 1.14, 1.99);
-    part(horse, 'box', cloth, 0, 1.25, -.25, 1.04, .53, 1.11);
-    part(horse, 'box', trim, 0, 1.01, -.25, 1.08, .07, 1.12);
-    part(horse, 'sphere', horseColor, 0, 1.55, .84, .57, 1.34, .67, .4);
-    part(horse, 'sphere', horseColor, 0, 1.95, 1.24, .48, .49, .82);
-    part(horse, 'box', darkIron, 0, 1.99, 1.42, .55, .33, .45, -.18);
-    part(horse, 'box', '#303833', 0, 1.57, .59, .14, 1.14, .24, .37);
-    part(horse, 'cone', '#333934', 0, .95, -1.25, .33, 1.03, .33, -.75);
-    for (const side of [-1, 1]) part(horse, 'cone', horseColor, side * .18, 2.28, 1.09, .18, .37, .17);
-    if(model==='raider'){
-      for(const side of [-1,1]){
-        part(horse,'cone','#44404e',side*.31,2.22,1.27,.29,.75,.39,-.45,0,-side*.35);
-        part(horse,'cone','#f6e5c3',side*.23,1.55,1.71,.12,.32,.14,.19,0,Math.PI);
+    if(hood){
+      put(p,'sphere',fabric,0,.31,-.115,1.14,1.12,1.02);
+      put(p,'cone',fabric,0,.66,-.29,1.04,.98,.96,-.57);
+      for(const d of sides){
+        put(p,'box',fabric,d*.409,.23,.14,.205,.93,.475,0,0,d*.17);
+        put(p,'box',trim,d*.226,.578,.313,.59,.093,.16,.15,0,-d*.33);
       }
-      part(horse,'box','#332e39',0,1.76,1.91,.37,.26,.22);
-    }else{
-      part(horse,'taper',darkIron,0,2.13,1.24,.74,.36,.96);
-      part(horse,'rock',bright,0,2.23,1.62,.37,.42,.28);
+      put(p,'rock',glow,0,.66,.415,.141,.21,.102);
+    } else if(skull||id==='spearman'){
+      put(p,'armor',plate,0,.55,-.03,1.03,.5,1);
+      put(p,'armor',trim,0,.412,0,1.11,.11,1.03);
+      for(const d of sides) put(p,'sash',plate,d*.424,.14,.082,.19,.64,.54,0,0,d*.17);
+    } else {
+      put(p,'sphere',hair,0,.459,-.152,1.03*broad,.709,.9);
+      for(let i=-2;i<=2;i++)put(p,'cone',hair,i*.196,.487,-.32,.352,.88,.47,-1.83,0,-i*.21);
     }
-    addChunk('horse', horse, [0, 0, 0]);
-    for (const z of [-.77, .62]) for (const side of [-1, 1]) {
-      const hoof = [];
-      part(hoof, 'box', horseColor, 0, -.33, 0, .2, .72, .24);
-      part(hoof, 'box', '#3b3531', 0, -.7, .05, .24, .2, .32);
-      addChunk(`hoof${side < 0 ? 'L' : 'R'}${z < 0 ? 'B' : 'F'}`, hoof, [side * .32, .84, z]);
+    if(skull){
+      put(p,'armor',bone,0,-.024,.227,.655,.33,.427);
+      for(let i=-2;i<=2;i++)put(p,'box',coal,i*.088,-.019,.439,.027,.116,.08);
+      put(p,'pyramid',coal,0,.124,.475,.123,.141,.12);
+    } else if(savage){
+      put(p,'armor',bull?'#be7741':skin,0,-.018,.369,.84,.427,.52);
+      put(p,'armor',coal,0,bull?.088:.04,.436,bull?.57:.78,bull?.27:.104,.467);
+      for(const d of sides){
+        put(p,'cone',bone,d*.302,.071,.584,.158,ghoul?.29:.431,.13,.31,0,-d*.22);
+        put(p,'cone',skin,d*.545,.349,-.045,.28,.657,.27,-.55,0,-d*1.08);
+      }
+      if(bull)put(p,'torus',gold,0,-.062,.708,.265,.25,.24);
+      if(id==='ironmaw')put(p,'armor','#413a49',0,-.126,.319,1.04,.35,.753);
+    } else {
+      put(p,'rock',skin,0,.171,.458,.142,.175,.16);
+      put(p,'box','#6f3835',0,.038,.398,.154,.037,.057);
     }
-    height = 3.65;
+    for(const d of sides){
+      const cx=d*(savage?.222:.18);
+      put(p,'sphere',coal,cx,.268,.439,skull?.311:.202,skull?.228:.151,.098);
+      put(p,'sphere',skull||siren?glow:savage?'#ffdf47':'#fff6d9',cx,.26,.487,.102,.096,.051);
+      if(!savage&&!skull&&!siren)put(p,'box',coal,cx,.246,.513,.059,.086,.02);
+      put(p,'box',skull?bone:savage?skin:hair,cx,.354,.465,savage?.378:.281,.102,.115,0,d*.13,d*.293);
+      if(['mage','paladin','shaman','necromancer','spearman','tauren'].includes(id)){
+        const length=id==='spearman'?.42:.778;
+        put(p,'cone',hair,d*.133,.01-length*.268,.425,.408,length,.36,-.21,0,Math.PI+d*.2);
+        put(p,'sphere',hair,d*.158,.074,.51,.41,.138,.229,0,0,-d*.251);
+      }
+      if(id==='archer'||siren||id==='priest'){
+        for(let j=0;j<4;j++)put(p,'sphere',hair,d*(.375+.033*j),.321-j*.163,.3-j*.076,.213,.352,.245,-.26);
+        if(siren)put(p,'cone',hair,d*.419,.246,-.67,.495,1.79,.56,-1.88,0,-d*.25);
+      }
+      if(bull||id==='shaman'){
+        put(p,'taper',bone,d*.611,.674,-.036,.415,.715,.424,0,0,-d*1.24);
+        put(p,'cone',bone,d*.952,.949,-.037,.303,.745,.33,0,0,-d*.41);
+        put(p,'cylinder',id==='shaman'?gold:'#be3820',d*.713,.71,-.036,.372,.112,.363,0,0,-d*1.24);
+      }
+    }
+    if(id==='grunt'||ghoul||id==='raider')for(let i=0;i<5;i++)
+      put(p,'pyramid',ghoul?'#331745':id==='grunt'?'#f63e0c':coal,0,.774-i*.06,.244-i*.186,.369,.853-i*.075,.461,-.29-i*.21);
+    if(id==='blademaster'){
+      put(p,'sphere',coal,0,.971,-.337,.534,.648,.539,-.59);
+      put(p,'cylinder','#fd4b0b',0,.747,-.164,.341,.176,.349,-.58);
+    }
+    if(['paladin','mage','deathknight','banshee'].includes(id)){
+      put(p,'armor',trim,0,.578,0,1.13,.144,1.022);
+      for(let j=-2;j<=2;j++)put(p,'rock',j===0?glow:trim,j*.221,.737,.455-.087*Math.abs(j),.279,
+        (skull?.985:.69)-Math.abs(j)*.117,.235,0,0,-j*.31);
+    }
+    if(id==='priest')put(p,'torus',gold,0,.576,-.349,1.61,1.61,1.61,-.33);
   }
-  addChunk('body', body, [0, bodyOffset, 0]);
-  addChunk('armL', leftArm, [-width * .76, 1.66 + bodyOffset, .03]);
-  addChunk('armR', rightArm, [width * .76, 1.66 + bodyOffset, .03]);
-  addChunk('legL', leftLeg, [-.24, .84 + bodyOffset, 0]);
-  addChunk('legR', rightLeg, [.24, .84 + bodyOffset, 0]);
-  if (bulky) { scale = 1.37; height = 3.7; }
-  if (model === 'ghoul') scale = .98;
-  return { chunks, height, scale, type: mounted ? 'mounted' : model === 'banshee' ? 'ghost' : 'humanoid' };
 }
 
-export function createUnitModel(model, team = 'player') {
-  const key = `${model}:${team}`;
-  if (!templates.has(key)) templates.set(key, buildTemplate(model, team));
-  const template = templates.get(key), root = new THREE.Group(), limbs = {};
-  for (const chunk of template.chunks) {
-    const mesh = new THREE.Mesh(chunk.geometry, armyMaterial);
-    mesh.position.fromArray(chunk.offset);
-    mesh.userData.restPosition = mesh.position.clone();
-    mesh.castShadow = true; mesh.receiveShadow = true;
-    if (chunk.wing) {
-      mesh.scale.x = chunk.wing;
-      mesh.material = armyMaterial;
+function loadout(id,d,p,{plate,cloth,trim,glow,skin,clan},mage) {
+  const main=d===1;
+  put(p,'armor',clan?skin:plate,0,0,0,.36,.34,.37);
+  if(id==='ghoul'||id==='banshee'||(id==='abomination'&&!main)){
+    for(let j=-1;j<=1;j++)put(p,'cone',id==='banshee'?glow:bone,j*.122,-.11,.258,.13,.612,.124,2,0,-j*.19);
+  }else if(id==='archer'){
+    if(main)return;
+    for(const s of sides){
+      put(p,'box','#a85a27',0,.358*s,.033,.11,.818,.14,-.392*s);
+      put(p,'box',trim,0,.737*s,-.184,.11,.354,.116,-.828*s);
+
     }
-    root.add(mesh); limbs[chunk.name] = mesh;
+  }else if(mage){
+    if(main){
+      put(p,'cylinder','#703d28',0,.287,0,.123,2.35,.124);
+      for(const y of [-.81,.74,1.226])put(p,'cylinder',trim,0,y,0,.204,.134,.202);
+      for(const side of sides)put(p,'cone',trim,side*.235,1.53,0,.208,.908,.194,-.095,0,-side*.452);
+      put(p,'rock',clan?'#ff4912':glow,0,1.711,0,.507,.855,.536);
+      put(p,'rock',bone,0,1.841,.133,.151,.32,.155);
+      if(id==='priest')put(p,'torus',trim,0,1.706,0,.908,.91,.917);
+    }else if(id==='priest'){
+      put(p,'box','#693025',0,.221,.015,.633,.175,.486,-.32);
+      put(p,'box',bone,0,.304,.015,.578,.081,.465,-.32);
+    }
+  }else if(!main&&['footman','spearman','knight','skeleton','deathknight','paladin'].includes(id)){
+    put(p,'shield',trim,0,.023,.191,1.05,1.125,.208);
+    put(p,'shield',plate,0,.021,.298,.884,.943,.087);
+    put(p,'sash',cloth,0,.097,.357,.476,.706,.044);
+    put(p,'rock',trim,0,.114,.394,.39,.691,.198);
+    put(p,'rock',glow,0,.114,.478,.223,.317,.14);
+  }else if(main&&(id==='spearman'||id==='headhunter')){
+    put(p,'cylinder','#6f3920',0,.352,0,.109,2.712,.11);
+    put(p,'rock',steel,0,1.858,0,.324,.967,.205);
+    put(p,'cylinder',trim,0,1.478,0,.186,.159,.18);
+    put(p,'sash',cloth,0,1.278,-.245,.503,.299,.063,0,Math.PI/2);
+  }else if(id==='paladin'||id==='tauren'&&main){
+    put(p,'cylinder','#60372a',0,.35,0,.141,1.58,.14);
+    put(p,'armor',id==='paladin'?steel:plate,0,1.061,0,.754,1.213,.757,Math.PI/2);
+    for(const z of [-.448,.448])put(p,'armor',trim,0,1.061,z,.827,.214,.831,Math.PI/2);
+    put(p,'rock',glow,.368,1.063,0,.178,.485,.367);
+  }else if((main&&['raider','grunt','abomination'].includes(id))||id==='ironmaw'){
+    put(p,'cylinder','#6c442d',0,.361,0,.142,1.573,.147);
+    put(p,'axe',steel,0,.871,0,1.196,1.158,.165,0,-Math.PI/2);
+    put(p,'axe',plate,0,.875,-.074,1.017,.916,.207,0,-Math.PI/2);
+    put(p,'rock',trim,0,.894,0,.371,.504,.433);
+  }else if(main){
+    const length=id==='blademaster'||id==='deathknight'?1.848:1.206;
+    put(p,'cylinder','#493323',0,.026,0,.131,.536,.13);
+    put(p,'box',trim,0,.249,0,.191,.144,.706);
+    put(p,'blade',steel,0,.27,0,1.69,length,2.2,0,-Math.PI/2);
+    put(p,'blade',id==='deathknight'?glow:plate,.023,.269,0,.766,length*.81,2.6,0,-Math.PI/2);
+    put(p,'rock',trim,0,-.18,0,.218,.264,.211);
   }
-  root.scale.setScalar(template.scale);
-  root.userData = { limbs, type: template.type, height: template.height, model, phase: Math.random() * Math.PI * 2, baseScale: template.scale };
+}
+
+function infantry(id,add,c) {
+  const {trim,plate,skin,cloth,clan,veil,fabric,glow}=c;
+  const mounted=['knight','raider','deathknight'].includes(id);
+  const caster=['mage','priest','necromancer','shaman','banshee'].includes(id);
+  const heavy=['tauren','ironmaw','abomination'].includes(id);
+  const hero=['paladin','deathknight','blademaster'].includes(id);
+  const ghost=id==='banshee', ghoul=id==='ghoul', boneguard=id==='skeleton';
+  const width=heavy?1.37:hero?1.12:clan?1.01:caster||ghoul?.76:.89;
+  const y=mounted?1.47:ghoul?.741:.916;
+  if(mounted)addMount(id,add,c);
+  const chest=add('body',mounted?'horse':null,0,y,0);
+  put(chest,'armor',ghoul||heavy?skin:fabric,0,.509,0,width*1.254,1.145,heavy?1.045:.842);
+  put(chest,'armor',plate,0,.149,0,width*1.096,.378,.887);
+  put(chest,'armor','#51303a',0,.2,0,width*1.16,.198,.916);
+  put(chest,'box',trim,0,.214,.446,.285,.189,.105);
+  if(boneguard||ghoul){
+    for(let j=0;j<3;j++)put(chest,'armor',boneguard?bone:'#ac78cb',0,.47+.155*j,0,width*1.295,.108,.909);
+  }else if(id==='abomination'){
+    put(chest,'sphere',skin,0,.342,.306,1.591,1.353,1.098);
+    put(chest,'box',coal,0,.435,.827,.088,.842,.067,0,0,-.41);
+    for(let j=-2;j<=2;j++)put(chest,'box',bone,j*.072,.424+j*.165,.847-Math.abs(j)*.04,.211,.054,.065,0,0,.275);
+  }else{
+    put(chest,'sash',cloth,0,.626,.396,width*.515,.784,.092);
+    for(const d of sides)put(chest,'box',trim,d*.229,.733,.388,.602,.124,.125,0,d*.34,d*.468);
+    put(chest,'rock',glow,0,.68,.501,.242,.341,.163);
+  }
+  if(caster){
+    put(chest,'taper',fabric,0,-.291,0,1.315,1.025,1.135);
+    put(chest,'taper',trim,0,-.726,0,1.337,.111,1.152);
+    put(chest,'sash',cloth,0,-.3,.499,.514,.97,.106,-.136);
+  }
+  if(!ghoul&&!heavy&&!boneguard){
+    const cloak=add('cape','body',0,.905,-.325);
+    put(cloak,'mantle',plate,0,0,0,width*1.257,hero||caster?1.407:1.126,.138);
+    put(cloak,'mantle',cloth,0,-.052,-.048,width*1.042,hero||caster?1.221:.987,.103);
+    put(cloak,'rock',trim,0,-.35,-.121,.24,.381,.073);
+  }
+  if(id==='archer') {
+    put(chest,'cylinder','#71351e',.4,.641,-.521,.318,1.036,.347,.13,0,-.25);
+    for(let j=-1;j<=1;j++)put(chest,'box',bone,.537+j*.085,1.263,-.471,.051,.476,.128,0,0,-.27-j*.11);
+  }
+  const head=add('head','body',0,1.077,heavy||ghoul?.325:.073);
+  sculptHead(id,head,c);
+  if(id==='knight'||id==='footman'||id==='spearman'){
+    const plume=add('plume','head',0,.732,-.012);
+    for(let i=0;i<5;i++)put(plume,'sphere',id==='spearman'?cloth:bone,0,.113+Math.sin(.73*i)*.165,-i*.179,.257,.479,.518,-i*.261);
+  }
+  for(const d of sides){
+    const s=d===1?'R':'L';
+    const arm=add('arm'+s,'body',d*(width*.608+.056),.869,.007);
+    const elbow=add('elbow'+s,'arm'+s,0,-.468,.026);
+    const hand=add('hand'+s,'elbow'+s,0,-.341,.351);
+    const cap=heavy?.833:hero?.758:.578;
+    put(arm,'cylinder',boneguard?bone:caster?fabric:skin,0,-.269,.012,cap*.537,.55,cap*.587);
+    put(arm,'armor',trim,0,-.036,0,cap,.291,cap*1.12,0,0,-d*.25);
+    put(arm,'armor',ghoul?skin:plate,0,.051,0,cap*1.028,.471,cap*1.135,0,0,-d*.25);
+    if(clan||id==='deathknight'||ghoul){
+      for(const z of [-.17,.131])put(arm,'cone',clan?bone:trim,d*.151,.321,z,.213,.51,.225,-.22,0,-d*.527);
+    }else put(arm,'rock',trim,0,.077,cap*.543,.241,.233,.147);
+    put(elbow,'armor',boneguard?bone:caster?fabric:plate,0,-.175,.173,cap*.675,.545,cap*.643,-.79);
+    put(elbow,'armor',trim,0,-.274,.28,cap*.693,.101,cap*.709,-.79);
+    if(id==='headhunter'&&d>0){
+      const dart=add('dart','handR');
+      loadout(id,d,dart,c,caster);
+      hand.push(dart.shift()); // Only the projectile leaves the grip.
+    }else loadout(id,d,hand,c,caster);
+    if(ghost){
+      put(chest,'cone','#77e7ff',d*.371,-.859,-.223,.456,.981,.427,.421,0,Math.PI+d*.208);
+      continue;
+    }
+    const leg=add('leg'+s,mounted?'body':null,d*(mounted?.481:heavy?.375:.247),mounted?.039:y,0);
+    const shin=add('shin'+s,'leg'+s,0,-.419,.049);
+    const boot=heavy?.506:.391;
+    put(leg,'armor',boneguard?bone:plate,0,-.209,.021,boneguard?.176:boot,.545,boot*.96);
+    put(shin,'armor',boneguard?bone:'#503034',0,-.181,-.024,boot*.91,.476,boot*.906);
+    put(shin,'armor',plate,0,-.356,.069,boot*1.109,.289,boot*1.652);
+    put(shin,'armor',trim,0,-.087,0,boot*1.065,.101,boot*1.1);
+  }
+  if(id==='archer'){
+    for(const d of sides){
+      const cord=add(d===1?'upperString':'lowerString','handL',0,d*.851,-.315);
+      put(cord,'box',bone,0,-d*.425,0,.023,.851,.021);
+    }
+    const arrow=add('arrow','handL',0,0,-.319);
+    put(arrow,'cylinder',bone,0,0,0,.048,1.528,.048,Math.PI/2);
+    put(arrow,'cone',steel,0,0,.817,.161,.269,.153,Math.PI/2);
+  }
+  if(caster){
+    const orb=add('spark',ghost?'handL':'handR',0,ghost?.33:1.724,.033);
+    for(let j=0;j<4;j++)put(orb,'rock',j%2?glow:bone,Math.cos(j*1.571)*.421,0,Math.sin(j*1.571)*.421,.129,.342,.132);
+  }
+  const scale=heavy?1.221:hero?1.157:ghoul?.938:1.043;
+  return {scale,height:mounted?4.19:ghoul?2.48:3.19*scale,type:mounted?'mounted':ghost?'ghost':'humanoid',heavy,caster};
+}
+
+function buildTemplate(model,team) {
+  const chunks=[],colors=palette(model,team);
+  function add(name,parent,x=0,y=0,z=0){
+    const parts=[];
+    chunks.push({name,parent,parts,offset:[x,y,z]});
+    return parts;
+  }
+  let spec;
+  if(['gryphon','frostwyrm','wyvern'].includes(model))spec=addFlyer(model,add,colors);
+  else if(['ballista','demolisher','graveengine','catapult'].includes(model))spec=addSiege(model,add,colors);
+  else if(model==='cryptfiend')spec=addCrawler(add,colors);
+  else spec=infantry(model,add,colors);
+  return {...spec,chunks:chunks.map(({parts,...chunk})=>({...chunk,geometry:bake(parts)}))};
+}
+
+export function createUnitModel(model,team='player'){
+  const key=model+':'+team;
+  if(!templates.has(key))templates.set(key,buildTemplate(model,team));
+  const {chunks,scale,...spec}=templates.get(key),root=new THREE.Group(),limbs={};
+  for(const {name,parent,geometry,offset} of chunks){
+    const mesh=new THREE.Mesh(geometry,figures);
+    mesh.name=name;
+    if(name==='wingL')mesh.scale.x=-1;
+    mesh.position.fromArray(offset);
+    mesh.userData.restPosition=mesh.position.clone();
+    mesh.castShadow=mesh.receiveShadow=true;
+    (parent?limbs[parent]:root).add(mesh);
+    limbs[name]=mesh;
+  }
+  root.scale.setScalar(scale);
+  root.userData={...spec,model,team,baseScale:scale,limbs,joints:Object.values(limbs),phase:Math.random()*Math.PI*2};
   return root;
-}
-
-export function animateUnit(root, unit, time) {
-  const data = root.userData, { limbs: l, phase, type, baseScale, model } = data;
-  const motion = unit.motion || { delta: 0, walk: unit.action === 'walk' ? 1 : 0, speed: unit.speed || 2, attack: Infinity, hit: 0, death: unit.action === 'dead' ? 1 : 0, spawn: 1 };
-  data.walkBlend = lerp(data.walkBlend ?? motion.walk, motion.walk, 1 - Math.exp(-motion.delta * 12));
-  data.stridePhase = (data.stridePhase ?? phase) + motion.delta * Math.min(14, Math.max(5, motion.speed * (type === 'mounted' ? 3.3 : 4.1))) * data.walkBlend;
-  data.wheelAngle = (data.wheelAngle || 0) + motion.delta * motion.speed * data.walkBlend / .44;
-  const gait = Math.sin(data.stridePhase), stride = gait * .59 * data.walkBlend;
-  const idle = Math.sin(time * 2 + phase), { windup, strike, strength } = attackPose(motion.attack);
-  for (const limb of Object.values(l)) { limb.position.copy(limb.userData.restPosition); limb.rotation.set(0, 0, 0); }
-  if (l.legL) l.legL.rotation.x = type === 'mounted' ? -.23 : stride;
-  if (l.legR) l.legR.rotation.x = type === 'mounted' ? -.23 : -stride;
-  if (l.armL) l.armL.rotation.x = -stride * .36 - .07 - strength * .28;
-  if (l.armR) { l.armR.rotation.x = stride * .4 + windup * .6 - strike * 1.75; l.armR.rotation.z = -windup * .35 - strike * .14; }
-  if (l.body) { l.body.rotation.y = windup * -.12 + strike * .2; l.body.rotation.x = -strike * .09; l.body.position.y += idle * .014; }
-  if (['archer'].includes(model)) {
-    l.armL.rotation.x = -strength * 1.25; l.armL.rotation.y = -.12 * strength;
-    l.armR.rotation.x = -strength * 1.08; l.armR.rotation.y = -windup * .65 + strike * .25;
-    l.armR.position.z -= windup * .23;
-  } else if (['priest', 'mage', 'shaman', 'necromancer', 'banshee'].includes(model)) {
-    l.armR.rotation.x = windup * -.55 - strike * 1.08; l.armR.rotation.z = -windup * .32;
-    l.armL.rotation.x = -strength * .9; l.armL.rotation.z = strength * .3;
-    l.body.rotation.y = windup * -.08 + strike * .12;
-  } else if (['spearman', 'headhunter'].includes(model)) {
-    l.armR.rotation.x = -strength * .85 - strike * .35;
-    l.armR.position.z += strike * .5 - windup * .28;
-    l.body.rotation.y = windup * -.16 + strike * .22;
-  } else if (model === 'ghoul') {
-    l.armL.rotation.x = -strike * 1.3 + windup * .4;
-    l.armR.rotation.x = -strike * 1.7 + windup * .6;
-  }
-  for (const [name, limb] of Object.entries(l)) {
-    if (name.startsWith('hoof')) {
-      const opposite = name === 'hoofLF' || name === 'hoofRB';
-      limb.rotation.x = stride * (opposite ? .82 : -.82);
-      limb.position.y += Math.max(0, gait * (opposite ? 1 : -1)) * .1 * data.walkBlend;
-    }
-    if (name.startsWith('wheel')) limb.rotation.x = data.wheelAngle;
-  }
-  if (l.horse) l.horse.rotation.x = -stride * .045;
-  if (l.weapon) l.weapon.rotation.x = windup * -.4 + strike * 1.4;
-  if (type === 'spider') {
-    l.legL.rotation.set(0, stride * .21, stride * .15); l.legR.rotation.set(0, -stride * .21, -stride * .15);
-    l.body.rotation.x = -strike * .2;
-  }
-  if (type === 'flying') {
-    l.wingL.rotation.z = -Math.sin(time * 5.8 + phase) * .46;
-    l.wingR.rotation.z = Math.sin(time * 5.8 + phase) * .46;
-    l.body.rotation.x = -strike * .22;
-  }
-  const bob = (1 - Math.cos(data.stridePhase * 2)) * .035 * data.walkBlend;
-  root.position.y = type === 'flying' ? 3.8 + idle * .2 : type === 'ghost' ? .38 + idle * .13 : type === 'siege' ? bob * .16 : bob;
-  const death = ease(motion.death), hit = Math.sin(motion.hit * Math.PI) * .065;
-  root.rotation.x = hit;
-  root.rotation.z = -death * Math.PI * .48;
-  root.position.y = lerp(root.position.y, .12 - ease((motion.death - .75) / .25) * .65, death);
-  root.scale.setScalar(baseScale * (.86 + motion.spawn * .14) * (1 - ease((motion.death - .8) / .2) * .24));
 }

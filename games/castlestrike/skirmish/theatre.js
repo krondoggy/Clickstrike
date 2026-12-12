@@ -1,7 +1,6 @@
 import * as THREE from '../vendor/three.module.js';
 import { Battlefield } from '../src/battlefield.js';
 import { part, bakedMesh } from '../src/unit-models.js';
-import { attackPose } from '../src/render-motion.js';
 import { COLORS, MINES, CAMPS, KEEP_X, FILE_SPACING, ROW_SPACING, previewPosition, covered, contested } from './lineup.js';
 
 const gold='#ffc75d', oak='#774327', stone='#787a78';
@@ -151,7 +150,7 @@ export class WarField extends Battlefield {
     const narrow=this.viewWidth<700;
     const ratio=this.viewWidth/Math.max(this.viewHeight,1);
     const wide=Math.min(this.maxWidth,Math.max(2*KEEP_X+22,ratio*51));
-    const width=editing?Math.max(narrow?21:37,Math.min(63,ratio*20)):overview?wide:narrow?64:90;
+    const width=editing?Math.max(narrow?21:37,Math.min(63,ratio*20)):overview?wide:narrow?30:Math.max(40,Math.min(66,ratio*18));
     this.cameraTarget=editing?{...CAMPS[0],width}:{x:0,z:0,width};
     if(immediate||this.reducedMotion)this.fly(1);
   }
@@ -184,32 +183,12 @@ export class WarField extends Battlefield {
     for(const u of visible){
       const root=this.units.get(u.id);if(!root||u.hp<=0||u.action==='dead')continue;
       this.teamRings.setColorAt(index++,color.set(teamColor(u.commander)));
-      const {limbs:l,phase,type}=root.userData;
+      const {type}=root.userData;
       if(u.rosterId==='plan'){
         // Keep silhouettes inside the selectable rank, even for airborne troops.
         root.scale.multiplyScalar(type==='flying'?.5:type==='mounted'?.57:.68);
         if(type==='flying')root.position.y=.4;
       }
-      const m=u.motion;
-      if(!m||this.reducedMotion)continue;
-      const {strike,windup}=attackPose(m.attack);
-      const sway=Math.sin(this.clock*2.7+phase),kick=strike*.18-windup*.065;
-      if(l.body){
-        l.body.rotation.z+=sway*.025*(1-m.walk);
-        l.body.position.y+=sway*.026;
-        l.body.rotation.y+=Math.sin(root.userData.stridePhase)*m.walk*.075;
-      }
-      if(l.armL)l.armL.rotation.z+=sway*.04;
-      if(l.armR)l.armR.rotation.z-=sway*.04;
-      if(type==='mounted'&&l.horse){
-        l.horse.rotation.x-=windup*.11;
-        root.position.y+=Math.abs(Math.sin(root.userData.stridePhase))*.085*m.walk;
-      }
-      if(type==='siege')root.rotation.x+=kick*.4;
-      const thrust=(type==='siege'?-1:u.range<=3?1:.32)*kick;
-      root.position.x+=Math.sin(root.rotation.y)*thrust;
-      root.position.z+=Math.cos(root.rotation.y)*thrust;
-      root.rotation.x+=windup*.055-strike*.075+Math.sin(m.hit*Math.PI)*.11;
     }
   }
   burst(x,z,kind){

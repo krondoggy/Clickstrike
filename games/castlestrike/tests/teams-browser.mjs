@@ -66,6 +66,35 @@ try {
       assert.match(await page.locator('#book-entry').innerText(),/Weak to/);
     }
   }
+  const imageSignature=()=>page.locator('#figure').evaluate(c=>{
+    const bytes=c.getContext('2d').getImageData(0,0,c.width,c.height).data;
+    let hash=0;
+    for(let i=3;i<bytes.length;i+=16)hash=(Math.imul(31,hash)+bytes[i])>>>0;
+    return hash;
+  });
+  const waitForPose=()=>page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done()))));
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await click('[data-pose=idle]');await waitForPose();
+  const still=await imageSignature();
+  assert.ok(still);
+  await page.locator('#figure').press('ArrowRight');await waitForPose();
+  const turned=await imageSignature();
+  assert.notEqual(turned,still);
+  await waitForPose();
+  assert.equal(await imageSignature(),turned);
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  for(const mode of ['march','attack']){
+    await click('[data-pose='+mode+']');
+    await waitForPose();
+    const initial=await imageSignature();
+    await page.waitForFunction(before=>{
+      const c=document.querySelector('#figure');
+      const bytes=c.getContext('2d').getImageData(0,0,c.width,c.height).data;
+      let hash=0;
+      for(let i=3;i<bytes.length;i+=16)hash=(Math.imul(31,hash)+bytes[i])>>>0;
+      return hash!==before;
+    },initial);
+  }
   await screenshot(page,'teams-book');
   await click('#counter-link');
   assert.equal(await page.locator('#book-entry strong').textContent(),'Tempest');
@@ -108,6 +137,19 @@ try {
   assert.deepEqual(await page.evaluate(()=>[...new Set(castleStrike.state.units.map(u=>u.commander))]),[0,3]);
   await page.evaluate(()=>castleStrike.game.update(20));
   await screenshot(page,'teams-battle');
+  const point=await page.evaluate(()=>{
+    const field=castleStrike.battlefield;
+    const unit=castleStrike.state.units.find(u=>u.team==='enemy');
+    field.onSelect(unit);
+    return unit.unitId;
+  });
+  await click('#inspection');
+  assert.equal(await page.locator('#book-units [aria-pressed=true]').getAttribute('data-entry'),point);
+  const pausedTick=await page.evaluate(()=>castleStrike.state.muster.tick);
+  await click('[data-pose=march]');
+  await waitForPose();
+  assert.equal(await page.evaluate(()=>castleStrike.state.muster.tick),pausedTick);
+  await click('#codex .close');
   await page.evaluate(()=>castleStrike.game.update(15));
   await page.waitForFunction(()=>castleStrike.state.wave>=2);
   await page.waitForSelector('#wave:text("Vale")');
@@ -158,6 +200,9 @@ try {
   await screenshot(phone,'teams-mobile-factions');
   await tap('#menu .codex');
   await tap('[data-entry=ironmaw]');
+  await tap('[data-pose=march]');
+  assert.equal(await phone.locator('[data-pose=march]').getAttribute('aria-pressed'),'true');
+  assert.ok(await phone.locator('#figure').isVisible());
   await screenshot(phone,'teams-mobile-book');
   await tap('#codex .close');
   await tap('#new');

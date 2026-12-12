@@ -7,11 +7,19 @@ import { bridgeHeight } from './render-motion.js';
 const clamp = n => Math.max(0,Math.min(1,n));
 const colors = { heal:'#9bffac',rally:'#ffd173',root:'#e7c597',stun:'#ffeaa2',poison:'#a1df62',slow:'#91e1ff',armorBreak:'#ffb079',revive:'#92eab3',meteor:'#ffb05f',collapse:'#e2be89',chain:'#c3eaff' };
 export const effectKind = effect => effect.semanticKind || ({magic:'bolt',slash:'melee',explosion:'siege',lightning:'chain'}[effect.type] || effect.type);
+const signature = {
+  footman:'#ffe9a0',spearman:'#fefbcb',knight:'#ffefba',paladin:'#ffc642',
+  shaman:'#ff8932',mage:'#76dfff',priest:'#ffe376',gryphon:'#9dd8ff',
+  grunt:'#ffad48',ironmaw:'#ff6446',tauren:'#ffb159',blademaster:'#ff571d',
+  ballista:'#fff298',demolisher:'#ff641c',graveengine:'#53ffde',
+  necromancer:'#73fdd5',deathknight:'#44ffcd',banshee:'#96faff',
+  wyvern:'#b0fb39',frostwyrm:'#77deff',cryptfiend:'#e5baff',
+};
 const isProjectile = effect => effect.phase === 'release' || (effect.type === 'meteor' && effect.phase !== 'impact') || (!effect.phase && ['arrow','magic'].includes(effect.type));
 
 export function createCombatEffect(effect, quality='high') {
   const group=new THREE.Group(),kind=effectKind(effect),def=UNIT_MAP[effect.unitId || effect.sourceUnitId];
-  const color=colors[kind] || (def?.abilityId==='frost'?'#9ce6ff':def?.faction==='undead'?'#b6e3ac':effect.team==='enemy'?'#ffaf78':'#9cddff');
+  const color=colors[kind] || signature[def?.id] || (def?.abilityId==='frost'?'#9ce6ff':def?.faction==='undead'?'#b6e3ac':effect.team==='enemy'?'#ffaf78':'#9cddff');
   const material=new THREE.MeshBasicMaterial({color,transparent:true,opacity:.9,depthWrite:false,side:THREE.DoubleSide});
   const add=(shape,scale=[1,1,1],position=[0,0,0],mat=material)=>{
     const mesh=new THREE.Mesh(geometry(shape),mat);mesh.scale.set(...scale);mesh.position.set(...position);group.add(mesh);return mesh;
@@ -25,7 +33,14 @@ export function createCombatEffect(effect, quality='high') {
     ring(.65,.045);group.userData.mode='windup';
   } else if(isProjectile(effect)) {
     group.userData.mode='projectile';
-    if(kind==='arrow'){
+    if(def?.id==='cryptfiend'){
+      for(let i=0;i<3;i++)add('torus',[.64,.64,.64]).rotation.y=i*Math.PI/3;
+      add('rock',[.25,.25,.25]);
+    }else if(def?.id==='ballista'||def?.id==='frostwyrm'||def?.id==='wyvern'){
+      const width=kind==='siege'?.53:.342;
+      add('rock',[width,width,1.53]);
+      if(quality==='high')for(const d of [-1,1])add('rock',[.14,.14,.85],[d*.156,0,-.418]);
+    }else if(kind==='arrow'){
       const shaft=add('cylinder',[.055,1.1,.055],[0,0,0],new THREE.MeshBasicMaterial({color:'#d9bd88'}));shaft.rotation.x=Math.PI/2;
       const tip=add('cone',[.17,.33,.17],[0,0,.65],new THREE.MeshBasicMaterial({color:'#e8eee2'}));tip.rotation.x=Math.PI/2;
     } else {
@@ -50,8 +65,15 @@ export function createCombatEffect(effect, quality='high') {
     for(let i=-1;i<=1;i++) { const line=add('box',[1.65,.025,.035],[0,.1,i*.45]);line.rotation.y=.4; const cross=add('box',[.035,.025,1.65],[i*.45,.1,0]);cross.rotation.y=.4; }
     ring(.95,.045);
   } else if(kind==='melee') {
-    group.userData.mode='impact';ring(1,.13,Math.PI*.15,Math.PI*1.1);
-    if(quality==='high')add('rock',[.12,.65,.12],[0,.5,0]);
+    group.userData.mode='sweep';
+    const wide=['ironmaw','blademaster','tauren','abomination'].includes(def?.id);
+    const slashes=quality==='high'&&def?.id==='ghoul'?3:1;
+    for(let i=0;i<slashes;i++){
+      const swipe=ring(wide?1.28:.929,wide?.152:.118,-.43* Math.PI,wide?Math.PI:Math.PI*.685);
+      swipe.rotation.x=wide?-1.227:-.624;
+      swipe.position.y=i*.234;
+    }
+    if(quality==='high')for(const d of [-1,1])add('rock',[.125,.882,.123]).rotation.z=d*.732;
   } else {
     group.userData.mode='impact';
     const radius=effect.radius ? Math.min(9,effect.radius) : kind==='siege'?2.8:kind==='collapse'?4:1.05;
@@ -71,6 +93,12 @@ export function updateCombatEffect(group,effect,time,reducedMotion=false) {
     const y=kind==='meteor'?1+(1-progress)*13:sy+(ty-sy)*progress+Math.sin(progress*Math.PI)*arc;
     group.position.set(effect.x+(tx-effect.x)*progress,y,effect.z+(tz-effect.z)*progress);
     group.lookAt(tx,ty,tz);
+  }else if(mode==='sweep'){
+    const d=effect.team==='enemy'?-1:1;
+    group.position.set(tx,bridgeHeight(tx,tz)+(effect.targetY||1.5),tz);
+    group.rotation.y=(d<0?Math.PI:0)+(reducedMotion?0:progress-.5);
+    group.rotation.z=reducedMotion?0:d*(.54-progress*1.153);
+    group.scale.setScalar(reducedMotion?.88:.59+.67*progress);
   }else if(mode==='link')group.position.set(effect.x,bridgeHeight(effect.x,effect.z)+.15,effect.z);
   else if(mode==='target')group.position.set(tx,(effect.targetY>3?effect.targetY-1:0)+bridgeHeight(tx,tz)+.16,tz);
   else if(mode==='windup'){

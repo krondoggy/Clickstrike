@@ -33,7 +33,7 @@
       <div id="preview-label">Next wave</div>
       <div id="wave-flash" hidden></div>
       <div id="message" role="status" hidden></div>
-      <div id="inspection" hidden></div>
+      <button id="inspection" hidden></button>
       <div class="tools">
         <button class="icon" data-camera="in" aria-label="Zoom in">+</button>
         <button class="icon" data-camera="out" aria-label="Zoom out">−</button>
@@ -88,7 +88,16 @@
     <form method="dialog"><button class="icon close" aria-label="Close unit guide">×</button></form>
     <div class="eyebrow">The King's Crossing</div><h2 id="codex-title">Unit guide</h2>
     <div id="book-tabs"></div><p id="book-trait"></p>
-    <div class="book-body"><div id="book-units"></div><div id="book-entry" aria-live="polite"></div></div>
+    <div class="book-body"><div id="book-units"></div><div class="book-detail">
+        <div class="display-case">
+          <canvas id="figure" width="600" height="400" tabindex="0" aria-label="3D unit. Drag or use arrow keys to rotate."></canvas>
+          <span aria-hidden="true">↔ Drag to rotate</span>
+          <div id="pose-controls" aria-label="Preview animation" role="group">
+            <button data-pose="idle">Idle</button><button data-pose="march">March</button><button data-pose="attack">Attack</button>
+          </div>
+        </div>
+        <div id="book-entry" aria-live="polite"></div>
+      </div></div>
   </dialog>
   <dialog id="guide">
     <form method="dialog"><button class="icon close" aria-label="Close">×</button>

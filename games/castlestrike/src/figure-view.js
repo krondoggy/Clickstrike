@@ -1,0 +1,110 @@
+import * as THREE from '../vendor/three.module.js';
+import { animateUnit, createUnitModel } from './unit-models.js';
+
+// Small orthographic views of the same articulated meshes. The guide doesn't
+// allocate another WebGL context, and Canvas-only devices use the same poses.
+// Geometry is non-indexed and each triangle has a single painted base color.
+const view=new THREE.Matrix4(), transform=new THREE.Matrix4();
+const displayColors=new WeakMap();
+function srgb(geometry){
+  if(!displayColors.has(geometry)){
+    const src=geometry.attributes.color.array,bytes=new Uint8Array(src.length/3);
+    for(let i=0;i<src.length;i+=9)for(let c=0;c<3;c++){
+      bytes[i/3+c]=Math.round(255*(src[i+c] < .0031308 ? 12.92*src[i+c] : 1.055*src[i+c]**(1/2.4)-.055));
+    }
+    displayColors.set(geometry,bytes);
+  }
+  return displayColors.get(geometry);
+}
+
+export function miniature(canvas){
+  const w=canvas.width,h=canvas.height,ctx=canvas.getContext('2d');
+  const pixels=ctx.createImageData(w,h),rgba=pixels.data,depth=new Float32Array(w*h);
+  return function paint(root,elevation,scale,baseline){
+    depth.fill(-Infinity);
+    rgba.fill(0);
+    view.makeRotationX(elevation);
+    root.updateMatrixWorld(true);
+    root.traverseVisible(mesh=>{
+      if(!mesh.isMesh)return;
+      const xyz=mesh.geometry.attributes.position.array,rgb=srgb(mesh.geometry);
+      const m=transform.multiplyMatrices(view,mesh.matrixWorld).elements;
+      const mirrored=transform.determinant()<0;
+      const x0=w*.5+m[12]*scale,y0=baseline-m[13]*scale;
+      for(let i=0;i<xyz.length;i+=9){
+        const a=xyz[i],b=xyz[i+1],c=xyz[i+2];
+        const x=x0+scale*(m[0]*a+m[4]*b+m[8]*c),y=y0-scale*(m[1]*a+m[5]*b+m[9]*c);
+        const z=scale*(m[2]*a+m[6]*b+m[10]*c+m[14]);
+        const u=xyz[i+3]-a,v=xyz[i+4]-b,j=xyz[i+5]-c;
+        const r=xyz[i+6]-a,s=xyz[i+7]-b,t=xyz[i+8]-c;
+        const ux=scale*(m[0]*u+m[4]*v+m[8]*j),uy=-scale*(m[1]*u+m[5]*v+m[9]*j);
+        const vx=scale*(m[0]*r+m[4]*s+m[8]*t),vy=-scale*(m[1]*r+m[5]*s+m[9]*t);
+        const area=ux*vy-uy*vx;
+        if((mirrored?area:-area)<.0001)continue;
+        const left=Math.max(0,Math.ceil(x+Math.min(0,ux,vx))),right=Math.min(w-1,Math.floor(x+Math.max(0,ux,vx)));
+        const top=Math.max(0,Math.ceil(y+Math.min(0,uy,vy))),bottom=Math.min(h-1,Math.floor(y+Math.max(0,uy,vy)));
+        if(top>bottom||left>right)continue;
+        const uz=scale*(m[2]*u+m[6]*v+m[10]*j),vz=scale*(m[2]*r+m[6]*s+m[10]*t);
+        const dx=(uz*vy-vz*uy)/area,dy=(vz*ux-uz*vx)/area;
+        const nz=1/Math.sqrt(1+dx*dx+dy*dy);
+        const light=(.46*dx+.72*dy+.56)*nz;
+        const shade=light>.68?1.147:light>.28?1.007:light>-.2?.824:.61;
+        const rim=(1-nz)**3*92,shine=light>.93?18:0;
+        const red=rgb[i/3]*shade+rim*.58+shine;
+        const green=rgb[i/3+1]*shade+rim*.81+shine;
+        const blue=rgb[i/3+2]*(shade*.78+.21)+rim+shine+6;
+        for(let py=top;py<=bottom;py++){
+          for(let px=left;px<=right;px++){
+            const q=((px-x)*vy-(py-y)*vx)/area;
+            if(q<0||q>1)continue;
+            const f=((py-y)*ux-(px-x)*uy)/area;
+            if(f<0||q+f>1)continue;
+            const offset=py*w+px,at=z+q*uz+f*vz;
+            if(at<=depth[offset])continue;
+            depth[offset]=at;
+            const n=offset*4;
+            rgba[n]=red;rgba[n+1]=green;rgba[n+2]=blue;rgba[n+3]=255;
+          }
+        }
+      }
+    });
+    ctx.putImageData(pixels,0,0);
+  };
+}
+
+// Cache small, quantized frames for the non-WebGL battlefield only. Project
+// the left and right teams with their own cloth, then mirror the screen pose.
+export function canvasFigures(){
+  const poses=new Map(),models=new Map(),limit=360;
+  const temp=document.createElement('canvas');
+  temp.width=144;temp.height=120;
+  const paint=miniature(temp);
+  return (ctx,spec,unit,p,scale,time,reduced)=>{
+    const id=spec.model,team=unit.team,m=unit.motion;
+    const moving=m.walk>.35&&!reduced,attacking=Number.isFinite(m.attack);
+    const step=attacking?Math.round(m.attack*12):reduced?0:Math.floor(time*(moving?14:6))%10;
+    const key=id+team+(attacking?'a':moving?'w':'i')+step;
+    let sprite=poses.get(key);
+    const flyer=spec.role==='flying',camp=unit.rosterId==='plan';
+    if(!sprite){
+      if(!models.has(id+team))models.set(id+team,createUnitModel(id,team));
+      const model=models.get(id+team),phase=step*Math.PI/5;
+      Object.assign(model.userData,{stridePhase:phase,wheelAngle:phase,phase:0,walkBlend:moving?1:0});
+      model.rotation.y=1.045;
+      animateUnit(model,{motion:{walk:moving?1:0,speed:0,delta:0,spawn:1,hit:0,death:0,attack:attacking?step/12:Infinity}},phase/(flyer?5.7:2.536));
+      if(flyer)model.position.y-=3;
+      paint(model,.473,17,92);
+      sprite=document.createElement('canvas');
+      sprite.width=temp.width;sprite.height=temp.height;
+      sprite.getContext('2d').drawImage(temp,0,0);
+      if(poses.size>=limit)poses.delete(poses.keys().next().value);
+      poses.set(key,sprite);
+    }
+    const k=scale/17*(camp?(flyer?.52:.72):1);
+    ctx.save();
+    ctx.translate(p.x,p.y-(flyer&&!camp?scale*1.63:0));
+    if(Math.sin(unit.heading??(team==='enemy'?-1:1))<0)ctx.scale(-1,1);
+    ctx.drawImage(sprite,-72*k,-92*k,144*k,120*k);
+    ctx.restore();
+  };
+}

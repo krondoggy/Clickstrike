@@ -78,6 +78,10 @@ all('.codex').forEach(b=>b.onclick=()=>{
   if(menuOpen())book(faction);
   else book(game.state.faction,recruit||me()[selected]?.id,nextTurnWave(game.state));
 });
+$('inspection').onclick=()=>{
+  const live=game.state.units.find(u=>u.id===inspected);
+  if(live)book(UNIT_MAP[live.unitId].faction,live.unitId,game.state.wave,live.team);
+};
 const nextTurnWave=s=>s.wave+(3-s.wave%3)%3+1;
 $('menu').querySelector('.choices').innerHTML=FACTION.map(factionButton).join('');
 $('guide-factions').innerHTML=Object.values(ARMIES).map(a=>'<p><b>'+a.name+'</b> · '+a.effect+'</p>').join('');
@@ -412,7 +416,7 @@ function updateHud(){
   $('inspection').hidden=!live||field.editing;
   if(live){
     const stats=getUnitStats(s,live.unitId,{team:live.team,live});
-    setHTML($('inspection'),'<b>'+UNIT_MAP[live.unitId].name+'</b> · '+NAMES[live.commander]+' · '+name(factionOf(s,live.commander))+'<br>'+fmt(live.hp)+' / '+fmt(live.maxHp)+' HP · '+fmt(stats.damage)+' ATK'+(live.shield?' · '+fmt(live.shield)+' shield':'')+'<br>'+UNIT_MAP[live.unitId].ability+' · Weak to '+UNIT_MAP[live.unitId].counter.toLowerCase());
+    setHTML($('inspection'),'<b>'+UNIT_MAP[live.unitId].name+'</b> · '+NAMES[live.commander]+' · '+name(factionOf(s,live.commander))+'<br>'+fmt(live.hp)+' / '+fmt(live.maxHp)+' HP · '+fmt(stats.damage)+' ATK'+(live.shield?' · '+fmt(live.shield)+' shield':'')+'<br>'+UNIT_MAP[live.unitId].ability+' · Weak to '+UNIT_MAP[live.unitId].counter.toLowerCase()+'<em>View 3D model →</em>');
   }
   formation(s);layout();
 }

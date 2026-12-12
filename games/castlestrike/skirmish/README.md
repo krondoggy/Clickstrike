@@ -12,6 +12,12 @@
 | Cinderclan | Pack Hunt grants 15% faster attacks to every member of a top or bottom row with at least two troops. | Put two Ashfangs ahead of a Dartling in one outer row. |
 | Veilbound | Soul Harvest heals allies within 6 meters for 32 HP on a permanent death. Summons and the first Boneguard revival do not trigger a heal. | Place a Boneguard ahead of a Soulbinder. The summons buy time for the next wave. |
 
+## Inspect a 3D unit
+
+Open **Unit guide** before a match or **Units** during play. Choose **Idle**, **March**, or **Attack** to preview the battlefield model. Drag across the figure or focus it and use the left and right arrow keys to turn it. During a fight, select a friendly or enemy troop and press **View 3D model** to inspect it with its team colors. The guide pauses combat while it is open.
+
+**Bridge view** zooms in on the crossing. Use the mouse wheel or the plus and minus controls to adjust the camera.
+
 ## First match
 
 1. Choose your faction, difficulty and **New 3v3 skirmish**. You have 300 gold. Select a card, then a square. The enemy approaches from the right. Try one of the opening formations above.

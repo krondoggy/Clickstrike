@@ -1,0 +1,80 @@
+import { createUnitModel, animateUnit } from '../src/unit-models.js';
+import { miniature } from '../src/figure-view.js';
+
+// A separate clock lets players inspect the game rig while the match is paused.
+export function createDisplay(dialog,canvas,buttons){
+  let draw;
+  const reduce=matchMedia('(prefers-reduced-motion: reduce)');
+  let action=reduce.matches?'idle':'attack',angle=-.51,drag=null;
+  let figure,card,request,last=0,elapsed=0,dirty=true;
+  function paint(now){
+    if(!dialog.open)return;
+    request=requestAnimationFrame(paint);
+    if(!dirty&&(now-last<1000/32||reduce.matches&&action==='idle'))return;
+    const dt=last?Math.min(.08,(now-last)/1000):0;
+    last=now;elapsed+=dt;dirty=false;
+    const {baseScale,type}=figure.userData;
+    const flying=type==='flying',riding=type==='mounted',siege=type==='siege';
+    const duration=Math.max(.85,Math.min(1.43,card.attackSpeed*.76));
+    const progress=(elapsed%(duration+.77))/duration;
+    const march=action==='march';
+    figure.rotation.y=angle;
+    animateUnit(figure,{attacks:2,motion:{
+      delta:dt,walk:march?1:0,speed:card.speed,death:0,spawn:1,hit:0,
+      attack:action==='attack'&&progress<1?progress:Infinity,
+    }},elapsed,reduce.matches&&action==='idle');
+    if(flying)figure.position.y-=2.64;
+    // Leave room for the whole cast, including a raised staff or wingtip.
+    const pitch=flying?.218:siege||type==='spider'?.354:.205;
+    const {caster,model}=figure.userData;
+    const tall=action==='attack';
+    const framing=flying?6.57:riding?5.07:siege?(model==='ballista'?3.91:5.55):
+      type==='spider'?3.97:type==='ghost'?4.489:caster?(tall?4.997:4.121):
+      model==='headhunter'&&tall?5.29:model==='ghoul'?3.585:4.156;
+    const baseline=flying?.714:siege?.83:type==='spider'?.737:.902;
+    const aspect=canvas.clientWidth/Math.max(canvas.clientHeight,1);
+    const width=Math.max(320,Math.round(aspect*canvas.height));
+    if(canvas.width!==width||!draw){
+      canvas.width=width;
+      draw=miniature(canvas);
+    }
+    const reach=flying?8.12:type==='spider'?5.47:model==='ballista'?5.452:siege?4.46:
+      riding?5.97:tall?(model==='spearman'||model==='headhunter'?6.751:5.523):4.04;
+    // On narrow touch screens the taller units can use more of the stage
+    // when seen head-on. Keep space for wings throughout the turn.
+    const span=flying||type==='spider'?reach:reach*(.78+.22*Math.abs(Math.sin(angle)));
+    draw(figure,pitch,Math.min(canvas.height/framing,width/span)/baseScale,canvas.height*baseline);
+
+  }
+  function play(mode){
+    action=mode;elapsed=last=0;dirty=true;
+    figure.userData.walkBlend=mode==='march'?1:0;
+    for(const b of buttons.children)b.setAttribute('aria-pressed',b.dataset.pose===mode);
+    cancelAnimationFrame(request);
+    request=requestAnimationFrame(paint);
+  }
+  buttons.onclick=e=>{if(e.target.dataset.pose)play(e.target.dataset.pose);};
+  canvas.onpointerdown=e=>{
+    canvas.setPointerCapture(e.pointerId);
+    drag={x:e.clientX,start:angle,id:e.pointerId};
+  };
+  canvas.onpointermove=e=>{
+    if(drag?.id===e.pointerId){angle=drag.start+(e.clientX-drag.x)*Math.PI*2/canvas.clientWidth;dirty=true;}
+  };
+  canvas.onlostpointercapture=()=>{drag=null;};
+  canvas.onkeydown=e=>{
+    if(['ArrowRight','ArrowLeft'].includes(e.key)){
+      e.preventDefault();angle+=e.key==='ArrowRight'?.26:-.26;dirty=true;
+    }
+  };
+  dialog.addEventListener('close',()=>{cancelAnimationFrame(request);drag=null;});
+  return (d,team)=>{
+    card=d;figure=createUnitModel(d.model,team);
+    figure.userData.phase=.4;
+    angle=figure.userData.type==='mounted'?.839:d.id==='archer'?-.839:.468;
+    canvas.parentElement.dataset.type=figure.userData.type;
+    if(reduce.matches)action='idle';
+    canvas.setAttribute('aria-label',d.name+' 3D model. Drag or use arrow keys to rotate.');
+    play(action);
+  };
+}

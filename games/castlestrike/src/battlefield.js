@@ -1,3 +1,4 @@
+import { canvasFigures } from './figure-view.js';
 import * as THREE from '../vendor/three.module.js';
 import { UNITS, SPELLS } from './data.js';
 import { createUnitModel, animateUnit, geometry } from './unit-models.js';
@@ -64,6 +65,7 @@ export class Battlefield {
       this.renderer?.dispose(); this.renderer = null; this.fallback = true;
       this.canvas = document.createElement('canvas'); this.canvas.className = 'battlefield-canvas';
       this.canvas.style.cssText = canvas.style.cssText; this.canvas.setAttribute('aria-label', 'Castle Strike illustrated battlefield');
+      this.paintFigure = canvasFigures();
       this.ctx = this.canvas.getContext('2d'); container.appendChild(this.canvas); this._bind(); this.resize();
     }
     this.resizeObserver = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => this.resize()) : null;
@@ -357,12 +359,12 @@ export class Battlefield {
     for (const unit of visible.slice(0, MAX_VISIBLE)) {
       const spec = UNIT.get(unit.unitId); if (!spec) continue;
       seen.add(unit.id); let object = this.units.get(unit.id);
-      if (object && object.userData.model !== spec.model) { this.unitGroup.remove(object); this.units.delete(unit.id); object = null; }
+      if (object && (object.userData.model !== spec.model || object.userData.team !== unit.team)) { this.unitGroup.remove(object); this.units.delete(unit.id); object = null; }
       if (!object) { object = createUnitModel(spec.model || 'footman', unit.team); this.units.set(unit.id, object); this.unitGroup.add(object); }
       object.userData.unit = unit;
       object.position.x = unit.x; object.position.z = unit.z;
       object.rotation.y = Number.isFinite(unit.heading) ? unit.heading : unit.team === 'player' ? Math.PI / 2 : -Math.PI / 2;
-      animateUnit(object, unit, this.reducedMotion ? 0 : this.time);
+      animateUnit(object, unit, this.time, this.reducedMotion);
       // The bridge crown is low enough to leave ranged projectiles unobstructed.
       const ground = bridgeHeight(unit.x, unit.z); object.position.y += ground;
       if (unit.action === 'dead' || unit.hp <= 0) continue;
@@ -464,15 +466,11 @@ export class Battlefield {
       c.save(); c.globalAlpha = 1 - death;
       if (death) { c.translate(p.x, p.y); c.rotate(-death * Math.PI / 2); c.translate(-p.x, -p.y); }
       c.fillStyle = '#203b3180'; c.beginPath(); c.ellipse(p.x, p.y + 1, size * 1.2, size * .5, 0, 0, Math.PI * 2); c.fill();
-      c.fillStyle = TEAM[unit.team]; c.fillRect(p.x - size * .7, p.y - size * 1.8, size * 1.4, size * 1.6);
-      c.fillStyle = '#e0c69a'; c.beginPath(); c.arc(p.x, p.y - size * 2.15, size * .58, 0, Math.PI * 2); c.fill();
-      const swing = unit.motion?.attack >= 0 && unit.motion.attack < 1 ? Math.sin(unit.motion.attack * Math.PI) : 0;
-      c.strokeStyle = '#d9d7ac'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(p.x + size, p.y - size * .5); c.lineTo(p.x + size * (1.5 + swing), p.y - size * (2.8 - swing * 1.6)); c.stroke();
-      if (spec?.role === 'magic' || spec?.role === 'support') { c.fillStyle = '#95deec'; c.beginPath(); c.arc(p.x + size * 1.5, p.y - size * 2.8, 2.5, 0, Math.PI * 2); c.fill(); }
+      if(spec)this.paintFigure(c,spec,unit,p,Math.max(6,s),this.time,this.reducedMotion);
       if (this.selected === unit.id && unit.hp > 0) { c.strokeStyle = '#f3de91'; c.beginPath(); c.ellipse(p.x, p.y, size * 1.4, size * .7, 0, 0, Math.PI * 2); c.stroke(); }
-      if (unit.hp > 0) { c.fillStyle = '#1b3128'; c.fillRect(p.x - size, p.y - size * 3.25, size * 2, 2); c.fillStyle = TEAM[unit.team]; c.fillRect(p.x - size, p.y - size * 3.25, size * 2 * clamp(unit.hp / unit.maxHp, 0, 1), 2); }
+      if (unit.hp > 0) { c.fillStyle = '#1b3128'; c.fillRect(p.x - size, p.y - size * (spec?.role==='flying'?7.3:4.86), size * 2, 2); c.fillStyle = TEAM[unit.team]; c.fillRect(p.x - size, p.y - size * (spec?.role==='flying'?7.3:4.86), size * 2 * clamp(unit.hp / unit.maxHp, 0, 1), 2); }
       c.restore();
-      if (unit.hp > 0) drawFallbackStatuses(c, unit, p.x, p.y - size * 3.25 - 10, this.quality);
+      if (unit.hp > 0) drawFallbackStatuses(c, unit, p.x, p.y - size * (spec?.role==='flying'?7.3:4.86) - 10, this.quality);
     }
     for (const effect of state.effects || []) {
       if(effect.phase==='windup')continue;

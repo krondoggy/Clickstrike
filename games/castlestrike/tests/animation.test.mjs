@@ -159,3 +159,75 @@ test('every unit model produces finite articulated walk, attack, idle and death 
     }
   }
 });
+
+function pose(id, attack = Infinity, overrides = {}) {
+  const model=createUnitModel(id);
+  model.userData.phase=0;
+  const motion={attack,delta:0,speed:3,spawn:1,walk:0,hit:0,death:0,...overrides};
+  animateUnit(model,{unitId:id,motion},0);
+  model.updateMatrixWorld(true);
+  return model.userData.limbs;
+}
+
+test('equipment and limbs inherit joint motion, while units sharing geometry pose independently',()=>{
+  const walking=pose('footman',Infinity,{walk:1}),rest=pose('footman');
+  assert.equal(walking.handL.parent,walking.elbowL);
+  assert.equal(walking.elbowL.parent,walking.armL);
+  assert.equal(walking.plume.parent,walking.head);
+  assert.equal(walking.shinR.parent,walking.legR);
+  assert.equal(walking.body.geometry,rest.body.geometry);
+  assert.notEqual(walking.shinL,rest.shinL);
+  assert.notDeepEqual(walking.legL.matrixWorld.elements,rest.legL.matrixWorld.elements);
+  assert.ok(pose('footman',.44).armR.rotation.x < -1.5);
+  assert.ok(pose('footman',.26).armR.rotation.x > .35);
+});
+
+test('bowstring draws before contact, projectile detaches at release and ammunition reloads',()=>{
+  assert.ok(pose('archer',.26).upperString.scale.y>1.12);
+  for(const [id,part] of [['archer','arrow'],['headhunter','dart'],['ballista','ammo'],['demolisher','ammo']]){
+    assert.ok(pose(id,.43)[part].visible);
+    assert.equal(pose(id,.44)[part].visible,false);
+    assert.ok(pose(id)[part].visible);
+  }
+  assert.ok(pose('headhunter',.44).handR.visible);
+  assert.ok(pose('demolisher',.44).weapon.rotation.x>1.5);
+  assert.ok(pose('ballista',.44).weapon.position.z<0);
+  assert.ok(pose('graveengine',.44).weapon.scale.x<1);
+});
+
+test('mounted, eight-legged, hovering and flying rigs use independent joints',()=>{
+  for(const id of ['knight','raider','deathknight']){
+    const rider=pose(id,Infinity,{walk:1});
+    assert.equal(rider.body.parent,rider.horse);
+    assert.equal(rider.beast.parent,rider.horse);
+    assert.notEqual(rider.hoofRF.rotation.x,rider.hoofRB.rotation.x);
+    assert.equal(rider.hockLF.parent,rider.hoofLF);
+  }
+  const spider=pose('cryptfiend',Infinity,{walk:1});
+  assert.equal(Object.keys(spider).filter(name=>name.startsWith('tip')).length,8);
+  assert.notEqual(spider.legL1.rotation.y,spider.legL2.rotation.y);
+  assert.equal(pose('banshee').legR,undefined);
+  for(const id of ['gryphon','wyvern','frostwyrm']){
+    const flying=pose(id,.26);
+    assert.equal(flying.fanL.parent,flying.wingL);
+    assert.equal(flying.wingL.rotation.z,-flying.wingR.rotation.z);
+    assert.notEqual(flying.fanR.rotation.z,flying.wingR.rotation.z);
+    assert.ok(pose(id,.44).head.position.z>flying.head.position.z);
+  }
+});
+
+test('revival and spell gestures use the displayed event clock without changing the combat state',()=>{
+  for(const [id,kind] of [['skeleton','revive'],['necromancer','revive'],['shaman','rally'],['tauren','stun'],['priest','heal'],['deathknight','bolt']]){
+    const state={...makeState(),version:3,units:[makeUnit({unitId:id})]},motion=new BattleMotion();
+    sample(motion,state);
+    state.time=.1;
+    state.effects=[{id:'ability',phase:'ability',sourceId:'u1',targetId:'u1',semanticKind:kind,startedAt:.1,maxLife:.8,life:.8}];
+    assert.equal(sample(motion,state).units[0].motion.ability,undefined);
+    state.time=.5;state.accumulator=.1;
+    const before=JSON.stringify(state),frame=sample(motion,state);
+    assert.ok(Math.abs(frame.units[0].motion.ability-.5)<1e-6);
+    const cast=pose(id,Infinity,{ability:.5});
+    assert.notDeepEqual(cast.armL.matrixWorld.elements,pose(id).armL.matrixWorld.elements);
+    assert.equal(JSON.stringify(state),before);
+  }
+});

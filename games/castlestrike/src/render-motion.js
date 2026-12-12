@@ -78,7 +78,20 @@ export class BattleMotion {
       }
       const elapsed = this.time - effect.startedAt;
       if (elapsed >= (effect.maxLife || 1)) { this.effects.delete(id); continue; }
-      if (elapsed >= 0) effects.push({ ...effect, life: (effect.maxLife || 1) - elapsed });
+      if (elapsed < 0) continue;
+      effects.push({ ...effect, life: (effect.maxLife || 1) - elapsed });
+      // Match ability gestures to the frame where combat actually emits the
+      // effect. Use only the displayed copy, never the simulation unit.
+      const actor = displayed.get(effect.sourceId);
+      if (effect.phase === 'ability' && actor?.motion && actor.hp > 0 && !actor.stunTime) {
+        const kind = effect.semanticKind;
+        const special = (kind === 'heal' && ['priest', 'paladin'].includes(actor.unitId))
+          || (kind === 'revive' && ['skeleton','necromancer'].includes(actor.unitId))
+          || (kind === 'rally' && actor.unitId === 'shaman')
+          || (kind === 'stun' && actor.unitId === 'tauren' && actor.id === effect.targetId)
+          || (kind === 'bolt' && actor.unitId === 'deathknight' && actor.id === effect.targetId);
+        if (special) actor.motion.ability = elapsed / effect.maxLife;
+      }
     }
     this.state = state; this.lastTick = tick; this.preparation = preparation;
     return { units: result, structures, effects, time: this.time, delta, reset };
