@@ -1,3 +1,4 @@
+import { signatureBuffer } from './signatures.js';
 import { BattleAudio, RECORDINGS } from '../src/audio.js';
 import { CARDS } from './armies.js';
 import { locate } from './contacts.js';
@@ -17,8 +18,15 @@ export class SkirmishAudio extends BattleAudio {
   layer(name,volume,rate=1,delay=0){
     return this._sample([name+'0',name+'1',name+'2'],volume,{rate,delay,maxDuration:2});
   }
+  signature(id,details={},preview=false){
+    if(!this.enabled||!this.unlocked||this.context?.state!=='running'||this.activity.hidden)return;
+    if(preview)this.stopPreview();
+    // Use the priority and per-effect throttling of large impacts.
+    this._playCombat('impact',{...details,unitId:id,signature:true,effectType:'special-'+id,pan:details.pan??0},preview);
+  }
   play(kind,details={}){
     if(!this.enabled||this.activity.hidden||this.context?.state!=='running')return;
+    if(kind==='signature')return this.signature(details.unitId,details);
     const bell=(f,t,g,d=0)=>{this.tone(f,t,'sine',g,d,f*.996);this.tone(f*2.014,t*.46,'sine',g*.29,d);};
     if(kind==='place'||kind==='swap'){
       this._noise(.13,.08,1350,0,false,210);
@@ -64,6 +72,16 @@ export class SkirmishAudio extends BattleAudio {
     const rate=pitch*(d.heavy?.84:1);
     const {surface,unitId:id,effectType:fx}=d;
     const flesh=surface==='blood'||surface==='ichor';
+    // Use the opening transient as a quieter accent on ordinary hits.
+    if(CARDS[id]&&(d.signature||kind==='hit'||d.phase==='release')){
+      const key='special-'+id;
+      if(!this.effectBuffers.has(key))this.effectBuffers.set(key,signatureBuffer(this.context,id));
+      if(d.signature){
+        this._sample([key],.41,{rate:1+(d.tier||0)*.025});
+        return;
+      }
+      this._sample([key],.087,{rate:pitch*1.09,maxDuration:.145});
+    }
     if(kind==='steps'){
       this.layer('steps',d.role==='cavalry'?.14:.081,pitch);
       if(d.role==='cavalry')this.layer('crack',.052,.63,.19);

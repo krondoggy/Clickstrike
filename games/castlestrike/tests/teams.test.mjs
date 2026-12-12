@@ -404,7 +404,7 @@ test('Pre-forge saves retain funds, damage, shields and progress along the old r
     if(u.escortUntil)u.escortUntil=30;
   }
   const migrated=resume(s),next=migrated.state;
-  assert.equal(next.muster.version,5);
+  assert.equal(next.muster.version,6);
   assert.equal(next.gold,90);
   assert.equal(next.structures[1].hp,768);
   assert.equal(next.structures[1].x,-42);

@@ -1,3 +1,4 @@
+import { SPECIALS, MAX_SKILL, costOf, castSpecial } from './specials.js';
 import { createGame, restoreGame } from '../src/engine.js';
 import { COSTS, TECH, newForge, forgeLevel, nextResearch } from './forge.js';
 import { UNIT_MAP } from '../src/data.js';
@@ -79,8 +80,8 @@ function setup(s,allies=[]) {
   s.enemyFaction=factions[3];
   s.roster=[]; s.enemyRoster=[]; s.supply=0;
   s.gold=s.enemy.gold=300;
-  s.muster={version:5,picks,seed:s.seed,tick:0,mines:{player:[0,0],enemy:[0,0]},log:[],
-    leaders:factions.map(faction=>({faction,gold:300,forge:newForge(),slots:Array(15).fill(null),sent:0,plan:0,aiAt:0}))};
+  s.muster={version:6,picks,seed:s.seed,tick:0,mines:{player:[0,0],enemy:[0,0]},log:[],
+    leaders:factions.map(faction=>({faction,gold:300,forge:newForge(),skills:{},slots:Array(15).fill(null),sent:0,plan:0,aiAt:0}))};
   s.structures=layout();
 }
 
@@ -139,7 +140,12 @@ function validate(s) {
     for(const l of m.leaders)l.forge=newForge();
     m.version=5;
   }
-  check(m?.version===5 && int(m.seed,0xffffffff) && int(m.tick,1000000) && m.tick/10===s.time);
+  if(m?.version===5 && Array.isArray(m.leaders)){
+    for(const l of m.leaders)l.skills={};
+    for(const u of s.units)Object.assign(u,{specialLevel:0,specialReady:0,castAt:0});
+    m.version=6;
+  }
+  check(m?.version===6 && int(m.seed,0xffffffff) && int(m.tick,1000000) && m.tick/10===s.time);
   check(FACTION.includes(s.faction)&&FACTION.includes(s.enemyFaction)&&!s.roster.length&&!s.enemyRoster.length);
   check(s.wave===(s.status==='preparation'?0:Math.floor(m.tick/WAVE)+1));
   check(Array.isArray(m.leaders)&&m.leaders.length===6&&Array.isArray(m.log)&&m.log.length<=25000);
@@ -147,6 +153,8 @@ function validate(s) {
   for(const team of SIDES)check(Array.isArray(m.mines[team])&&m.mines[team].length===2&&m.mines[team].every(v=>int(v,2)));
   for(const [i,l] of m.leaders.entries()){
     check(FACTION.includes(l.faction) && (i%3!==0||l.faction===(i===0?s.faction:s.enemyFaction)));
+    check(l.skills && typeof l.skills==='object' && !Array.isArray(l.skills));
+    for(const [id,tier] of Object.entries(l.skills))check(TROOPS[l.faction].some(t=>t.id===id)&&int(tier,MAX_SKILL));
     check(l.forge && !Array.isArray(l.forge) && TECH.every(t=>int(l.forge[t.id],COSTS.length)));
     check(int(l.gold,99999)&&int(l.sent,15000)&&int(l.plan,1000)&&int(l.aiAt,m.tick+100));
     check(Array.isArray(l.slots)&&l.slots.length===15);
@@ -154,7 +162,10 @@ function validate(s) {
     for(const p of l.slots)if(p!==null)check(p&&typeof p.id==='string'&&TROOPS[factionOf(s,i)].some(d=>d.id===p.id)&&int(p.rank,3)&&p.rank>0);
   }
   check(s.gold===m.leaders[0].gold&&s.enemy.gold===m.leaders[3].gold);
-  for(const u of s.units)check(int(u.commander,5)&&side(u.commander)===u.team&&isSlot(u.slot)&&(!u.summonedBy||u.unitId==='skeleton')&&int(u.rank,3)&&u.rank>0&&
+  for(const u of s.units)check(int(u.commander,5)&&int(u.specialLevel,MAX_SKILL)&&
+    u.specialLevel<=(m.leaders[u.commander].skills[u.unitId]||0)&&(!u.summonedBy||!u.specialLevel)&&
+    Number.isFinite(u.specialReady)&&u.specialReady>=0&&u.specialReady<=s.time+12&&
+    Number.isFinite(u.castAt)&&u.castAt>=0&&u.castAt<=s.time+.41&&side(u.commander)===u.team&&isSlot(u.slot)&&(!u.summonedBy||u.unitId==='skeleton')&&int(u.rank,3)&&u.rank>0&&
     u.rankZ===position(u.commander,u.slot).z&&typeof u.formed==='boolean'&&(!u.escortUntil||Number.isFinite(u.escortUntil)&&u.escortUntil<=s.time+SHIELD_SECONDS));
 }
 
@@ -165,6 +176,15 @@ function attach({state:s,spawn,teamLimit}) {
     if(!['playing','preparation'].includes(s.status))return no('This match is over.');
     const leader=leaders[i],slots=leader.slots, {type,slot}=cmd;
     const pay=cost=>{leader.gold=Math.min(99999,leader.gold-cost); updateFunds();};
+    if(type==='skill'){
+      const id=cmd.id;
+      if(!slots.some(p=>p&&p.id===id))return no('Recruit this troop first.');
+      const tier=leader.skills[id]||0,cost=costOf(id,tier);
+      if(!cost)return no('Already at maximum level.');
+      if(cost>leader.gold)return no('Need '+(cost-leader.gold)+' more gold.');
+      pay(cost);leader.skills[id]=tier+1;
+      return success(SPECIALS[id].name+' upgraded for your next wave');
+    }
     if(type==='forge'){
       const tech=TECH.find(t=>t.id===cmd.tech);
       if(!tech)return no('Choose an upgrade.');
@@ -233,10 +253,24 @@ function attach({state:s,spawn,teamLimit}) {
     const troops=TROOPS[f], count=l.slots.filter(Boolean).length;
     // Save up between milestones rather than spending every payday on the
     // cheapest research. Use the same prices and commander wallets as the player.
+    // Prioritize groups of veterans. Put some of the treasury aside
+    // between recruits and promotions to train their specialties.
+    const ranks=l.slots.reduce((n,p)=>n+(p?.rank||1)-1,0);
+    const learned=Object.values(l.skills).reduce((n,v)=>n+v,0);
+    const goal=Math.floor(count/(easy?7:4))+Math.floor(ranks/5);
+    const finished=count===15&&ranks===30;
+    if(learned<goal||finished){
+      const weights=new Map();
+      for(const p of l.slots)if(p&&(l.skills[p.id]||0)<MAX_SKILL){
+        weights.set(p.id,(weights.get(p.id)||0)+p.rank/(1+(l.skills[p.id]||0)));
+      }
+      const first=[...weights].sort((a,b)=>b[1]-a[1])[0];
+      if(first){act(i,{type:'skill',id:first[0]});return;}
+    }
     const level=forgeLevel(l.forge);
-    const target=count<5?0:count<9?1:count<12?2:count<15?3:3+Math.floor(l.slots.reduce((n,p)=>n+p.rank-1,0)/3);
+    const target=count<5?0:count<9?1:count<12?2:count<15?3:3+Math.floor(ranks/3);
     const research=nextResearch(l);
-    if(research && (level<target && (!easy||count===15) || count===15 && l.slots.every(p=>p.rank===3))){
+    if(research && (level<target && (!easy||count===15) || finished)){
       act(i,{type:'forge',tech:research});
       return;
     }
@@ -279,7 +313,8 @@ function attach({state:s,spawn,teamLimit}) {
         const {x,z}=position(i,slot),u=spawn(p.id,team,x,z);
         if(!u)continue;
         remaining--;l.sent++;
-        Object.assign(u,{commander:i,slot,rank:p.rank,rankZ:z,formed:true});
+        Object.assign(u,{commander:i,slot,rank:p.rank,rankZ:z,formed:true,
+          specialLevel:l.skills[p.id]||0,specialReady:0,castAt:0});
         Object.assign(u,profile(p.id,p.rank,s.wave,pack(l.slots,slot),l.forge));
         u.hp=u.maxHp;
         if(covered(l.slots,slot)){u.shield=70;u.escortUntil=s.time+SHIELD_SECONDS;}
@@ -295,7 +330,7 @@ function attach({state:s,spawn,teamLimit}) {
     }else result=act(0,cmd);
     if(result.ok){
       const entry={tick:m.tick,type:cmd.type};
-      const fields={forge:['tech'],mine:['site'],move:['slot','to'],recruit:['slot','id'],sell:['slot'],upgrade:['slot'],start:[]};
+      const fields={skill:['id'],forge:['tech'],mine:['site'],move:['slot','to'],recruit:['slot','id'],sell:['slot'],upgrade:['slot'],start:[]};
       for(const key of fields[cmd.type])entry[key]=cmd[key];
       m.log.push(entry);
     }
@@ -323,7 +358,7 @@ function attach({state:s,spawn,teamLimit}) {
   function onSummon(u,caster){
     // A raised guard may outlive its caster. Persist ownership on the guard.
     const {commander,slot,rankZ}=caster;
-    Object.assign(u,{commander,slot,rankZ,formed:false,rank:1});
+    Object.assign(u,{commander,slot,rankZ,formed:false,rank:1,specialLevel:0,specialReady:0,castAt:0});
   }
   function onDeath(u,nearby,healGroup){
     if(UNIT_MAP[u.unitId].faction==='undead'){
@@ -333,11 +368,12 @@ function attach({state:s,spawn,teamLimit}) {
   function onImpact(attack,target){
     if(attack.unitId==='graveengine')target.curseTime=Math.max(target.curseTime,3);
   }
-  return {command,tick,onSummon,onDeath,onImpact,structureDamage:1,towerPower:()=>.85,fortressVictoryOnly:true,controlMessage:'Bridge secured · +4 gold per commander every 10s.'};
+  const cast=(u,target,tools)=>castSpecial(s,u,target,tools);
+  return {command,tick,cast,onSummon,onDeath,onImpact,structureDamage:1,towerPower:()=>.85,fortressVictoryOnly:true,controlMessage:'Bridge secured · +4 gold per commander every 10s.'};
 }
 
 function ownsUnit(s,team,faction,commander){
-  if(![4,5].includes(s.muster?.version))return faction===(team==='player'?s.faction:s.enemyFaction);
+  if(![4,5,6].includes(s.muster?.version))return faction===(team==='player'?s.faction:s.enemyFaction);
   const leaders=s.muster.leaders;
   if(!Array.isArray(leaders))return false;
   // Projectiles can outlive their caster. Validate against the team's factions.

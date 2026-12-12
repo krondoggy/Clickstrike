@@ -106,7 +106,7 @@
           <canvas id="figure" width="600" height="400" tabindex="0" aria-label="3D unit. Drag or use arrow keys to rotate."></canvas>
           <span aria-hidden="true">↔ Drag to rotate</span>
           <div id="pose-controls" aria-label="Preview animation" role="group">
-            <button data-pose="idle">Idle</button><button data-pose="march">March</button><button data-pose="attack">Attack</button>
+            <button data-pose="idle">Idle</button><button data-pose="march">March</button><button data-pose="attack">Attack</button><button data-pose="special">Special</button>
           </div>
         </div>
         <div id="book-entry" aria-live="polite"></div>
@@ -115,11 +115,27 @@
   <dialog id="smithy" aria-labelledby="forge-title">
     <form method="dialog"><button class="icon close" aria-label="Close forge">x</button></form>
     <div class="eyebrow" id="forge-army"></div>
-    <h2 id="forge-title">Army forge</h2>
+    <h2 id="forge-title">War forge</h2>
     <div class="forge-wallet"><i class="coin"></i><b id="forge-gold"></b> gold <span id="forge-wave"></span></div>
-    <p>Upgrades last for this match. They apply to every troop you send from your next wave onward.</p>
+    <div id="forge-tabs" role="group" aria-label="Upgrade category">
+      <button id="army-tab" aria-controls="army-shop">Army upgrades</button>
+      <button id="skill-tab" aria-controls="skill-shop">Unit skills</button>
+    </div>
+    <section id="army-shop">
+    <p>Upgrade every troop you send from the next wave through the end of this match.</p>
     <div id="tech"></div>
     <div id="forge-preview"></div>
+    </section>
+    <section id="skill-shop" hidden>
+      <div id="skill-grid"></div>
+      <section id="skill-detail">
+        <div class="skill-heading"><div id="skill-picture"></div><div><small id="skill-unit"></small><h3 id="skill-name"></h3></div></div>
+        <p id="skill-current"></p>
+        <p id="skill-next"></p>
+        <div class="training"><button id="try-skill">Preview</button><button id="train-skill"></button></div>
+      </section>
+      <div class="scope">Upgrades all copies of this unit from your next wave until the match ends.</div>
+    </section>
     <div id="forge-note" role="status"></div>
     <form method="dialog"><button class="gold">Return to battle</button></form>
   </dialog>
@@ -153,7 +169,8 @@
     <h3>Fund your next wave</h3>
     <p>Earn 40 gold every 10 seconds, plus 4 while holding the bridge. Build a keep mine for safe income or a river mine for more gold. Tap a built mine before battle for a full refund, or during battle to upgrade it. Enemies pushing through the southern approach shut the river mine down until cleared. Allies get a quarter of mine proceeds.</p>
     <h3>Upgrade your army</h3>
-    <p>Open the Forge (G) to improve attack damage, health or attack speed for your future waves. Each has six levels with rising gold costs. Your allies and opponents buy upgrades separately. Forge purchases are permanent for the match.</p>
+    <p>Every recruited troop uses a special automatically after its first attack, with a separate cooldown. Open Units and choose Special to watch and hear it. Open Forge (G) and choose Unit skills to train a recruited unit up to three times. Selecting a troop before opening Forge takes you straight to its skill. Summoned skeletons use basic attacks.</p>
+    <p>Use Army upgrades to improve attack damage, health or attack speed for your future waves. Each has six levels with rising gold costs. Your allies and opponents buy upgrades separately. Forge purchases are permanent for the match.</p>
     <p>Select a placed troop to promote or dismiss it. Each promotion adds 32% base health and damage. Dismissals refund the full cost in preparation and 75% during battle. Edits apply on your next turn. After launch, the battle continues while you edit.</p>
     <p class="tip">F for formation · Space to pause · 1–9 to recruit · Esc to cancel · Scroll to zoom · Right-drag or swipe to pan</p>
     <button class="gold">Understood</button></form>

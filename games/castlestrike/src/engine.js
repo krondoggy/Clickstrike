@@ -362,7 +362,10 @@ function makeEngine(state, rules) {
       effect('heal', source, entry.target, .7, null, { semanticKind: 'heal', amount: entry.amount });
     }
   };
+  // Optional rulesets share ordinary mitigation, control recovery and healing.
+  const spellTools = { nearby, abilityHits, heal, applyStatus };
   const useAbility = (u, target, dt) => {
+    mode?.cast?.(u, target, spellTools);
     const def = UNIT_MAP[u.unitId], rule = ABILITY_RULES[def.abilityId] || {};
     if (def.abilityId === 'plague') for (const v of nearby(u, other(u.team), rule.radius, rule.canHitAir)) abilityHits.push({ target: v, damage: rule.damage * dt, source: u, type: 'magic' });
     if (u.abilityCooldown > EPSILON) return;

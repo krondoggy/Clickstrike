@@ -90,7 +90,7 @@ try {
   await waitForPose();
   assert.equal(await imageSignature(),turned);
   await page.emulateMedia({reducedMotion:'no-preference'});
-  for(const mode of ['march','attack']){
+  for(const mode of ['march','attack','special']){
     await click('[data-pose='+mode+']');
     await waitForPose();
     const initial=await imageSignature();
@@ -102,6 +102,7 @@ try {
       return hash!==before;
     },initial);
   }
+  await page.waitForFunction(()=>castleStrike.audio.effectBuffers.has('special-deathknight'));
   await screenshot(page,'teams-book');
   await click('#counter-link');
   assert.equal(await page.locator('#book-entry strong').textContent(),'Tempest');
@@ -202,6 +203,25 @@ try {
   await click('#follow');
   await page.waitForFunction(()=>castleStrike.battlefield.following && castleStrike.battlefield.center.x<-30);
   assert.equal(await page.evaluate(()=>castleStrike.state.units.find(u=>u.commander===0).maxHp),460);
+  await page.evaluate(()=>{castleStrike.game.update(40);});
+  await click(cell(9).replace('data-cell','data-mini'));
+  await checkField(page);
+  await click('#forge');
+  assert.equal(await page.locator('#skill-tab').getAttribute('aria-pressed'),'true');
+  assert.equal(await page.locator('[data-student]').count(),9);
+  assert.equal(await page.locator('#skill-name').textContent(),'Shieldbreaker');
+  await click('[data-student=archer]');
+  assert.ok(await page.isDisabled('#train-skill'));
+  await click('[data-student=footman]');
+  await click('#train-skill');
+  assert.equal(await page.evaluate(()=>castleStrike.state.muster.leaders[0].skills.footman),1);
+  assert.match(await page.innerText('#skill-current'),/43 damage/);
+  await click('#try-skill');
+  assert.equal(await page.locator('[data-pose=special]').getAttribute('aria-pressed'),'true');
+  assert.match(await page.innerText('#book-entry'),/Shieldbreaker/);
+  await click('#codex .close');
+  assert.ok(await page.isVisible('#smithy'));
+  await click('#smithy .gold');
   await page.close();
 
   const dead=await launch(1280,800);
@@ -239,6 +259,12 @@ try {
   await tap('#codex .close');
   await tap('#new');
   await checkField(phone);
+  await tap('#forge');
+  await tap('#skill-tab');
+  await tap('[data-student=ironmaw]');
+  assert.equal(await phone.innerText('#skill-name').then(t=>t.toLowerCase()),'rend plate');
+  assert.ok(await phone.isDisabled('#train-skill'));
+  await tap('#smithy .gold');
   await tap('[data-unit=grunt]');
   await tap(cell(14));
   await tap('[data-mine="1"]');

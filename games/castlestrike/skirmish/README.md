@@ -2,19 +2,27 @@
 
 [Play 3v3 on GitHub Pages](https://krondoggy.github.io/Clickstrike/games/castlestrike/skirmish/). Join Rowan and Vale against three enemy commanders. Each commander fields their own faction. Both teams fight along one wide road. Each side defends two forward towers, two inner towers and one shared castle. Each commander has a separate formation and treasury. **Full map** shows all three friendly camps. Enemy formations stay hidden until their troops march.
 
+## Training unit skills
+
+Every recruited troop has a special in addition to its normal attacks and faction traits. It casts automatically after the first attack, then again when its cooldown ends and it has a target in range. Siege specials can hit buildings. Summoned guards cannot cast.
+
+Select a deployed square in camp and open **Forge** with **G** to train that unit. You can also open **Forge → Unit skills** and browse all nine specialties. **Preview** opens the model and plays the cast. Closing the guide returns you to the Forge.
+
+A unit begins with its base skill. Three upgrades increase its power, with a higher gold cost each time. Training belongs to your commander for this match, follows the unit type even if you dismiss it, and applies to every copy you deploy from your next wave onward. For example, 100 gold raises every future Sun Guard's Shieldbreaker from 29 to 43 base damage. Troops already fighting keep their original stats. Each AI commander trains independently. **Army upgrades** still offers six levels each of health, damage and attack speed.
+
 ## Choose an army
 
 **Auto** fills the two allied slots with the other factions. You can choose Rowan’s and Vale’s factions yourself, including duplicates. The enemy rotates through all three factions. **Unit guide** shows all 27 cards before play. During a match, tap **Units** to browse them without spending gold. **View counter** takes you to a unit that can exploit the selected troop’s weakness.
 
 | Faction | What changes in battle | Opening formation for 300 gold |
 | --- | --- | --- |
-| Sunward | Sunwall shields ranged, magic, support and siege troops behind infantry in the same row. Each shield absorbs up to 70 damage in 30 seconds. | Put a Sun Guard in front of a Skylark and a Pikeguard in the next row. |
+| Sunward | Sunwall shields ranged, magic, support and siege troops behind infantry in the same row. Each shield absorbs up to 70 damage in 41 seconds. | Put a Sun Guard in front of a Skylark and a Pikeguard in the next row. |
 | Cinderclan | Pack Hunt grants 15% faster attacks to every member of a top or bottom row with at least two troops. | Put two Ashfangs ahead of a Dartling in one outer row. |
 | Veilbound | Soul Harvest heals allies within 6 meters for 32 HP on a permanent death. Summons and the first Boneguard revival do not trigger a heal. | Place a Boneguard ahead of a Soulbinder. The summons buy time for the next wave. |
 
 ## Inspect a 3D unit
 
-Open **Unit guide** before a match or **Units** during play. Choose **Idle**, **March**, or **Attack** to preview the battlefield model. Drag across the figure or focus it and use the left and right arrow keys to turn it. During a fight, select a friendly or enemy troop and press **View 3D model** to inspect it with its team colors. The guide pauses combat while it is open.
+Open **Unit guide** before a match or **Units** during play. Choose **Idle**, **March**, **Attack**, or **Special** to preview the battlefield model. Select **Special** to hear its sound, then switch portraits to compare moves. Drag across the figure or focus it and use the left and right arrow keys to turn it. During a fight, select a friendly or enemy troop and press **View 3D model** to inspect it with its team colors. The guide pauses combat while it is open.
 
 **Bridge view** zooms in on the crossing. Use the mouse wheel or the plus and minus controls to adjust the camera.
 

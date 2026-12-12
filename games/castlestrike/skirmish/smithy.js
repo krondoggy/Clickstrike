@@ -1,3 +1,4 @@
+import { SPECIALS, MAX_SKILL, costOf, skillText } from './specials.js';
 import { COSTS, TECH, forgeLevel } from './forge.js';
 import { CARDS, ARMIES, TROOPS, profile, pack } from './armies.js';
 import { portrait } from './cards.js';
@@ -9,18 +10,56 @@ const emblems={
   haste:'M3 9l10 11L3 31M15 9l10 11-10 11M27 9l10 11-10 11',
 };
 
-export function initSmithy({show,order,match,selected,wave}){
+export function initSmithy({show,order,match,selected,wave,preview}){
   const panel=$('smithy'), shop=$('tech');
   shop.innerHTML=TECH.map(t=>'<section class="tech '+t.id+'">'+
     '<svg aria-hidden="true" viewBox="0 0 40 40"><path d="'+emblems[t.id]+'"/></svg>'+
     '<div><b>'+t.name+'</b><small></small><div class="levels">'+
     COSTS.map(()=>'<i></i>').join('')+'</div></div>'+
     '<button data-tech="'+t.id+'"></button></section>').join('');
+  let skills=false,active;
+  function training(leader){
+    const roster=TROOPS[leader.faction];
+    const count=id=>leader.slots.filter(p=>p?.id===id).length;
+    const tier=id=>leader.skills[id]||0;
+    const grid=$('skill-grid');
+    if(grid.dataset.army!==leader.faction){
+      grid.dataset.army=leader.faction;
+      grid.innerHTML=roster.map(d=>'<button data-student="'+d.id+'"><div>'+portrait(d.id)+'</div><span>'+d.name+'<small></small></span></button>').join('');
+    }
+    for(const b of grid.children){
+      const id=b.dataset.student,n=count(id),level=tier(id);
+      b.setAttribute('aria-pressed',id===active);
+      b.classList.toggle('reserve',!n);
+      b.querySelector('small').textContent=n?(level===MAX_SKILL?'Mastered':'Lv '+level+' / '+MAX_SKILL):'Reserve';
+      b.title=SPECIALS[id].name;
+    }
+    const skill=SPECIALS[active],level=tier(active),cost=costOf(active,level),owned=count(active);
+    $('skill-detail').style.setProperty('--spell',skill.color);
+    $('skill-picture').innerHTML=portrait(active);
+    $('skill-unit').textContent=CARDS[active].name+' · '+(level?'Level '+level:'Base')+' · '+skill.seconds+'s cooldown';
+    $('skill-name').textContent=skill.name;
+    $('skill-current').textContent=skillText(active,level);
+    $('skill-next').innerHTML=cost?'<b>Level '+(level+1)+'</b> '+skillText(active,level+1):'<b>Mastered</b> All upgrades learned.';
+    const train=$('train-skill');
+    train.disabled=!cost||!owned||leader.gold<cost;
+    train.innerHTML=!cost?'Max level':!owned?'Recruit first':
+      '<i class="coin"></i> '+cost+(train.disabled?' · Need '+(cost-leader.gold)+'g':' · Upgrade');
+  }
   const render=()=>{
     const s=match(),l=s.muster.leaders[0],f=l.forge;
     $('forge-army').textContent=ARMIES[l.faction].name+' · '+forgeLevel(f)+' / '+TECH.length*COSTS.length;
     $('forge-gold').textContent=s.gold.toLocaleString('en-US');
     $('forge-wave').textContent='Next deployment · Wave '+wave(s);
+    panel.dataset.house=l.faction;
+    $('army-shop').hidden=skills;
+    $('skill-shop').hidden=!skills;
+    $('army-tab').setAttribute('aria-pressed',!skills);
+    $('skill-tab').setAttribute('aria-pressed',skills);
+    if(skills){
+      $('forge-army').textContent=ARMIES[l.faction].name+' · Unit skills';
+      training(l);return;
+    }
     TECH.forEach((t,i)=>{
       const n=f[t.id],cost=COSTS[n],row=shop.children[i],button=row.querySelector('button');
       const label=t.stat+' +'+n*t.bonus+'%'+(cost?' → +'+(n+1)*t.bonus+'%':'');
@@ -37,8 +76,26 @@ export function initSmithy({show,order,match,selected,wave}){
       ' · Rank '+rank+'</b><small>'+stats.maxHp+' HP &nbsp; '+stats.damage+' ATK &nbsp; '+stats.attackSpeed.toFixed(2)+'s per hit</small></div>';
   };
   $('forge').onclick=()=>{
-    $('forge-note').textContent='Choose a permanent upgrade.';
+    const leader=match().muster.leaders[0];
+    skills=!!leader.slots[selected()];
+    active=(leader.slots[selected()]||leader.slots.find(Boolean)||TROOPS[leader.faction][0]).id;
+    $('forge-note').textContent='';
     render();show(panel);panel.scrollTop=0;
+  };
+  function switchTab(value){
+    skills=value;$('forge-note').textContent='';render();
+  }
+  $('army-tab').onclick=()=>switchTab(false);
+  $('skill-tab').onclick=()=>switchTab(true);
+  $('skill-grid').onclick=e=>{
+    const id=e.target.closest('[data-student]')?.dataset.student;
+    if(id){active=id;switchTab(true);}
+  };
+  $('try-skill').onclick=()=>preview(active);
+  $('train-skill').onclick=()=>{
+    if(!order('skill',{id:active}))return;
+    render();
+    $('forge-note').textContent=SPECIALS[active].name+' trained for wave '+wave(match())+'.';
   };
   shop.onclick=e=>{
     const id=e.target.closest('[data-tech]')?.dataset.tech;

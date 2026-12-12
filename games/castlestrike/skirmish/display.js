@@ -1,9 +1,11 @@
+import { specialPose } from './gestures.js';
+import { paintCast } from './spell-effects.js';
 import { createUnitModel, animateUnit } from '../src/unit-models.js';
 import { miniature } from '../src/figure-view.js';
 
 // A separate clock lets players inspect the game rig while the match is paused.
-export function createDisplay(dialog,canvas,buttons){
-  let draw;
+export function createDisplay(dialog,canvas,buttons,listen){
+  let draw,playCue=false;
   const reduce=matchMedia('(prefers-reduced-motion: reduce)');
   let action=reduce.matches?'idle':'attack',angle=-.51,drag=null;
   let figure,card,request,last=0,elapsed=0,dirty=true;
@@ -23,11 +25,16 @@ export function createDisplay(dialog,canvas,buttons){
       delta:dt,walk:march?1:0,speed:card.speed,death:0,spawn:1,hit:0,
       attack:action==='attack'&&progress<1?progress:Infinity,
     }},elapsed,reduce.matches&&action==='idle');
+    const special=action==='special',phase=elapsed%2.15-.46;
+    if(special){
+      specialPose(figure,phase);
+      if(playCue&&phase>=0){listen(card.id);playCue=false;}
+    }
     if(flying)figure.position.y-=2.64;
     // Leave room for the whole cast, including a raised staff or wingtip.
     const pitch=flying?.218:siege||type==='spider'?.354:.205;
     const {caster,model}=figure.userData;
-    const tall=action==='attack';
+    const tall=action==='attack'||special;
     const framing=flying?6.57:riding?5.07:siege?(model==='ballista'?3.91:5.55):
       type==='spider'?3.97:type==='ghost'?4.489:caster?(tall?4.997:4.121):
       model==='headhunter'&&tall?5.29:model==='ghoul'?3.585:4.156;
@@ -43,7 +50,14 @@ export function createDisplay(dialog,canvas,buttons){
     // On narrow touch screens the taller units can use more of the stage
     // when seen head-on. Keep space for wings throughout the turn.
     const span=flying||type==='spider'?reach:reach*(.78+.22*Math.abs(Math.sin(angle)));
-    draw(figure,pitch,Math.min(canvas.height/framing,width/span)/baseScale,canvas.height*baseline);
+    draw(figure,pitch,Math.min(canvas.height/framing,width/span)/baseScale*(special?.88:1),canvas.height*baseline);
+    if(special&&phase>=0&&phase<.86){
+      const source={x:width*.5,y:canvas.height*.55},d=Math.sin(angle)<0?-1:1;
+      const target={x:source.x+d*width*.28,y:source.y+canvas.height*.09};
+      const aid=['priest','shaman','paladin'].includes(card.id);
+      paintCast(canvas.getContext('2d'),{unitId:card.id,tier:1,source,
+        targets:aid?[]:[target],allies:[source]},phase,Math.min(width*.098,canvas.height*.14),p=>p);
+    }
 
   }
   function play(mode){
@@ -53,7 +67,7 @@ export function createDisplay(dialog,canvas,buttons){
     cancelAnimationFrame(request);
     request=requestAnimationFrame(paint);
   }
-  buttons.onclick=e=>{if(e.target.dataset.pose)play(e.target.dataset.pose);};
+  buttons.onclick=e=>{if(e.target.dataset.pose){playCue=e.target.dataset.pose==='special';play(e.target.dataset.pose);}};
   canvas.onpointerdown=e=>{
     canvas.setPointerCapture(e.pointerId);
     drag={x:e.clientX,start:angle,id:e.pointerId};
@@ -69,6 +83,7 @@ export function createDisplay(dialog,canvas,buttons){
   };
   dialog.addEventListener('close',()=>{cancelAnimationFrame(request);drag=null;});
   return (d,team)=>{
+    playCue=dialog.open&&action==='special'&&!reduce.matches;
     card=d;figure=createUnitModel(d.model,team);
     figure.userData.phase=.4;
     angle=figure.userData.type==='mounted'?.839:d.id==='archer'?-.839:.468;

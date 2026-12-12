@@ -29,7 +29,7 @@ const code = await build({ ...common, entryPoints:[js], format:'esm', plugins:[{
     }));
   },
 }] });
-const style = await build({ ...common, entryPoints:[css], loader:{'.ttf':'dataurl','.png':'dataurl','.svg':'dataurl'} });
+const style = await build({ ...common, entryPoints:[css], loader:{'.ttf':'dataurl','.png':'dataurl','.webp':'dataurl','.svg':'dataurl'} });
 const notices = await Promise.all(['LICENSE','games/castlestrike/vendor/THREE-LICENSE.txt','games/castlestrike/assets/CINZEL-LICENSE.txt','games/castlestrike/assets/INTER-LICENSE.txt'].map(file=>readFile(path.join(root,file),'utf8')));
 const credits = (await readFile(path.join(audio,'credits.html'),'utf8')).split('<main>')[1].split('<p><small>')[0];
 const page = (await readFile(path.join(app,html),'utf8'))

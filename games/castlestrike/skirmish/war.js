@@ -1,5 +1,6 @@
+import { SPECIALS,costOf } from './specials.js';
 import { initSmithy } from './smithy.js';
-import { COSTS, TECH, forgeLevel } from './forge.js';
+import { COSTS, TECH } from './forge.js';
 import { WarField } from './theatre.js';
 import { locate } from './contacts.js';
 import { SkirmishAudio } from './score.js';
@@ -104,19 +105,25 @@ function confirmAction(title, detail, label, callback) {
 all('.help').forEach(b=>b.onclick=()=>show($('guide')));
 $('credits-button').onclick=()=>show($('credits'));
 if (!$('notices').textContent.trim()) $('notices').innerHTML = '<a href="../../../assets/audio/sfx/credits.html" target="_blank" rel="noopener">Sound credits</a>';
-const book=initBook(show);
+const book=initBook(show,id=>audio.signature(id,{},true));
 all('.codex').forEach(b=>b.onclick=()=>{
   if(menuOpen())book(faction);
   else book(game.state.faction,recruit||me()[selected]?.id,nextTurnWave(game.state),undefined,{
-    faction:game.state.faction,forge:game.state.muster.leaders[0].forge,unit:me()[selected],paired:pack(me(),selected),
+    faction:game.state.faction,skills:game.state.muster.leaders[0].skills,forge:game.state.muster.leaders[0].forge,unit:me()[selected],paired:pack(me(),selected),
   });
 });
 $('inspection').onclick=()=>{
   const live=game.state.units.find(u=>u.id===inspected);
-  if(live)book(UNIT_MAP[live.unitId].faction,live.unitId,game.state.wave,live.team);
+  if(live)book(UNIT_MAP[live.unitId].faction,live.unitId,game.state.wave,live.team,{liveTier:live.summonedBy?null:live.specialLevel});
 };
 const nextTurnWave=s=>s.wave+(3-s.wave%3)%3+1;
-initSmithy({show,order,match:()=>game.state,selected:()=>selected,wave:nextTurnWave});
+initSmithy({show,order,match:()=>game.state,selected:()=>selected,wave:nextTurnWave,
+  preview(id){
+    const s=game.state,leader=s.muster.leaders[0],j=leader.slots.findIndex(p=>p?.id===id);
+    book(s.faction,id,nextTurnWave(s),undefined,{...leader,unit:leader.slots[j],paired:pack(leader.slots,j)});
+    document.querySelector('[data-pose=special]').click();
+  },
+});
 $('menu').querySelector('.choices').innerHTML=FACTION.map(factionButton).join('');
 $('guide-factions').innerHTML=Object.values(ARMIES).map(a=>'<p><b>'+a.name+'</b> · '+a.effect+'</p>').join('');
 const allyInputs=[$('ally1'),$('ally2')];
@@ -246,7 +253,7 @@ function order(type,params={}){
   }
   if(type==='recruit'||type==='sell'||type==='move')selected=recruit=null;
   hover=null;
-  if(type!=='start')audio.play(({forge:'upgrade',mine:'mine',upgrade:'upgrade',move:'swap',recruit:'place',sell:'pay'})[type]);
+  if(type!=='start')audio.play(({skill:'upgrade',forge:'upgrade',mine:'mine',upgrade:'upgrade',move:'swap',recruit:'place',sell:'pay'})[type]);
   if(['mine','sell','upgrade'].includes(type))notify(res.message);
   updateHud();save();return true;
 }
@@ -287,7 +294,7 @@ $('roster').onfocusout=()=>{hover=null;details();};
 function details(){
   const box=$('details');box.hidden=!hover;
   if(!hover)return;
-  setHTML(box,'<div class="book-portrait">'+portrait(hover)+'</div>'+description(hover,nextTurnWave(game.state),1,false,game.state.muster.leaders[0].forge));
+  setHTML(box,'<div class="book-portrait">'+portrait(hover)+'</div>'+description(hover,nextTurnWave(game.state),1,false,game.state.muster.leaders[0].forge,game.state.muster.leaders[0].skills[hover]));
 }
 document.addEventListener('keydown',e=>{
   // A shortcut may arrive after the dialog closed but before its close event.
@@ -398,6 +405,8 @@ function formation(s){
     const u=UNIT_MAP[card.dataset.unit],lock=unlock(u)>Math.max(1,s.wave),max=u.hero&&units.some(p=>p.id===u.id);
     const stats=profile(u.id,1,nextTurnWave(s),false,s.muster.leaders[0].forge);
     setHTML(card.querySelector('.stats'),glyph('hp')+fmt(stats.maxHp)+' '+glyph('hit')+fmt(stats.damage));
+    const tier=s.muster.leaders[0].skills[u.id]||0;
+    setHTML(card.querySelector('.skill-pips'),'<i></i>'.repeat(tier));
     card.classList.toggle('locked',lock||!!max);
     card.classList.toggle('poor',s.gold<price(u.id)||lock||!!max);
     card.setAttribute('aria-pressed',recruit===u.id);
@@ -429,8 +438,10 @@ function updateHud(){
   changeText('gold',s.gold);
   changeText('pay','+'+earnings(s,0)+' in '+Math.ceil(timeToPay(s))+'s');
   const forge=leaders[0].forge;
-  changeText('forge-count',forgeLevel(forge)+' / '+TECH.length*COSTS.length);
-  $('forge').classList.toggle('ready',TECH.some(t=>s.gold>=COSTS[forge[t.id]]));
+  const affordable=leaders[0].slots.some(p=>p&&s.gold>=(costOf(p.id,leaders[0].skills[p.id]||0)??Infinity));
+  $('forge').classList.toggle('ready',affordable||TECH.some(t=>s.gold>=COSTS[forge[t.id]]));
+  const focus=me()[selected];
+  changeText('forge-count',focus?'Skill '+(leaders[0].skills[focus.id]||0)+'/3':'& Skills');
   const pair=nextPair(s);
   changeText('wave',prep?'Formation':'Next · '+NAMES[pair]);
   changeText('turn',prep?'You march first':'Your turn in '+clock(Math.ceil(timeToTurn(s))));
@@ -481,7 +492,9 @@ function updateHud(){
   $('inspection').hidden=!live||field.editing;
   if(live){
     const stats=getUnitStats(s,live.unitId,{team:live.team,live});
-    setHTML($('inspection'),'<b>'+UNIT_MAP[live.unitId].name+'</b> · '+NAMES[live.commander]+' · '+name(factionOf(s,live.commander))+'<br>'+fmt(live.hp)+' / '+fmt(live.maxHp)+' HP · '+fmt(stats.damage)+' ATK'+(live.shield?' · '+fmt(live.shield)+' shield':'')+'<br>'+UNIT_MAP[live.unitId].ability+' · Weak to '+UNIT_MAP[live.unitId].counter.toLowerCase()+'<em>View 3D model →</em>');
+    const remaining=Math.max(0,Math.ceil(live.specialReady-s.time));
+    const skill=live.summonedBy?'Summoned':SPECIALS[live.unitId].name+' · '+(live.castAt?'Casting':remaining?remaining+'s':'Ready');
+    setHTML($('inspection'),'<b>'+UNIT_MAP[live.unitId].name+'</b> · '+NAMES[live.commander]+' · '+name(factionOf(s,live.commander))+'<br>'+fmt(live.hp)+' / '+fmt(live.maxHp)+' HP · '+fmt(stats.damage)+' ATK'+(live.shield?' · '+fmt(live.shield)+' shield':'')+'<br>'+UNIT_MAP[live.unitId].ability+' · Weak to '+UNIT_MAP[live.unitId].counter.toLowerCase()+'<br>'+skill+'<em>View 3D model →</em>');
   }
   formation(s);layout();
 }

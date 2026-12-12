@@ -1,3 +1,4 @@
+import { SPECIALS, skillText } from './specials.js';
 import { createDisplay } from './display.js';
 import { ARMIES, FACTION, TROOPS, CARDS, COUNTERS, unlock, profile } from './armies.js';
 
@@ -23,23 +24,25 @@ export function factionButton(f){
 
 export function card(d,i){
   return '<button class="troop '+(d.hero?'champion':d.role)+'" data-unit="'+d.id+'" '+
-    'aria-label="Recruit '+d.name+' for '+d.cost+' gold. '+d.job+'. '+d.ability+'. '+d.text+'">'+
-    '<div class="portrait">'+portrait(d.id)+frame(d.faction)+'<kbd>'+(i+1)+'</kbd><span>'+d.job+'</span></div>'+
+    'aria-label="Recruit '+d.name+' for '+d.cost+' gold. '+d.job+'. '+d.ability+'. '+d.text+' Special: '+SPECIALS[d.id].name+'.">'+
+    '<div class="portrait">'+portrait(d.id)+frame(d.faction)+'<kbd>'+(i+1)+'</kbd><i class="skill-pips" aria-hidden="true"></i><span>'+d.job+'</span></div>'+
     '<b>'+d.name+'</b><div class="stats"></div><div class="purchase"></div></button>';
 }
-export function description(id,wave,rank=1,paired=false,forge){
+export function description(id,wave,rank=1,paired=false,forge,tier=0){
+  const skill=SPECIALS[id];
   const d=CARDS[id], p=profile(id,rank,wave,paired,forge);
   return '<div class="unit-info"><small>'+d.job+' · '+ARMIES[d.faction].name+'</small>'+
     '<strong>'+d.name+'</strong><div class="vitals">'+p.maxHp+' HP · '+p.damage+' ATK · '+p.armor+' armor</div>'+
     '<span><b>'+d.ability+'</b> · '+d.text+'</span>'+
+    '<div class="skill-copy" style="--spell:'+skill.color+'"><b>'+skill.name+'</b> · '+(tier==null?'Summons cannot cast':(tier?'Lv '+tier:'Base')+' · '+skill.seconds+'s cooldown<br>'+skillText(id,tier))+'</div>'+
     '<small>'+d.attackType+' · '+(d.canHitAir?'Air & ground':'Ground only')+' · Range '+p.range+' · '+Number(p.attackSpeed.toFixed(2))+'s per hit</small>'+
     '<div class="counter">Weak to '+d.counter.toLowerCase()+'</div></div>';
 }
 
-export function initBook(show){
+export function initBook(show,listen){
   const $=id=>document.getElementById(id);
   const tabs=$('book-tabs'),units=$('book-units'),entry=$('book-entry');
-  const display=createDisplay($('codex'),$('figure'),$('pose-controls'));
+  const display=createDisplay($('codex'),$('figure'),$('pose-controls'),listen);
   let wave=1, inspectedId, inspectedTeam, training;
   function choose(id){
     for(const b of units.children)b.setAttribute('aria-pressed',b.dataset.entry===id);
@@ -48,7 +51,7 @@ export function initBook(show){
     display(d,id===inspectedId?inspectedTeam:undefined);
     const own=d.faction===training?.faction;
     const chosen=own&&training.unit?.id===id;
-    entry.innerHTML=description(id,wave,chosen?training.unit.rank:1,chosen&&training.paired,own?training.forge:null)+
+    entry.innerHTML=description(id,wave,chosen?training.unit.rank:1,chosen&&training.paired,own?training.forge:null,own?training.skills?.[id]:id===inspectedId?training?.liveTier:0)+
       '<div class="book-cost"><i class="coin"></i>'+d.cost+' · '+(unlock(d)>1?'Wave '+unlock(d):'Available at launch')+'</div>'+
       '<button id="counter-link">View counter · '+counter.name+' →</button>';
     $('counter-link').onclick=()=>browse(counter.faction,counter.id);

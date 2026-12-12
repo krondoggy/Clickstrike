@@ -18,8 +18,8 @@ svg{width:1.35em;height:1.35em;display:block;fill:none;stroke:currentColor;strok
 .crest{display:block;width:54px;height:54px;background:center / contain no-repeat;filter:drop-shadow(0 4px 3px #080909a8);flex:none}
 .crest.alliance{background-image:url(../assets/ui/alliance-crest.svg)}
 .crest.horde{background-image:url(../assets/ui/horde-crest.svg)}
-.art,.hero{background-size:300% 300%;background-repeat:no-repeat;background-image:url(../assets/portraits-alliance.png)}
-.art.horde,.hero.right{background-image:url(../assets/portraits-horde.png)}
+.art,.hero{background-size:300% 300%;background-repeat:no-repeat;background-image:url(../assets/war-alliance.webp)}
+.art.horde,.hero.right{background-image:url(../assets/war-horde.webp)}
 #menu{position:fixed;inset:0;z-index:5;background:radial-gradient(ellipse at 50% 30%,#273444,#0b141f 47%,#080d12 85%);display:flex;overflow:auto;isolation:isolate}
 #menu:before{content:"";position:fixed;inset:0;background:url(../assets/ui/stone-grain.svg);opacity:.21;z-index:-1}
 #menu:after{content:"";position:fixed;inset:14px;border:1px solid #e4bc6947;outline:1px solid #e4bc6921;outline-offset:4px;pointer-events:none}

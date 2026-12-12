@@ -1,3 +1,6 @@
+import { specialPose } from './gestures.js';
+import { paintCast } from './spell-effects.js';
+import { takeCasts, SPECIALS } from './specials.js';
 import * as THREE from '../vendor/three.module.js';
 import { paintRoad, fortifications } from './kingdom.js';
 import { Contacts } from './contacts.js';
@@ -246,6 +249,10 @@ export class WarField extends Battlefield {
     for(const u of visible){
       const root=this.units.get(u.id);if(!root||u.hp<=0||u.action==='dead')continue;
       this.teamRings.setColorAt(index++,color.set(teamColor(u.commander)));
+      if(!this.reducedMotion&&!u.stunTime&&!u.summonedBy){
+        const at=u.castAt||u.specialReady-SPECIALS[u.unitId].seconds;
+        if(at>0)specialPose(root,this.time-at);
+      }
       const {type}=root.userData;
       if(u.rosterId==='plan'){
         // Keep silhouettes inside the selectable rank, even for airborne troops.
@@ -258,6 +265,11 @@ export class WarField extends Battlefield {
     const cues=this.contacts.read(frame,frame.time,this.audioEvents);
     this.audioEvents=[];
     this.cues=cues.sounds;
+    this.casts=this.casts.filter(f=>frame.time-f.at<.86);
+    for(const f of this.casts)if(!f.played&&f.at<=frame.time+.00001){
+      f.played=true;
+      this.cues.unshift({kind:'signature',unitId:f.unitId,x:f.source.x,z:f.source.z,tier:f.tier});
+    }
     this.aftermath.advance(this,cues.hits,frame.delta);
   }
   glow(x,z,y,color,size,alpha){
@@ -325,6 +337,8 @@ export class WarField extends Battlefield {
   }
   draw(s,dt,events=[]){
     if(this.lastState!==s){this.contacts=new Contacts();this.aftermath.clear();}
+    if(this.lastState!==s)this.casts=[];
+    this.casts.push(...takeCasts(s));
     this.audioEvents=events;
     const delta=s.paused||this.reducedMotion?0:dt;
     this.clock+=delta;
@@ -334,6 +348,8 @@ export class WarField extends Battlefield {
     super.render(s,s.paused?0:dt*s.speed);
     this.ambient(this.renderedState,delta);
     this.aftermath.draw(this);
+    const project=p=>this.project(p.x,p.z,p.y);
+    for(const f of this.casts)paintCast(this.ink,f,this.time-f.at,this.viewWidth/this.width,project,this.reducedMotion);
     return this.cues;
   }
 }

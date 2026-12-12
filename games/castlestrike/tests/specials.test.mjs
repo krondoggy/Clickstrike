@@ -1,0 +1,128 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { teams, resume } from '../skirmish/lineup.js';
+import { CARDS } from '../skirmish/armies.js';
+import { costOf, SPECIALS, skillText, takeCasts } from '../skirmish/specials.js';
+import { signatureBuffer } from '../skirmish/signatures.js';
+import { specialPose } from '../skirmish/gestures.js';
+import { createUnitModel, animateUnit } from '../src/unit-models.js';
+
+const ids=Object.keys(CARDS);
+const order=(g,id)=>g.command({type:'skill',id});
+function encounter(id,level){
+  const g=teams({faction:CARDS[id].faction,seed:2}),s=g.state,l=s.muster.leaders[0];
+  // Include locked flyers and heroes in a controlled, one-on-one engagement.
+  l.slots[9]={id,rank:1};
+  s.gold=l.gold=10000;
+  for(let n=0;n<level;n++){
+    const before=s.gold;
+    assert.ok(order(g,id).ok);
+    assert.equal(before-s.gold,costOf(id,n));
+    assert.ok(n===0||costOf(id,n)>costOf(id,n-1));
+  }
+  if(level===3){
+    const before=g.serialize();
+    assert.equal(order(g,id).ok,false);
+    assert.equal(g.serialize(),before);
+  }
+  assert.ok(g.command({type:'start'}).ok);
+  const [u,v]=s.units;
+  s.units=[u,v];u.x=-.76;u.z=0;v.x=.76;v.z=0;
+  v.hp=v.maxHp=4500;v.damage=1;u.hp=u.maxHp*.45;
+  // Keep the test opponent's own special from interrupting the windup.
+  v.specialReady=10;
+  assert.equal(u.specialLevel,level);
+  let windup,cast;
+  for(let i=0;i<60&&!cast;i++){
+    g.update(.1);
+    if(u.castAt&&!windup)windup=g.serialize();
+    cast=takeCasts(s).find(f=>f.sourceId===u.id);
+  }
+  assert.ok(windup&&cast,id+' never cast');
+  assert.equal(cast.tier,level);
+  assert.equal(cast.unitId,id);
+  assert.ok(cast.targets.length||cast.allies.length);
+  assert.equal(u.specialReady,cast.at+SPECIALS[id].seconds);
+  assert.deepEqual(takeCasts(s),[]);
+  const saved=resume(windup);
+  while(saved.state.time<s.time)saved.update(.1);
+  assert.equal(saved.serialize(),g.serialize());
+  assert.ok(resume(g.serialize()));
+  return [v.hp,v.poison,v.armorBreak,u.shield,u.hp,...s.units.slice(2).map(a=>a.hp)];
+}
+
+test('Every recruit casts its own automatic special and training improves the actual result',()=>{
+  assert.equal(Object.keys(SPECIALS).length,27);
+  assert.equal(new Set(ids.map(id=>SPECIALS[id].name)).size,27);
+  for(const id of ids){
+    assert.equal(new Set([0,1,2,3].map(n=>skillText(id,n))).size,4);
+    const base=encounter(id,0),trained=encounter(id,3);
+    assert.notDeepEqual(trained,base,id);
+  }
+});
+
+test('Training belongs to the commander, survives replay and affects all future copies',()=>{
+  const g=teams({seed:2}),s=g.state,l=s.muster.leaders[0];
+  for(const id of ['grunt','footman','toString',undefined])assert.ok(!order(g,id).ok);
+  for(const slot of [4,9])assert.ok(g.command({type:'recruit',slot,id:'footman'}).ok);
+  assert.ok(g.command({type:'start'}).ok);
+  assert.ok(order(g,'footman').ok);
+  assert.equal(s.gold,10);
+  assert.ok(!order(g,'footman').ok);
+  assert.deepEqual(l.skills,{footman:1});
+  assert.ok(s.muster.leaders.slice(1).every(a=>!Object.keys(a.skills).length));
+  assert.deepEqual(s.units.filter(u=>!u.commander).map(u=>u.specialLevel),[0,0]);
+  const replay=teams({seed:2});
+  for(const cmd of s.muster.log)assert.ok(replay.command(cmd).ok);
+  for(const game of [g,replay]){game.update(60);game.update(45);}
+  assert.equal(g.serialize(),replay.serialize());
+  assert.deepEqual(s.units.filter(u=>!u.commander&&u.age<1).map(u=>u.specialLevel),[1,1]);
+  assert.deepEqual(teams().state.muster.leaders[0].skills,{});
+});
+
+test('Army forge saves migrate with purchases intact and malformed skill data is rejected',()=>{
+  const g=teams();
+  g.command({type:'recruit',id:'footman',slot:9});
+  g.command({type:'forge',tech:'health'});
+  g.command({type:'start'});g.update(12);
+  const old=JSON.parse(g.serialize());
+  old.muster.version=5;
+  for(const l of old.muster.leaders)delete l.skills;
+  for(const u of old.units){delete u.specialReady;delete u.specialLevel;delete u.castAt;}
+  const current=resume(old);
+  assert.deepEqual(JSON.parse(current.serialize()),JSON.parse(g.serialize()));
+  for(const corrupt of [
+    s=>s.muster.leaders[0].skills={footman:4},
+    s=>s.muster.leaders[0].skills={grunt:1},
+    s=>s.muster.leaders[0].skills={footman:-1},
+    s=>s.units[0].specialLevel=2,s=>s.units[0].specialReady=99,s=>s.units[0].castAt='a',
+  ]){
+    const bad=JSON.parse(current.serialize());corrupt(bad);
+    assert.throws(()=>resume(bad));
+  }
+});
+
+test('27 unique sound phrases and individual articulated special poses',()=>{
+  const pcm=new Set(),poses=new Set();
+  const ctx={createBuffer:(_,n)=>{const a=new Float32Array(n);return {getChannelData:()=>a};}};
+  for(const id of ids){
+    const buf=signatureBuffer(ctx,id).getChannelData(0);
+    assert.ok(buf.every(v=>Number.isFinite(v)&&Math.abs(v)<.93));
+    assert.ok(buf.some(v=>Math.abs(v)>.75));
+    pcm.add(createHash('sha256').update(buf).digest('hex'));
+    const root=createUnitModel(id,'player'),joints=root.userData.joints;
+    const values=()=>joints.flatMap(j=>[...j.position,j.rotation.x,j.rotation.y,j.rotation.z]);
+    const data=[];
+    for(const t of [-.13,.15]){
+      animateUnit(root,{action:'idle'},1);
+      const before=values();specialPose(root,t);
+      data.push(values().map((v,i)=>Math.round((v-before[i])*1000)));
+    }
+    assert.ok(data.flat().every(Number.isFinite));
+    assert.ok(data.flat().some(v=>v!==0),id);
+    poses.add(JSON.stringify(data));
+  }
+  assert.equal(pcm.size,27);
+  assert.equal(poses.size,27);
+});
