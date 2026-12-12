@@ -24,7 +24,11 @@
     <section id="field" aria-label="Battlefield">
       <div id="crossing"><strong id="owner"></strong><div class="track"><i id="influence"></i></div></div>
       <div id="board" aria-label="Your formation"></div>
-      <div id="north" class="wing"></div><div id="south" class="wing"></div>
+      <button id="map-view">Full map</button>
+      <div id="camps" aria-label="Allied formation areas">
+        <button class="camp" id="my-camp" aria-label="Edit my formation"></button>
+        <div class="camp"></div><div class="camp"></div>
+      </div>
       <div id="sites"><button data-site="0"></button><button data-site="1"></button></div>
       <div id="preview-label">Next wave</div>
       <div id="wave-flash" hidden></div>
@@ -51,6 +55,7 @@
       <aside id="orders">
         <div class="wave-title"><b id="wave"></b><span id="eta"></span></div>
         <div class="track"><i id="wave-progress"></i></div>
+        <div id="turn"></div>
         <div id="mini" aria-label="Formation overview"></div>
         <div id="actions" hidden>
           <button id="rank"></button><button id="dismiss"></button>
@@ -75,21 +80,24 @@
       </div>
       <div class="difficulty" aria-label="AI difficulty"><small>Opponent</small><button data-level="easy">Easy</button><button data-level="normal" aria-pressed="true">Normal</button><button data-level="hard">Hard</button></div>
       <button class="gold" id="new"><span data-icon="battle"></span> New 3v3 skirmish</button>
-      <p class="tip" id="tip">Arrange your ranks. Hold the bridge. Break their castle.</p>
+      <p class="tip" id="tip">One castle. Four towers. Take turns marching with your allies.</p>
     </div>
     <footer><a href="duel.html">1v1 · Manual March</a><button id="credits-button">Credits</button></footer>
   </section>
   <dialog id="guide">
     <form method="dialog"><button class="icon close" aria-label="Close">×</button>
     <div class="eyebrow">Field guide</div><h2>How to play</h2>
-    <p>Destroy the opposing castle. You command the center. Rowan leads the north wing and Vale leads the south. Each commander has a separate army and treasury.</p>
+    <p>Three commanders defend one castle on each side of the crossing. Break through two forward towers and two inner towers to destroy the enemy castle.</p>
     <h3>Set your line</h3>
-    <p>Choose a troop card, then tap a square. The enemy is to your right. Drag troops or tap two squares to move or swap them. Put infantry ahead of archers, casters or siege in the same row to grant the rear troops 70 shield for 19 seconds. Riders and flyers can outpace the line.</p>
+    <p>Choose a troop card, then tap a square. The enemy is to your right. Drag troops or tap two squares to move or swap them. Place infantry ahead of ranged, support or siege troops in the same row to grant them 70 shield for 30 seconds. Riders and flyers can outpace the line.</p>
+    <h3>Take turns</h3>
+    <p>You face Magnus first. After 35 seconds, Rowan faces Rook. Vale and Ash follow 35 seconds later. Your formation deploys again at 1:45. Survivors keep fighting alongside the next army.</p>
+    <p>Full map shows all three allied camps. These are safe places to plan. Enemy formations stay hidden until they march. Each commander has a separate treasury.</p>
     <h3>Fight for the bridge</h3>
-    <p>Both armies march every 24 seconds. Survivors stay in battle. Hold the bridge at launch to strike an enemy tower or the exposed castle for 720 damage. After wave 10 the strike deals 1,500. At 12 minutes both castles start losing health.</p>
+    <p>All waves use the same road. Bridge control gives each teammate 4 extra gold per payday. Only troops damage defenses. The match continues until a castle falls.</p>
     <h3>Fund your next wave</h3>
     <p>Earn 40 gold every 10 seconds, plus 4 while holding the bridge. Build a keep mine for safe income or a river mine for more gold. Tap a built mine before battle for a full refund, or during battle to upgrade it. Enemies pushing through the southern approach shut the river mine down until cleared. Allies get a quarter of mine proceeds.</p>
-    <p>Select a placed troop to promote or dismiss it. Each promotion adds 32% base health and damage. Dismissals refund the full cost in preparation and 75% during battle. Edits apply to future waves. After launch, the battle continues while you edit.</p>
+    <p>Select a placed troop to promote or dismiss it. Each promotion adds 32% base health and damage. Dismissals refund the full cost in preparation and 75% during battle. Edits apply on your next turn. After launch, the battle continues while you edit.</p>
     <p class="tip">F for formation · Space to pause · 1–9 to recruit · Esc to cancel · Scroll to zoom · Right-drag or swipe to pan</p>
     <button class="gold">Understood</button></form>
   </dialog>

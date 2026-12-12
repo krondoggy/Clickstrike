@@ -34,6 +34,22 @@ async function checkField(page){
   assert.deepEqual(covered,[]);
 }
 const cell=n=>'[data-cell="'+n+'"]';
+async function screenshot(page,name){
+  if(process.env.CASTLE_SCREENSHOTS)await page.screenshot({path:'test-results/'+name+'.png'});
+}
+async function checkMap(page){
+  await page.waitForFunction(()=>castleStrike.battlefield.overview&&!castleStrike.battlefield.cameraTarget);
+  assert.equal(await page.locator('#camps .camp:visible').count(),3);
+  assert.ok(await page.evaluate(()=>{
+    const field=castleStrike.battlefield;
+    const previews=field.renderedState.units.filter(u=>u.rosterId==='plan');
+    return new Set(previews.map(u=>u.commander)).size===3 && previews.every(u=>u.team==='player'&&Math.abs(u.z)>14)
+      && field.structures.size===10 && castleStrike.state.structures.every(b=>{
+        const p=field.project(b.x,b.z);
+        return p.x>0&&p.x<field.viewWidth&&p.y>0&&p.y<field.viewHeight;
+      });
+  }));
+}
 try {
   const page=await launch(1440,900);
   const click=s=>page.locator(s).click();
@@ -59,15 +75,26 @@ try {
   await click(cell(6));
   await click(cell(9));
   await click('#rank');
+  await screenshot(page,'teams-camp');
+  await click('#map-view');
+  await checkMap(page);
+  assert.equal(await page.locator('#sites button:visible').count(),2);
+  await click('#my-camp');
+  await checkField(page);
   assert.ok(await page.evaluate(async()=>{
     const audio=castleStrike.audio;
     await audio.effectsReady;
     return audio.enabled && audio.effectBuffers.size>=20 && !audio.effectErrors.length;
   }));
   await click('#march');
-  await page.waitForFunction(()=>new Set(castleStrike.state.units.map(u=>u.commander)).size===6);
-  await page.evaluate(()=>castleStrike.game.update(24));
+  await checkMap(page);
+  assert.deepEqual(await page.evaluate(()=>[...new Set(castleStrike.state.units.map(u=>u.commander))]),[0,3]);
+  await page.evaluate(()=>castleStrike.game.update(20));
+  await screenshot(page,'teams-battle');
+  await page.evaluate(()=>castleStrike.game.update(15));
   await page.waitForFunction(()=>castleStrike.state.wave>=2);
+  await page.waitForSelector('#wave:text("Vale")');
+  assert.ok(await page.evaluate(()=>castleStrike.state.muster.leaders[1].sent>0&&castleStrike.state.muster.leaders[4].sent>0));
   await click('#pause');
   await page.waitForSelector('#break');
   const tick=await page.evaluate(()=>castleStrike.state.muster.tick);
@@ -100,9 +127,13 @@ try {
   assert.equal(await phone.locator('#gold').textContent(),'50');
   await tap('#march');
   await phone.waitForFunction(()=>castleStrike.state.wave===1);
+  await tap('#map-view');
+  await checkMap(phone);
+  await screenshot(phone,'teams-mobile-map');
   await tap('#march');
   await phone.setViewportSize({width:375,height:667});
   await checkField(phone);
+  await screenshot(phone,'teams-mobile-camp');
   await tap(cell(14));
   await tap(cell(4));
   assert.equal(await phone.evaluate(()=>castleStrike.state.muster.leaders[0].slots[4].id),'grunt');

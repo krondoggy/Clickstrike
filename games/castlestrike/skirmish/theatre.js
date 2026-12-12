@@ -2,7 +2,7 @@ import * as THREE from '../vendor/three.module.js';
 import { Battlefield } from '../src/battlefield.js';
 import { part, bakedMesh } from '../src/unit-models.js';
 import { attackPose } from '../src/render-motion.js';
-import { COLORS, MINES, position, covered, contested } from './lineup.js';
+import { COLORS, MINES, CAMPS, KEEP_X, FILE_SPACING, ROW_SPACING, previewPosition, covered, contested } from './lineup.js';
 
 const gold='#ffc75d', oak='#774327', stone='#787a78';
 const noise = n => {const v=Math.sin(12.13*n)*23651.71;return v-Math.floor(v);};
@@ -34,17 +34,43 @@ function shaft() {
   return {group,mine,rotor,rock};
 }
 
+// Separate practice yards on the banks above and below the single combat road.
+function yard(p,{x,z},index){
+  const w=FILE_SPACING*5,h=ROW_SPACING*3,trim=COLORS[index];
+  part(p,'box','#524e44',x,-.09,z,w+1.3,.22,h+1.3);
+  for(let j=0;j<15;j++){
+    const a=previewPosition(index,j);
+    part(p,'box',j%2?'#716855':'#80755e',a.x,.005,a.z,FILE_SPACING-.11,.09,ROW_SPACING-.11);
+    part(p,'box','#b3a078',a.x,.055,a.z,.34,.03,.34,0,.785);
+  }
+  for(const d of [-1,1]){
+    part(p,'box',trim,x,.09,z+d*(h/2+.18),w+.5,.14,.24);
+    part(p,'box',trim,x+d*(w/2+.18),.09,z,.24,.14,h+.5);
+    for(const e of [-1,1]){
+      const px=x+d*(w/2+.38),pz=z+e*(h/2+.38);
+      part(p,'box','#9a9279',px,.32,pz,.86,.7,.86);
+      part(p,'pyramid',gold,px,.86,pz,1.3,.54,1.3,0,.785);
+      if(e>0)continue;
+      part(p,'cylinder',oak,px,2.1,pz,.14,3.3,.14);
+      part(p,'sphere',gold,px,3.84,pz,.31,.31,.31);
+      part(p,'box',trim,px+d*.68,2.85,pz,1.35,1.18,.14);
+      part(p,'box','#24354c',px+d*.68,2.85,pz+.08,.52,.52,.06,0,0,.785);
+    }
+  }
+}
+
 function landscape(world,scene){
   // Weathered pavers, wildflower banks and banners are batched into one mesh.
   const p=[];
+  CAMPS.forEach((camp,i)=>yard(p,camp,i));
   for(const sign of [-1,1]){
     for(let n=0;n<160;n++){
-      const x=(7.8+noise(n+213)*32)*(n%2?1:-1),z=sign*(9.3+noise(n)*6);
-      if(Math.abs(x)>13&&Math.abs(x)<34 && Math.abs(z)>10.4)continue;
+      const x=(7.8+noise(n+213)*56)*(n%2?1:-1),z=sign*(9.3+noise(n)*6);
+      if(MINES.some(a=>Math.hypot(Math.abs(x)+a.x,z-a.z)<3))continue;
       for(let k=0;k<3;k++)part(p,'cone',k===1?'#859553':'#527c46',x+k*.14,.2,z,.2,.48+noise(n*k+15)*.6,.19,0,n,.38-k*.36);
       if(n%3===0)part(p,'sphere',n%4?'#ffca6d':'#e2bbfc',x,.49,z,.28,.27,.29);
     }
-    for(let n=0;n<31;n++){
+    for(let n=0;n<61;n++){
       const x=(7.7+n*.87)*sign;
       for(const z of [-8.9,8.9])part(p,'box',n%3?'#a59578':'#b8aa85',x,-.03,z+noise(n)*.24,.72,.21,.48,0,noise(n)*.35);
     }
@@ -62,7 +88,12 @@ function landscape(world,scene){
     }
   }
   const details=bakedMesh(p);scene.add(details);
-  const canvas=world.ground.material.map.image,c=canvas.getContext('2d');
+  const map=world.ground.material.map,canvas=map.image,c=canvas.getContext('2d');
+  // Stretch the meadow, then repaint the riverbanks at the actual bridge width.
+  map.repeat.x=240/168;map.offset.x=(1-map.repeat.x)/2;
+  c.fillStyle='#527c4c';c.fillRect(962,0,124,1024);
+  c.fillStyle='#ab996f';c.fillRect(978,0,92,1024);
+  c.fillStyle='#657c5a';c.fillRect(986,0,76,1024);
   const tint=c.createLinearGradient(0,0,0,1024);
   for(const [t,color] of [[0,'#112e54c9'],[.36,'#0e68504d'],[.5,'#cc96531f'],[.68,'#195a5c60'],[1,'#101838ba']])tint.addColorStop(t,color);
   c.fillStyle=tint;c.fillRect(0,0,2048,1024);
@@ -75,11 +106,14 @@ function landscape(world,scene){
   world.water.material.color.set('#248fbc');
 }
 
-// The preview uses the same world positions as deployed troops. Preview IDs
-// are separate from combat IDs and never enter targeting or saved state.
+// Camp models use separate IDs and never enter targeting or saved state.
 export class WarField extends Battlefield {
   constructor(container,handlers){
-    super(container,{...handlers,reserveGround:(x,z,r)=>Math.abs(x)>11-r&&Math.abs(x)<36+r&&z>-16-r&&z<21+r});
+    super(container,{...handlers,reserveGround:(x,z,r)=>
+      CAMPS.some(a=>Math.abs(x-a.x)<10+r&&Math.abs(z-a.z)<7+r)||
+      MINES.some(a=>Math.hypot(Math.abs(x)+a.x,z-a.z)<4+r)||
+      Math.abs(x)<KEEP_X+7&&Math.abs(z)<11+r});
+    this.minWidth=20;this.maxWidth=190;this.panLimit=KEEP_X;this.panDepth=28;
     this.clock=0;this.embers=[];this.lastEffects=new Set();this.cameraTarget=null;
     this.projection=new THREE.Vector3();
     this.fx=document.createElement('canvas');this.fx.className='atmosphere';this.fx.setAttribute('aria-hidden','true');
@@ -88,6 +122,8 @@ export class WarField extends Battlefield {
     this.scene.fog.color.set('#688d98');
     this.sun.color.set('#ffdda2'); this.sun.intensity=2.85;
     this.sun.position.set(-28,46,24);this.sun.shadow.radius=3;
+    Object.assign(this.sun.shadow.camera,{left:-88,right:88,top:70,bottom:-70,far:165});
+    this.sun.shadow.camera.updateProjectionMatrix();
     this.renderer.toneMappingExposure=1.05;
     this.scene.children.find(x=>x.isHemisphereLight)?.color.set('#b4dafa');
     const rim = new THREE.DirectionalLight('#acd5ff',.82);rim.position.set(10,15,-33);this.scene.add(rim);
@@ -109,34 +145,34 @@ export class WarField extends Battlefield {
     const v=this.projection.set(x,y,z).project(this.camera);
     return {x:(v.x+1)*this.viewWidth/2,y:(1-v.y)*this.viewHeight/2};
   }
-  view(editing,immediate=false){
-    if(this.editing!==editing)this.motion.units.clear();
+  view(editing,immediate=false,overview=false){
     this.editing=editing;
+    this.overview=overview;
     const narrow=this.viewWidth<700;
     const ratio=this.viewWidth/Math.max(this.viewHeight,1);
-    const width=editing?Math.max(narrow?20:31,Math.min(78,ratio*23.4)):narrow?60:Math.max(103,Math.min(138,ratio*23));
-    this.cameraTarget={x:editing?-25.7:0,width};
+    const wide=Math.min(this.maxWidth,Math.max(2*KEEP_X+22,ratio*51));
+    const width=editing?Math.max(narrow?21:37,Math.min(63,ratio*20)):overview?wide:narrow?64:90;
+    this.cameraTarget=editing?{...CAMPS[0],width}:{x:0,z:0,width};
     if(immediate||this.reducedMotion)this.fly(1);
   }
   fly(dt){
     const target=this.cameraTarget;if(!target)return;
     const k=dt>=1?1:1-Math.exp(-13*dt);
-    const near=Math.abs(this.width-target.width)+Math.abs(this.center.x-target.x)<.08;
-    if(near||k===1){this.center.set(target.x,0,0);this.width=target.width;this.cameraTarget=null;}
-    else{this.center.x+=(target.x-this.center.x)*k;this.center.z*=1-k;this.width+=(target.width-this.width)*k;}
+    const near=Math.abs(this.width-target.width)+Math.abs(this.center.x-target.x)+Math.abs(this.center.z-target.z)<.08;
+    if(near||k===1){this.center.set(target.x,0,target.z);this.width=target.width;this.cameraTarget=null;}
+    else{this.center.x+=(target.x-this.center.x)*k;this.center.z+=(target.z-this.center.z)*k;this.width+=(target.width-this.width)*k;}
     if(this.fallback)return;
     const h=this.width*this.viewHeight/this.viewWidth;
     Object.assign(this.camera,{left:-this.width/2,right:this.width/2,top:h/2,bottom:-h/2});
     this.camera.updateProjectionMatrix();this._updateCamera();
   }
   _visibleUnits(s){
-    if(!this.editing)return s.units;
-    const units=[];
+    const units=[...s.units];
     for(let i=0;i<3;i++){
       const slots=s.muster.leaders[i].slots;
       slots.forEach((p,j)=>{
         if(!p)return;
-        units.push({id:'plan-'+i+'-'+j,team:'player',commander:i,slot:j,unitId:p.id,...position(i,j),
+        units.push({id:'plan-'+i+'-'+j,team:'player',commander:i,slot:j,unitId:p.id,...previewPosition(i,j),
           action:'idle',hp:1,maxHp:1,heading:1.22,rosterId:'plan',shield:covered(slots,j)?70:0,rank:p.rank});
       });
     }
@@ -149,7 +185,7 @@ export class WarField extends Battlefield {
       const root=this.units.get(u.id);if(!root||u.hp<=0||u.action==='dead')continue;
       this.teamRings.setColorAt(index++,color.set(teamColor(u.commander)));
       const {limbs:l,phase,type}=root.userData;
-      if(this.editing){
+      if(u.rosterId==='plan'){
         // Keep silhouettes inside the selectable rank, even for airborne troops.
         root.scale.multiplyScalar(type==='flying'?.5:type==='mounted'?.57:.68);
         if(type==='flying')root.position.y=.4;
@@ -225,20 +261,6 @@ export class WarField extends Battlefield {
       }
     }
     if(!this.editing){
-      const burst=s.muster.pulse,age=burst?s.time-burst.at:Infinity;
-      if(age<.95){
-        const a=Math.min(age/.6,1),tone=burst.x>0?'#58caff':'#ff7045';
-        const target=this.project(burst.x,burst.z,2);
-        c.beginPath();
-        for(let j=0;j<=16;j++){
-          const u=a*j/16,pt=this.project(burst.x*u,-10.9+(burst.z+10.9)*u,2.2+Math.sin(u*Math.PI)*7);
-          c.lineTo(pt.x,pt.y);
-        }
-        c.lineWidth=2.7;c.strokeStyle=tone;c.shadowBlur=9;c.shadowColor=tone;
-        c.globalAlpha=.88*(1-age/.95);c.stroke();c.shadowBlur=0;
-        this.glow(burst.x*a,-10.9+(burst.z+10.9)*a,2.2+Math.sin(a*Math.PI)*7,tone,scale*(a<1?1.35:3),Math.max(0,1-age));
-        if(a>=1&&this.pulseAt!==burst.at){this.pulseAt=burst.at;this.burst(burst.x,burst.z,'crystal');}
-      }
       for(const fx of s.effects){
         if(fx.phase==='impact'&&!this.lastEffects.has(fx.id))this.burst(fx.tx??fx.x,fx.tz??fx.z,fx.semanticKind);
       }
@@ -258,8 +280,6 @@ export class WarField extends Battlefield {
     const delta=s.paused||this.reducedMotion?0:dt;
     this.clock+=delta;this.fly(dt);
     // Keep the camera and the formation overlay in sync during a view change.
-    if(this.editing&&!this.fallback)this.effectGroup.visible=false;
-    else if(!this.fallback)this.effectGroup.visible=true;
     super.render(s,s.paused?0:dt*s.speed);
     this.ambient(s,delta);
   }

@@ -9,9 +9,11 @@
 #menu h1{filter:drop-shadow(0 2px 9px #121010)}
 #menu .choices button{transition:transform .22s,box-shadow .22s}
 #menu .choices button:hover{transform:translateY(-3px)}
-.side small span,.wing{color:#d8d8d2;font-weight:600;white-space:nowrap}
+.side small span,.camp{color:#d8d8d2;font-weight:600;white-space:nowrap}
 .side small span{margin-left:7px}
-.side small span:before,.wing:before{content:'';display:inline-block;vertical-align:1px;width:6px;height:6px;margin-right:6px;background:var(--banner);box-shadow:0 0 7px color-mix(in srgb,var(--banner) 50%,transparent);transform:rotate(45deg)}
+.side small span:before,.camp:before{content:'';display:inline-block;vertical-align:1px;width:6px;height:6px;margin-right:6px;background:var(--banner);box-shadow:0 0 7px color-mix(in srgb,var(--banner) 50%,transparent);transform:rotate(45deg)}
+.side small span.next{color:var(--banner)}
+.side small i:nth-child(2){margin-right:4px}
 #field .atmosphere{pointer-events:none;z-index:-1;width:100%;height:100%;left:0;top:0}
 #field:before{background:linear-gradient(#0a131f75,transparent 17%,transparent 78%,#07101adb),radial-gradient(ellipse at center,transparent 45%,#00102366)}
 #board{position:absolute;transform:translate(-50%,-50%);display:grid;grid-template-columns:repeat(5,1fr);grid-template-rows:repeat(3,1fr);gap:3px;touch-action:none;outline:1px solid #ffda858f;outline-offset:4px;z-index:1}
@@ -23,10 +25,14 @@
 .square b{position:absolute;right:2px;bottom:3px;font-size:10px;color:#ffda6c;text-shadow:1px 1px 1px #000}
 .placing .square:not(.occupied){background:#eddc6340;border-color:#ffda7f;box-shadow:inset 0 0 11px #ffdc797d}
 .square:hover,.square.drop,.square.active{border-color:#fff3b9!important;background:#ffbe3b36!important;box-shadow:inset 0 0 0 2px #ffda7c,inset 0 0 16px #ffd78377!important}
-.wing,#preview-label,#sites button,#wave-flash{position:absolute;background:linear-gradient(120deg,#122431f5,#0b111be8);font:650 13px var(--serif);color:#f7dd9e;border:1px solid #a7854eaa;border-radius:3px;padding:7px 12px;box-shadow:0 3px 7px #0006;pointer-events:none;white-space:nowrap}
-.wing{transform:translate(-100%,-50%);font-size:13px;color:#ffffec;border-left:2px solid var(--banner)}
-.wing.middle{transform:translate(-50%,-50%)}
-.wing small{font:600 10px Inter;color:var(--banner);padding-left:6px}
+.camp,#preview-label,#sites button,#wave-flash{position:absolute;background:linear-gradient(120deg,#122431f5,#0b111be8);font:650 13px var(--serif);color:#f7dd9e;border:1px solid #a7854eaa;border-radius:3px;padding:7px 12px;box-shadow:0 3px 7px #0006;pointer-events:none;white-space:nowrap}
+#map-view{position:absolute;top:11px;left:12px;z-index:2;padding:8px 12px;font:700 12px var(--serif);color:var(--gold)}
+.camp,#my-camp:active{transform:translate(-50%,-100%);font-size:12px;color:#ffffec;border-bottom:2px solid var(--banner);padding:4px 8px}
+#my-camp{pointer-events:auto}
+.camp.next{border-color:var(--banner)}
+.camp small{font:650 11px Inter;color:var(--banner);padding-left:5px;font-variant-numeric:tabular-nums}
+.camp.compact{font-size:9px;padding:1px 3px}.camp.compact small{display:none}
+#turn{color:#a4cfea;font-size:11px;font-weight:600;font-variant-numeric:tabular-nums}
 #preview-label,#wave-flash{bottom:14px;left:50%;transform:translateX(-50%);padding:9px 17px;text-align:center;font-size:13px}
 #wave-flash{z-index:3;animation:rise .28s ease-out;color:#fff3cf;border-color:#d3aa67}
 #message{z-index:4;bottom:13px}
@@ -110,6 +116,7 @@
  #command{grid-template-columns:1fr 1fr}
  #economy{grid-area:1/1}#orders{grid-area:1/2;display:grid!important;grid-template-columns:40% 1fr;grid-template-rows:23px 7px 1fr;column-gap:10px!important}
  #orders .wave-title{grid-area:1/1/2/3}#orders .track{grid-area:2/1/3/3}
+ #orders #turn{grid-area:4/1/5/3;text-align:center;font-size:10px}
  #mini,#actions{grid-area:3/1;min-height:49px}
  #orders #march{grid-area:3/2}#mines{grid-template-columns:1fr 1fr;grid-template-rows:1fr;gap:5px}
  #mines button{display:block;text-align:center;padding:2px}#mines small{margin:1px 0 0}#mines em{white-space:nowrap;max-width:none}
@@ -133,8 +140,11 @@
  #roster{grid-template-columns:repeat(9,minmax(73px,1fr))}
  .portrait{height:58px}.portrait kbd{display:none}
  #mines b,#mines em{font-size:9px}#mines small{font-size:9px}
- .side small i{display:none}.side small span{font-size:0}.side small span:first-of-type{font-size:9px}
- .wing{font-size:10px;padding:3px 6px}.wing small{font-size:9px}
+ .side small i{width:9px;height:4px}.side small span{display:none}.side small span.next{display:inline-block;font-size:9px}
+ .camp{font-size:10px;padding:3px 6px}.camp small{font-size:9px}
+ #map-view{top:4px;left:5px;font-size:10px;padding:7px}
+ #crossing{min-width:0;padding:6px 8px}#crossing strong{font-size:10px}
+ #preview-label{max-width:80%;font-size:10px}
  .square svg{width:11px;height:11px;bottom:2px}
  #menu .hero{opacity:.6}
  #message{font-size:10px}

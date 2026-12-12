@@ -27,8 +27,8 @@ const segmentDistance = (point, start, end) => {
   return { distance: Math.hypot(point.x - start.x - dx * t, point.z - start.z - dz * t), t };
 };
 
-function constrain(point, unit) {
-  const result = { x: clamp(point.x, -49, 49), z: clamp(point.z, -TACTICAL_LIMITS.battlefieldZ, TACTICAL_LIMITS.battlefieldZ) };
+function constrain(point, unit, limitX = 49) {
+  const result = { x: clamp(point.x, -limitX, limitX), z: clamp(point.z, -TACTICAL_LIMITS.battlefieldZ, TACTICAL_LIMITS.battlefieldZ) };
   if (!airborne(unit) && Math.abs(result.x) < TACTICAL_LIMITS.bridgeX + bodyRadius(unit)) result.z = clamp(result.z, -TACTICAL_LIMITS.bridgeZ + bodyRadius(unit), TACTICAL_LIMITS.bridgeZ - bodyRadius(unit));
   return result;
 }
@@ -40,7 +40,7 @@ function estimateDamage(attack, target) {
 
 /** Build once before choosing/moving units. Position snapshots make steering
  * independent of which team's mutable unit array the engine processes first. */
-export function buildTacticalContext(state) {
+export function buildTacticalContext(state, limitX = 49) {
   const units = state.units.filter(living), structures = (state.structures || []).filter(living);
   const positions = new Map([...units, ...structures].map(unit => [unit.id, { x: unit.x, z: unit.z }]));
   const intents = new Map(units.map(unit => [unit.id, { targetId: unit.targetId, committed: (unit.targetCommitUntil || 0) > state.time }]));
@@ -59,7 +59,7 @@ export function buildTacticalContext(state) {
     const target = byId.get(attack.targetId);
     if (target) reservations.set(target.id, (reservations.get(target.id) || 0) + estimateDamage(attack, target));
   }
-  return { state, time: state.time || 0, units, structures, positions, intents, byId, reservations, engagementRanks, engagementCounts, enemyNear, clusterSizes, buckets, meleeTeams, moved: new Map() };
+  return { state, limitX, time: state.time || 0, units, structures, positions, intents, byId, reservations, engagementRanks, engagementCounts, enemyNear, clusterSizes, buckets, meleeTeams, moved: new Map() };
 }
 
 function nearby(context, point, radius) {
@@ -272,7 +272,7 @@ export function moveTactically(unit, target, context, dt) {
   destination = bridgeWaypoint(unit, destination);
   // Earlier saves allowed ground units outside the bridge surface. Bring such
   // units back onto valid ground gradually instead of freezing or teleporting.
-  const legalStart = constrain(start, unit), terrainError = dist(start, legalStart);
+  const legalStart = constrain(start, unit, context.limitX), terrainError = dist(start, legalStart);
   if (terrainError > .015) destination = legalStart;
   const dx = destination.x - start.x, dz = destination.z - start.z, length = Math.hypot(dx, dz);
   if (length < .03) { unit.action = distance <= reach ? 'attack' : 'idle'; return { distanceMoved: 0 }; }
@@ -284,7 +284,7 @@ export function moveTactically(unit, target, context, dt) {
   for (const offset of offsets) {
     const c = Math.cos(offset * direction), s = Math.sin(offset * direction);
     const proposed = { x: start.x + (dx * c - dz * s) / length * travel, z: start.z + (dx * s + dz * c) / length * travel };
-    const end = constrain(proposed, unit);
+    const end = constrain(proposed, unit, context.limitX);
     const proposedError = dist(end, proposed);
     const recoveringTerrain = terrainError > .015 && proposedError < terrainError - .0001;
     if ((proposedError > .015 && !recoveringTerrain) || !sweepClear(unit, recoveringTerrain ? proposed : end, context, neighbors)) continue;
@@ -329,7 +329,7 @@ export function resolveBodies(units, dt = .1, context = null) {
     if (!overlaps) break;
     for (let i = 0; i < alive.length; i++) {
       const unit = alive[i], push = pushes[i], length = Math.hypot(push.x, push.z), limit = Math.min(1, .24 / (length || 1));
-      const p = constrain({ x: unit.x + push.x * limit, z: unit.z + push.z * limit }, unit);
+      const p = constrain({ x: unit.x + push.x * limit, z: unit.z + push.z * limit }, unit, context?.limitX);
       unit.x = p.x; unit.z = p.z;
     }
   }

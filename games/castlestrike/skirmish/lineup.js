@@ -2,13 +2,18 @@ import { createGame, restoreGame } from '../src/engine.js';
 import { UNIT_MAP, UNITS } from '../src/data.js';
 
 export const KEY = 'castle-strike-teams-v1';
-export const WAVE = 240; // tenths of a second
+export const WAVE = 350; // tenths of a second, one opposing pair per turn
+export const KEEP_X = 66;
+export const SHIELD_SECONDS = 30;
+export const CAMPS = [{x:-46,z:-21},{x:-20,z:-21},{x:-36,z:21}];
+export const FILE_SPACING = 3.15;
+export const ROW_SPACING = 3;
 export const SIDES = ['player','enemy'];
 export const COLORS = ['#59c6ff','#81edc6','#c997ff','#ff6460','#ffaf59','#ff81ad'];
 export const NAMES = ['You','Rowan','Vale','Magnus','Rook','Ash'];
 export const MINES = [
-  { name:'Keep mine', cost:120, bonus:7, x:-30.8, z:-12.2 },
-  { name:'River mine', cost:155, bonus:13, x:-16.8, z:12.1 },
+  { name:'Keep mine', cost:120, bonus:7, x:-60, z:-18 },
+  { name:'River mine', cost:155, bonus:13, x:-17, z:17 },
 ];
 export const FACTION = ['alliance','horde'];
 export const TROOPS = Object.fromEntries(FACTION.map(f=>[f, UNITS.filter(u=>u.faction===f)]));
@@ -24,10 +29,28 @@ export const refund = (s,p) => Math.floor(spent(p)*(s.status==='preparation'?1:.
 export const factionOf = (s,i) => i<3?s.faction:s.enemyFaction;
 export const side = i => i<3?'player':'enemy';
 export const direction = i => i<3?1:-1;
-export const position = (i,slot) => ({
-  x: direction(i)*(-32+slot%5*3.15),
-  z: (([0,-3,3][i%3])+Math.floor(slot/5)-1)*2,
+// Camp previews never enter the simulation. Copy the active pair's formations
+// to the same wide lane every turn, reflecting the enemy formation in X.
+export const previewPosition = (i,slot) => ({
+  x: CAMPS[i].x+(slot%5-2)*FILE_SPACING,
+  z: CAMPS[i].z+(Math.floor(slot/5)-1)*ROW_SPACING,
 });
+export const position = (i,slot) => ({
+  x: direction(i)*(-KEEP_X+8+slot%5*FILE_SPACING),
+  z: (Math.floor(slot/5)-1)*ROW_SPACING,
+});
+function layout(){
+  return SIDES.flatMap((team,k)=>{
+    const building=(kind,suffix,x,z,hp)=>({
+      id:team+'-'+kind+suffix,team,kind,x:k?x:-x,z,hp,maxHp:hp,cooldown:0,nextAttackAt:0,attackPose:null,
+    });
+    return [
+      building('castle','',KEEP_X,0,9200),
+      ...[-7,7].map(z=>building('tower','-'+z,31,z,2200)),
+      ...[-7,7].map(z=>building('tower','-inner-'+z,54,z,2200)),
+    ];
+  });
+}
 export function covered(slots,slot) {
   const p=slots[slot];
   if(!p || front(UNIT_MAP[p.id]) || ['cavalry','flying','hero'].includes(UNIT_MAP[p.id].role)) return false;
@@ -35,6 +58,8 @@ export function covered(slots,slot) {
   return false;
 }
 export const timeToWave = s => (WAVE-s.muster.tick%WAVE)/10;
+export const nextPair = s => s.wave%3;
+export const timeToTurn = (s,i=0) => (s.status==='preparation'?0:timeToWave(s))+((i%3-nextPair(s)+3)%3)*WAVE/10;
 export const timeToPay = s => (100-s.muster.tick%100)/10;
 export function contested(s,i) {
   return s.units.some(u=>u.team!==side(i) && u.hp>0 && u.x*direction(i)<-14 && u.z>=-1);
@@ -54,30 +79,50 @@ function setup(s) {
   s.enemyFaction = FACTION.find(f=>f!==s.faction);
   s.roster=[]; s.enemyRoster=[]; s.supply=0;
   s.gold=s.enemy.gold=300;
-  s.muster={version:2,seed:s.seed,tick:0,mines:{player:[0,0],enemy:[0,0]},log:[],
+  s.muster={version:3,seed:s.seed,tick:0,mines:{player:[0,0],enemy:[0,0]},log:[],
     leaders:NAMES.map((name,i)=>({gold:300,slots:Array(15).fill(null),sent:0,plan:0,aiAt:0}))};
-  for(const b of s.structures)b.hp=b.maxHp=b.kind==='castle'?9200:3250;
+  s.structures=layout();
+}
+
+function migrate(s,check){
+  // The engine has verified the old map. Retain the current battle, funds,
+  // deployed troops and damage. Start the rotation on the new clock.
+  const m=s.muster;
+  check(s.wave===(s.status==='preparation'?0:Math.floor(m.tick/240)+1));
+  s.structures=layout().map(b=>{
+    const old=s.structures.find(o=>o.id===b.id);
+    if(old)Object.assign(b,{hp:b.maxHp*(old.hp/old.maxHp),cooldown:old.cooldown,nextAttackAt:old.nextAttackAt,attackPose:old.attackPose});
+    return b;
+  });
+  for(const u of s.units){
+    check(u.rankZ===([0,-6,6][u.commander%3]+(Math.floor(u.slot/5)-1)*2));
+    u.rankZ=position(u.commander,u.slot).z;
+    u.formed=false;
+  }
+  delete m.pulse;
+  s.stats.waves=s.wave=s.status==='preparation'?0:Math.floor(m.tick/WAVE)+1;
+  m.version=3;
 }
 
 function validate(s) {
   const m=s.muster;
   const check=v=>{if(!v)throw Error('Invalid team save.');};
   const int=(v,max)=>Number.isInteger(v)&&v>=0&&v<=max;
-  check(m?.version===2 && int(m.seed,0xffffffff) && int(m.tick,9000) && m.tick/10===s.time);
+  if(m?.version===2)migrate(s,check);
+  check(m?.version===3 && int(m.seed,0xffffffff) && int(m.tick,1000000) && m.tick/10===s.time);
   check(FACTION.includes(s.faction)&&FACTION.includes(s.enemyFaction)&&!s.roster.length&&!s.enemyRoster.length);
   check(s.wave===(s.status==='preparation'?0:Math.floor(m.tick/WAVE)+1));
   check(Array.isArray(m.leaders)&&m.leaders.length===6&&Array.isArray(m.log)&&m.log.length<=25000);
-  if(m.pulse)check(Number.isFinite(m.pulse.at)&&m.pulse.at<=s.time&&Number.isFinite(m.pulse.damage)&&m.pulse.damage>=0&&m.pulse.damage<=1500&&s.structures.some(b=>b.x===m.pulse.x&&b.z===m.pulse.z&&b.kind===m.pulse.kind));
   for(const team of SIDES)check(Array.isArray(m.mines[team])&&m.mines[team].length===2&&m.mines[team].every(v=>int(v,2)));
   for(const [i,l] of m.leaders.entries()){
-    check(int(l.gold,99999)&&int(l.sent,2000)&&int(l.plan,1000)&&int(l.aiAt,m.tick+100));
+    check(int(l.gold,99999)&&int(l.sent,15000)&&int(l.plan,1000)&&int(l.aiAt,m.tick+100));
     check(Array.isArray(l.slots)&&l.slots.length===15);
     check(l.slots.filter(p=>p&&UNIT_MAP[p.id]?.hero).length<=1);
     for(const p of l.slots)if(p!==null)check(p&&typeof p.id==='string'&&TROOPS[factionOf(s,i)].some(d=>d.id===p.id)&&int(p.rank,3)&&p.rank>0);
   }
   check(s.gold===m.leaders[0].gold&&s.enemy.gold===m.leaders[3].gold);
   for(const u of s.units)check(int(u.commander,5)&&side(u.commander)===u.team&&isSlot(u.slot)&&int(u.rank,3)&&u.rank>0&&
-    u.rankZ===position(u.commander,u.slot).z&&typeof u.formed==='boolean'&&(!u.escortUntil||Number.isFinite(u.escortUntil)&&u.escortUntil<=s.time+20));
+    u.rankZ===position(u.commander,u.slot).z&&typeof u.formed==='boolean'&&(!u.escortUntil||Number.isFinite(u.escortUntil)&&u.escortUntil<=s.time+SHIELD_SECONDS));
 }
 
 function attach({state:s,spawn,teamLimit}) {
@@ -86,7 +131,7 @@ function attach({state:s,spawn,teamLimit}) {
   function act(i,cmd){
     if(!['playing','preparation'].includes(s.status))return no('This match is over.');
     const leader=leaders[i],slots=leader.slots, {type,slot}=cmd;
-    const pay=cost=>{leader.gold-=cost; updateFunds();};
+    const pay=cost=>{leader.gold=Math.min(99999,leader.gold-cost); updateFunds();};
     if(type==='mine'){
       if(i%3!==0||![0,1].includes(cmd.site))return no('Choose a mine site.');
       const level=m.mines[side(i)][cmd.site],cost=minePrice(s,i,cmd.site);
@@ -134,7 +179,7 @@ function attach({state:s,spawn,teamLimit}) {
     const l=leaders[i], f=factionOf(s,i), allies=i<3, commander=i%3===0;
     const hard=!allies&&s.difficulty==='hard',easy=!allies&&s.difficulty==='easy';
     const north=i%3===1, shift=(m.seed+i*5)%3;
-    const opposing=s.units.filter(u=>u.team!==side(i)&&Math.abs(u.z-position(i,7).z)<=4);
+    const opposing=s.units.filter(u=>u.team!==side(i));
     if(commander && s.wave>=2 && !easy){
       const mines=m.mines.enemy;
       const site=mines[0]===0?0:mines[1]===0?1:0;
@@ -169,22 +214,24 @@ function attach({state:s,spawn,teamLimit}) {
   }
 
   function deploy(){
+    const pair=nextPair(s);
     s.wave++;s.stats.waves=s.wave;
-    // Share the field budget fairly even if the previous wave survived.
-    const remaining=SIDES.map(team=>teamLimit-s.units.filter(u=>u.team===team&&u.hp>0).length);
-    const queues=leaders.map(l=>l.slots.map((p,j)=>p?j:-1).filter(j=>j>=0).sort((a,b)=>b%5-a%5||a-b));
-    for(let n=0;n<15;n++)for(let k=0;k<3;k++)for(const team of [0,1]){
-      const i=team*3+(k+s.wave)%3,slot=queues[i][n];
-      if(slot===undefined || remaining[team]<=0)continue;
-      const l=leaders[i],p=l.slots[slot], {x,z}=position(i,slot);
-      const u=spawn(p.id,side(i),x,z);
-      if(!u)continue;
-      remaining[team]--;l.sent++;
-      Object.assign(u,{commander:i,slot,rank:p.rank,rankZ:z,formed:true});
-      const mult=strength(factionOf(s,i),p.rank);
-      u.maxHp=u.hp=Math.round(u.hp*mult);u.damage*=mult;
-      if(p.id==='demolisher')u.range=15;
-      if(covered(l.slots,slot)){u.shield=70;u.escortUntil=s.time+19;}
+    for(const i of [pair,pair+3]){
+      const l=leaders[i],team=side(i);
+      let remaining=teamLimit-s.units.filter(u=>u.team===team&&u.hp>0).length;
+      // Fill front files first if survivors leave only part of a wave free.
+      for(let col=4;col>=0;col--)for(let slot=col;slot<15&&remaining>0;slot+=5){
+        const p=l.slots[slot];
+        if(!p)continue;
+        const {x,z}=position(i,slot),u=spawn(p.id,team,x,z);
+        if(!u)continue;
+        remaining--;l.sent++;
+        Object.assign(u,{commander:i,slot,rank:p.rank,rankZ:z,formed:true});
+        const mult=strength(factionOf(s,i),p.rank);
+        u.maxHp=u.hp=Math.round(u.hp*mult);u.damage*=mult;
+        if(p.id==='demolisher')u.range=15;
+        if(covered(l.slots,slot)){u.shield=70;u.escortUntil=s.time+SHIELD_SECONDS;}
+      }
     }
   }
   function command(cmd){
@@ -206,7 +253,7 @@ function attach({state:s,spawn,teamLimit}) {
     m.tick++;
     if(m.tick%100===0){
       for(let i=0;i<6;i++){
-        const gain=earnings(s,i);leaders[i].gold+=gain;
+        const gain=Math.min(99999-leaders[i].gold,earnings(s,i));leaders[i].gold+=gain;
         if(i===0)s.stats.goldEarned+=gain;
         if(i===3)s.enemy.goldEarned+=gain;
       }
@@ -216,26 +263,15 @@ function attach({state:s,spawn,teamLimit}) {
       think(i);
       leaders[i].aiAt=m.tick+(i<3?20:({easy:64,normal:20,hard:8})[s.difficulty]);
     }
-    if(m.tick%WAVE===0){
-      if(Math.abs(s.control)>.7){
-        const victims=s.structures.filter(b=>b.team===(s.control>.7?'enemy':'player')&&b.hp>0);
-        const target=victims.find(b=>b.kind==='tower')||victims[0];
-        if(target){
-          const damage=Math.min(target.hp,s.wave<10?720:1500);
-          target.hp-=damage;
-          m.pulse={at:s.time,x:target.x,z:target.z,kind:target.kind,damage};
-        }
-      }
-      deploy();
-    }
+    if(m.tick%WAVE===0)deploy();
   }
   if(s.status==='preparation' && !leaders[1].slots.some(Boolean)){
     for(let i=1;i<6;i++){think(i);think(i);}
   }
-  return {command,tick,structureDamage:.92,towerPower:()=>1.12};
+  return {command,tick,structureDamage:1,towerPower:()=>.85,fortressVictoryOnly:true,controlMessage:'Bridge secured · +4 gold per commander every 10s.'};
 }
 
-const rules={setup,attach,validate};
+const rules={setup,attach,validate,limitX:KEEP_X+5,layout:s=>s.muster?.version===2?null:layout()};
 function wrap(game){
   const {state,command,update,serialize,togglePause,setSpeed,drainAudioEvents}=game;
   return {state,command,update,serialize,togglePause,setSpeed,drainAudioEvents};

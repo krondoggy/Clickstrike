@@ -26,11 +26,6 @@ export class SkirmishAudio extends BattleAudio {
         this.tone(f*.957,.74,'triangle',.12,d,f);
         this.tone(f*1.49,.57,'sine',.068,d+.035,f*1.5);
       }
-    }else if(kind==='pulse'){
-      this._noise(.64,.1,270,.01,true,2400);
-      this.tone(130,.55,'sine',.085,0,730,true);
-      this.tone(109,.85,'triangle',.21,.53,31,true);
-      this._noise(.64,.12,830,.54,true,92);
     }else if(kind==='select'){
       this._noise(.052,.032,3600,0,false,520);bell(880,.103,.029);
     }else if(kind==='deny'){

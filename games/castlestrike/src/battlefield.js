@@ -16,6 +16,7 @@ export class Battlefield {
   constructor(container, { onSelect = () => {}, onGround = () => {}, onHover = () => {}, reserveGround } = {}) {
     this.container = container; this.onSelect = onSelect; this.onGround = onGround; this.onHover = onHover;
     this.mode = 'battle'; this.time = 0; this.width = container.clientWidth < 620 ? 75 : 112; this.quality = 'high';
+    this.minWidth = 34; this.maxWidth = 138;
     this.center = new THREE.Vector3(); this.units = new Map(); this.structures = new Map(); this.effects = new Map();
     this.flags = []; this.selected = null; this.lastState = null; this.drag = null; this.touchPointers = new Map(); this.pinch = null;
     this.hoverPointer = null; this.hoverUnit = null; this.hoverCheckedAt = -Infinity;
@@ -120,7 +121,7 @@ export class Battlefield {
   _bind() {
     this._listen(this.canvas, 'contextmenu', event => event.preventDefault());
     this._listen(this.canvas, 'wheel', event => {
-      event.preventDefault(); this.width = clamp(this.width * (1 + Math.sign(event.deltaY) * .085), 34, 138); this.resize();
+      event.preventDefault(); this.width = clamp(this.width * (1 + Math.sign(event.deltaY) * .085), this.minWidth, this.maxWidth); this.resize();
     }, { passive: false });
     this._listen(this.canvas, 'pointerenter', event => this._trackHover(event));
     this._listen(this.canvas, 'pointerdown', event => {
@@ -141,9 +142,9 @@ export class Battlefield {
         this.touchPointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
         if (this.pinch && this.touchPointers.size >= 2) {
           const [a, b] = [...this.touchPointers.values()], midX = (a.x + b.x) / 2, midY = (a.y + b.y) / 2;
-          this.width = clamp(this.pinch.width * this.pinch.distance / Math.max(10, Math.hypot(a.x - b.x, a.y - b.y)), 34, 138);
+          this.width = clamp(this.pinch.width * this.pinch.distance / Math.max(10, Math.hypot(a.x - b.x, a.y - b.y)), this.minWidth, this.maxWidth);
           const scale = this.width / this.canvas.getBoundingClientRect().width;
-          this.center.x = clamp(this.center.x - (midX - this.pinch.x) * scale, -47, 47); this.center.z = clamp(this.center.z - (midY - this.pinch.y) * scale * 1.25, -22, 22);
+          this.focus(this.center.x - (midX - this.pinch.x) * scale, this.center.z - (midY - this.pinch.y) * scale * 1.25);
           this.pinch.x = midX; this.pinch.y = midY; this.resize(); return;
         }
       }
@@ -151,8 +152,8 @@ export class Battlefield {
       if (this.drag && (this.drag.button === 2 || event.buttons === 4 || touchDrag)) {
         const rect = this.canvas.getBoundingClientRect(), dx = event.clientX - this.drag.x, dy = event.clientY - this.drag.y;
         const s = this.width / rect.width;
-        this.center.x = clamp(this.center.x - dx * s, -47, 47); this.center.z = clamp(this.center.z - dy * s * 1.25, -22, 22);
-        this.drag.x = event.clientX; this.drag.y = event.clientY; this.drag.moved = true; this._updateCamera();
+        this.focus(this.center.x - dx * s, this.center.z - dy * s * 1.25);
+        this.drag.x = event.clientX; this.drag.y = event.clientY; this.drag.moved = true;
       } else if (this.drag && Math.hypot(event.clientX - this.drag.startX, event.clientY - this.drag.startY) > 7) this.drag.moved = true;
       if (this.targeting) {
         if (this.fallback) {
@@ -278,7 +279,11 @@ export class Battlefield {
     this.width = this.mode === 'formation' ? this.container.clientWidth < 620 ? 36 : 64 : this.container.clientWidth < 620 ? 75 : 112; this.resize();
   }
 
-  focus(x = 0, z = 0) { this.center.set(clamp(x, -47, 47), 0, clamp(z, -22, 22)); this._updateCamera(); }
+  focus(x = 0, z = 0) {
+    const { panLimit = 47, panDepth = 22 } = this;
+    this.center.set(clamp(x, -panLimit, panLimit), 0, clamp(z, -panDepth, panDepth));
+    this._updateCamera();
+  }
 
   resetCamera() {
     this.center.set(this.mode === 'formation' ? -26 : 0, 0, 0);

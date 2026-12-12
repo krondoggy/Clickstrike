@@ -644,7 +644,7 @@ function makeEngine(state, rules) {
     }
     processAttacks();
     const living = state.units.filter(u => u.hp > 0);
-    const context = buildTacticalContext(state);
+    const context = buildTacticalContext(state, rules?.limitX);
     const teams = { player: living.filter(u => u.team === 'player'), enemy: living.filter(u => u.team === 'enemy') };
     const targets = new Map();
     const pendingBySource = new Map(state.pendingAttacks.map(a => [a.sourceId, a]));
@@ -722,13 +722,13 @@ function makeEngine(state, rules) {
     const pressure = influence.player - influence.enemy;
     const previous = state.control;
     if (pressure) state.control = clamp(state.control + Math.sign(pressure) * dt * 0.1 * Math.min(2, Math.abs(pressure) / 4), -1, 1);
-    if (previous <= 0.7 && state.control > 0.7) note('Sunwell secured · +10 gold each payday.', 'success');
+    if (previous <= 0.7 && state.control > 0.7) note(mode?.controlMessage ?? 'Sunwell secured · +10 gold each payday.', 'success');
     if (previous >= -0.7 && state.control < -0.7) note('The enemy controls the Sunwell.', 'warning');
     if (!mode) updateEconomy(dt);
     const playerCastle = state.structures.find(s => s.id === 'player-castle');
     const enemyCastle = state.structures.find(s => s.id === 'enemy-castle');
     // At 12 minutes the unstable Sunwell tears at both castles, ending even a perfect stalemate.
-    if (state.time >= 720) {
+    if (state.time >= 720 && !mode?.fortressVictoryOnly) {
       for (const castle of [playerCastle, enemyCastle]) if (castle.hp > 0) {
         castle.hp = Math.max(0, castle.hp - dt * castle.maxHp * (1 / 150 + (castle.team === 'player' ? -1 : 1) * state.control / 900));
         if (castle.hp <= 0) sound('collapse', castle, { finale: true });
@@ -853,18 +853,25 @@ export function restoreGame(json, rules = null) {
     }
     if (armySupply(roster) > cap) reject();
   }
-  if (s.supply !== armySupply(s.roster) || !Array.isArray(s.units) || s.units.length > MAX_UNITS || !Array.isArray(s.structures) || s.structures.length !== 6) reject();
+  const layout = rules?.layout?.(s);
+  const boundX = layout ? rules.limitX : 60;
+  if (s.supply !== armySupply(s.roster) || !Array.isArray(s.units) || s.units.length > MAX_UNITS || !Array.isArray(s.structures) || s.structures.length !== (layout?.length ?? 6)) reject();
   for (const u of s.units) {
     unique(u);
-    if (!UNIT_MAP[u.unitId] || !['player', 'enemy'].includes(u.team) || !number(u.x, -60, 60) || !number(u.z, -20, 20) || !number(u.hp, 0, 100000) || !number(u.maxHp, 1, 100000) || u.hp > u.maxHp || !['walk', 'attack', 'idle', 'dead'].includes(u.action)) reject();
+    if (!UNIT_MAP[u.unitId] || !['player', 'enemy'].includes(u.team) || !number(u.x, -boundX, boundX) || !number(u.z, -20, 20) || !number(u.hp, 0, 100000) || !number(u.maxHp, 1, 100000) || u.hp > u.maxHp || !['walk', 'attack', 'idle', 'dead'].includes(u.action)) reject();
     for (const key of ['damage', 'armor', 'range', 'speed', 'attackSpeed', 'cooldown', 'attackFlash', 'hitFlash', 'shield', 'abilityCooldown', 'attacks', 'age', 'poison', 'poisonTime', 'curseTime', 'slowTime', 'slowAmount', 'stunTime', 'hasteTime', 'rallyTime']) if (!number(u[key], key === 'abilityCooldown' ? -100000 : 0, 100000)) reject();
     if (!valid(u.heading) || (u.lifespan !== null && !number(u.lifespan, 0, 1000)) || u.attackSpeed <= 0 || u.speed <= 0 || u.range <= 0 || typeof u.resurrected !== 'boolean' || typeof u.hero !== 'boolean') reject();
     if (UNIT_MAP[u.unitId].faction !== (u.team === 'player' ? s.faction : s.enemyFaction) || (u.summonedBy !== null && typeof u.summonedBy !== 'string')) reject();
   }
   const expected = new Set(['player-castle', 'enemy-castle', 'player-tower--7', 'player-tower-7', 'enemy-tower--7', 'enemy-tower-7']);
-  for (const st of s.structures) {
+  for (const [index, st] of s.structures.entries()) {
     unique(st);
-    if (!expected.delete(st.id) || !['player', 'enemy'].includes(st.team) || !['tower', 'castle'].includes(st.kind) || !number(st.hp, 0, st.maxHp) || !number(st.maxHp, 1, 10000) || !number(st.x, -50, 50) || !number(st.z, -18, 18) || !number(st.cooldown, 0, 10)) reject();
+    if (!number(st.hp, 0, st.maxHp) || !number(st.maxHp, 1, 10000) || !number(st.cooldown, 0, 10)) reject();
+    if (layout) {
+      if (['id', 'team', 'kind', 'x', 'z', 'maxHp'].some(key => st[key] !== layout[index][key])) reject();
+      continue;
+    }
+    if (!expected.delete(st.id) || !['player', 'enemy'].includes(st.team) || !['tower', 'castle'].includes(st.kind) || !number(st.x, -50, 50) || !number(st.z, -18, 18)) reject();
     if (!st.id.startsWith(`${st.team}-${st.kind}`) || st.x !== (st.team === 'player' ? -1 : 1) * (st.kind === 'castle' ? 44 : 35) || (st.kind === 'castle' ? st.z !== 0 : Math.abs(st.z) !== 7)) reject();
   }
   if (!s.spellCooldowns || !s.stats || !number(s.enemy.spent, 0, 10000000) || !number(s.enemy.goldEarned, 0, 10000000)) reject();

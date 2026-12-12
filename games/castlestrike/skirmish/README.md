@@ -1,13 +1,13 @@
 # Castle Strike | The King's Crossing
 
-[Play 3v3 on GitHub Pages](https://krondoggy.github.io/Clickstrike/games/castlestrike/skirmish/). You lead the center of the Dawn Alliance or Ironclad Horde. Rowan commands the north and Vale the south. Three AI commanders oppose you. Each of the six commanders has a formation and treasury. Each team shares a castle and two towers.
+[Play 3v3 on GitHub Pages](https://krondoggy.github.io/Clickstrike/games/castlestrike/skirmish/). Join Rowan and Vale in the Dawn Alliance or Ironclad Horde against three enemy commanders. Both teams fight along one wide road. Each side defends two forward towers, two inner towers and one shared castle. Each commander has a separate formation and treasury. **Full map** shows all three friendly camps. Enemy formations stay hidden until their troops march.
 
 ## First match
 
 1. Choose your faction, difficulty and **New 3v3 skirmish**. You have 300 gold. Select a card, then a square. The enemy approaches from the right. Try a Dawnshield on the right end of the middle row and a Ranger three spaces behind it. Spend your last 90 on a Pikeman or save for a mine.
-2. Infantry protect ranged, magic, support and siege troops behind them in the same row. Each shield absorbs up to 70 damage over the first 19 seconds. A turquoise shield marks covered troops. Riders and flyers move independently and can outrun their protection.
-3. Choose **Begin battle**. Your entire formation deploys immediately and repeats every 24 seconds. Survivors stay on the field. All six commanders share the same wave clock. If the battlefield fills, each side rotates which commander deploys first, prioritizing front ranks.
-4. Watch the bridge meter. Holding the crossing at wave launch sends a 720-damage strike into a tower or an exposed castle. Holding it for the launch of wave 11 and later deals up to 1,500. After 12 minutes, both castles take continuous damage.
+2. Infantry protect ranged, magic, support and siege troops behind them in the same row. Each shield absorbs up to 70 damage over the first 30 seconds. A turquoise shield marks covered troops. Riders and flyers move independently and can outrun their protection.
+3. Choose **Begin battle**. You and Magnus march first. Rowan and Rook follow at 0:35, then Vale and Ash at 1:10. Your next turn starts at 1:45. Survivors stay on the field. If space runs low, front ranks deploy first.
+4. Watch the bridge meter. Controlling the crossing gives every commander on your team four extra gold per payday. Troops must attack defenses to damage them. Waves continue until a castle falls.
 5. Use **Edit formation** to change the next wave. Tap a troop and another tile to move or swap, or drag it across the grid. Select a troop to promote it twice for an extra 32% of base health and damage per rank. Dismissals refund all spending before launch and 75% afterward. Flyers unlock at wave 3 and heroes at wave 5.
 6. A rematch uses the same starting seed. Try changing which row carries your strongest troops.
 
@@ -26,6 +26,8 @@ You earn 40 gold every ten seconds and another four when you control the crossin
 | --- | --- |
 | 1–9 or troop card | Choose a recruit |
 | Click or tap a square | Place, select, move or swap a troop |
+| Full map | See both castles and all three friendly camps |
+| Your camp banner | Return to your formation |
 | F | Switch between formation and battle |
 | Space | Pause or resume, including while editing |
 | Esc | Clear selection |
@@ -39,7 +41,7 @@ You earn 40 gold every ten seconds and another four when you control the crossin
 
 - Use Node 22 or newer. Run `npm install` and `npm start` from the repository root. Visit [the local skirmish](http://localhost:4173/games/castlestrike/skirmish/).
 - Run `npm run build:castle` to create `dist/Castle-Strike.html` and `dist/Castle-Strike-Duel.html`. Each is independently playable offline. Keep both in one folder to use the mode links. Art, fonts, sound effects, game code and credits are embedded.
-- Continue in the same browser at the same location. The game saves after orders, during battle and on leaving the page. Opening another copy can use a separate save. Finishing a match clears only that mode's save.
+- Continue in the same browser at the same location. The game saves after orders, during battle and on leaving the page. Existing 3v3 matches keep their troops, funds and remaining health percentages. They gain a pair of inner towers per side and switch to the new rotation based on elapsed time. Finishing a match clears only that mode's save.
 - `npm test` runs the simulation suite. `npm run test:skirmish` builds and checks both offline games in Chrome. Install Playwright with `npm install --no-save playwright` or point `PLAYWRIGHT_MODULE` to its entry module. Set `BROWSER_EXECUTABLE` for a specific Chromium executable.
 - In 3v3, `lineup.js` handles the rules, AI and recorded commands. `war.js`, `theatre.js` and `score.js` handle input, rendering and audio. The shared engine advances in 100 ms steps. The 3v3 save key is `castle-strike-teams-v1`. Games run locally with one human player.
 
