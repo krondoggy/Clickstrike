@@ -14,7 +14,9 @@ const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
 /** A read-only view of the simulation. Its camera, selection and animations are
  * entirely local; no gameplay state is ever changed by the renderer. */
 export class Battlefield {
-  constructor(container, { onSelect = () => {}, onGround = () => {}, onHover = () => {}, reserveGround } = {}) {
+  constructor(container, { onSelect = () => {}, onGround = () => {}, onHover = () => {}, reserveGround, bridgeZ = 9.3 } = {}) {
+    this.bridgeZ = bridgeZ;
+    this.groundHeight = (x, z) => bridgeHeight(x, z, bridgeZ);
     this.container = container; this.onSelect = onSelect; this.onGround = onGround; this.onHover = onHover;
     this.mode = 'battle'; this.time = 0; this.width = container.clientWidth < 620 ? 75 : 112; this.quality = 'high';
     this.minWidth = 34; this.maxWidth = 138;
@@ -53,7 +55,7 @@ export class Battlefield {
       sun.shadow.bias = -.00018; sun.shadow.normalBias = .055; sun.shadow.radius = 2;
       this.scene.add(sun); this.sun = sun;
       const fill = new THREE.DirectionalLight('#98c5d7', .6); fill.position.set(20, 15, -40); this.scene.add(fill);
-      this.world = createWorld(this.scene, reserveGround);
+      this.world = createWorld(this.scene, reserveGround, bridgeZ);
       this.unitGroup = new THREE.Group(); this.scene.add(this.unitGroup);
       this.effectGroup = new THREE.Group(); this.scene.add(this.effectGroup);
       this._makeDecorations(); this._makeHealthBars(); this._makeGrid();
@@ -368,7 +370,7 @@ export class Battlefield {
       object.rotation.y = Number.isFinite(unit.heading) ? unit.heading : unit.team === 'player' ? Math.PI / 2 : -Math.PI / 2;
       animateUnit(object, unit, this.time, this.reducedMotion);
       // The bridge crown is low enough to leave ranged projectiles unobstructed.
-      const ground = bridgeHeight(unit.x, unit.z); object.position.y += ground;
+      const ground = this.groundHeight(unit.x, unit.z); object.position.y += ground;
       if (unit.action === 'dead' || unit.hp <= 0) continue;
       const d = this.dummy; d.rotation.set(0, 0, 0); d.position.set(unit.x, .045 + ground, unit.z); d.scale.setScalar(unit.hero ? 1.35 : 1); d.updateMatrix();
       this.teamRings.setMatrixAt(rings, d.matrix); this.teamRings.setColorAt(rings, this.color.set(TEAM[unit.team] || TEAM.player));
@@ -387,14 +389,14 @@ export class Battlefield {
     if (this.barFill.instanceColor) this.barFill.instanceColor.needsUpdate = true;
     this.teamRings.count = rings; this.blobs.count = rings; this.teamRings.instanceMatrix.needsUpdate = true; this.blobs.instanceMatrix.needsUpdate = true;
     if (this.teamRings.instanceColor) this.teamRings.instanceColor.needsUpdate = true;
-    this.statusMarkers.sync(this.units, this.camera, this.quality);
+    this.statusMarkers.sync(this.units, this.camera, this.quality, this.groundHeight);
     const selected = this.units.get(this.selected);
     this.selectionRing.visible = !!selected && selected.userData.unit.hp > 0;
-    if (selected) { this.selectionRing.position.set(selected.position.x, .065 + bridgeHeight(selected.position.x, selected.position.z), selected.position.z); this.selectionRing.rotation.y = this.time * .65; this.selectionRing.scale.setScalar(selected.userData.unit.hero ? 1.45 : 1.12); }
+    if (selected) { this.selectionRing.position.set(selected.position.x, .065 + this.groundHeight(selected.position.x, selected.position.z), selected.position.z); this.selectionRing.rotation.y = this.time * .65; this.selectionRing.scale.setScalar(selected.userData.unit.hero ? 1.45 : 1.12); }
   }
 
   _newEffect(effect) {
-    const group = createCombatEffect(effect, this.quality);
+    const group = createCombatEffect(effect, this.quality, this.groundHeight);
     this.effectGroup.add(group); return group;
   }
 
@@ -407,7 +409,7 @@ export class Battlefield {
     for (const effect of visible) {
       seen.add(effect.id); let object = this.effects.get(effect.id);
       if (!object) { object = this._newEffect(effect); this.effects.set(effect.id,object); }
-      updateCombatEffect(object,effect,this.time,this.reducedMotion);
+      updateCombatEffect(object,effect,this.time,this.reducedMotion,this.groundHeight);
     }
     for (const [id,object] of this.effects) if (!seen.has(id)) {
       this.effectGroup.remove(object); disposeCombatEffect(object); this.effects.delete(id);
@@ -462,9 +464,11 @@ export class Battlefield {
     const w = this.viewWidth, h = this.viewHeight, s = w / this.width;
     const bg = c.createLinearGradient(0, 0, 0, h); bg.addColorStop(0, '#2f5944'); bg.addColorStop(.5, '#78904d'); bg.addColorStop(1, '#344e35'); c.fillStyle = bg; c.fillRect(0, 0, w, h);
     const center = this._fallbackProject(0, 0); c.fillStyle = '#528e8b'; c.fillRect(center.x - 3 * s, 0, 6 * s, h);
-    c.fillStyle = '#93977b'; c.fillRect(center.x - 6 * s, center.y - 7.1 * s, 12 * s, 14.2 * s);
+    const bank = this.bridgeZ * .75 * s;
+    c.fillStyle = '#93977b'; c.fillRect(center.x - 6 * s, center.y - bank, 12 * s, 2 * bank);
     for (let i = 0; i < 160; i++) {
       const x = (Math.sin(i * 19.71) * .5 + .5) * w, edge = i % 2 ? h * .18 : h * .82, y = edge + Math.sin(i * 11.1) * h * .17;
+      if (this.bridgeZ > 9.3 && Math.abs(y - center.y) < bank + 18) continue;
       c.fillStyle = ['#274d36', '#3c6740', '#547746'][i % 3]; c.beginPath(); c.arc(x, y, 6 + (i % 5) * 3, 0, Math.PI * 2); c.fill();
     }
     if (this.mode === 'formation') {

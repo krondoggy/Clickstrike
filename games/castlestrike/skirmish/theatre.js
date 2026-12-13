@@ -16,9 +16,11 @@ import { ease, lerp } from '../src/render-motion.js';
 import { part, bakedMesh } from '../src/unit-models.js';
 import { COLORS, MINES, CAMPS, KEEP_X, FILE_SPACING, ROW_SPACING, previewPosition, covered } from './lineup.js';
 
-import { CAPACITY,rankOf,RANKS,FILES,YARD_WIDTH,YARD_DEPTH,works } from './board.js';
+import { FIELD,CAPACITY,rankOf,RANKS,FILES,YARD_WIDTH,YARD_DEPTH,works } from './board.js';
 import { settlement } from './settlement.js';
 
+const {bridgeZ,battlefieldZ}=FIELD;
+const lamps=[-bridgeZ-.22,bridgeZ+.22];
 const gold='#ffc75d', oak='#774327', stone='#787a78';
 const noise = n => {const v=Math.sin(12.13*n)*23651.71;return v-Math.floor(v);};
 const teamColor = i => COLORS[i]||'#c7d2df';
@@ -110,7 +112,7 @@ function weatherBridge(scene){
     c.lineWidth=.5+r()*1.3;c.strokeStyle='#1a111161';c.stroke();
   }
   const map=new THREE.CanvasTexture(canvas);map.colorSpace=THREE.SRGBColorSpace;
-  const wear=new THREE.Mesh(new THREE.PlaneGeometry(12.3,18.66),new THREE.MeshBasicMaterial({
+  const wear=new THREE.Mesh(new THREE.PlaneGeometry(12.3,bridgeZ*2+.06),new THREE.MeshBasicMaterial({
     map,transparent:true,depthWrite:false,toneMapped:false,
   }));
   wear.rotation.x=-Math.PI/2;wear.position.y=.292;wear.renderOrder=-3;scene.add(wear);
@@ -123,17 +125,17 @@ function landscape(world,scene){
   CAMPS.forEach((camp,i)=>yard(p,camp,i));
   for(const sign of [-1,1]){
     for(let n=0;n<160;n++){
-      const x=(7.8+noise(n+213)*(KEEP_X-14))*(n%2?1:-1),z=sign*(9.3+noise(n)*6);
+      const x=(7.8+noise(n+213)*(KEEP_X-14))*(n%2?1:-1),z=sign*(bridgeZ+noise(n)*6);
       if(MINES.some(a=>Math.hypot(Math.abs(x)+a.x,z-a.z)<3))continue;
       for(let k=0;k<3;k++)part(p,'cone',k===1?'#859553':'#527c46',x+k*.14,.2,z,.2,.48+noise(n*k+15)*.6,.19,0,n,.38-k*.36);
       if(n%3===0)part(p,'sphere',n%4?'#ffca6d':'#e2bbfc',x,.49,z,.28,.27,.29);
     }
     for(let n=0;7.7+n*.87<KEEP_X-4;n++){
       const x=(7.7+n*.87)*sign;
-      for(const z of [-8.9,8.9])part(p,'box',n%3?'#a59578':'#b8aa85',x,-.03,z+noise(n)*.24,.72,.21,.48,0,noise(n)*.35);
+      for(const z of [-bridgeZ+.4,bridgeZ-.4])part(p,'box',n%3?'#a59578':'#b8aa85',x,-.03,z+noise(n)*.24,.72,.21,.48,0,noise(n)*.35);
     }
     for(const bank of [-1,1]){
-      const x=sign*7.55,z=bank*9.8;
+      const x=sign*7.55,z=bank*(bridgeZ+.5);
       part(p,'cylinder','#574231',x,2.15,z,.14,4.35,.14);
       part(p,'cone',gold,x,4.56,z,.41,.85,.41);
       part(p,'box',sign<0?'#1e588e':'#942634',x+sign*.63,3.18,z,1.26,1.8,.1);
@@ -141,8 +143,8 @@ function landscape(world,scene){
       for(const y of [2.36,4.07])part(p,'box',gold,x+sign*.63,y,z,1.36,.09,.13);
     }
     for(const x of [-5.5,5.5]){
-      part(p,'cylinder','#51473f',x,1.05,9.52*sign,.58,1.45,.58);
-      part(p,'taper','#d5a056',x,1.98,9.52*sign,.92,.65,.92,Math.PI);
+      part(p,'cylinder','#51473f',x,1.05,(bridgeZ+.22)*sign,.58,1.45,.58);
+      part(p,'taper','#d5a056',x,1.98,(bridgeZ+.22)*sign,.92,.65,.92,Math.PI);
     }
   }
   const fires=fortifications(p);
@@ -154,9 +156,9 @@ function landscape(world,scene){
 // Camp models use separate IDs and never enter targeting or saved state.
 export class WarField extends Battlefield {
   constructor(container,handlers){
-    super(container,{...handlers,reserveGround:(x,z,r)=>
+    super(container,{...handlers,bridgeZ,reserveGround:(x,z,r)=>
       (x<-100+r&&Math.abs(z)<51+r)||
-      Math.abs(x)<KEEP_X+7&&Math.abs(z)<11+r});
+      Math.abs(x)<KEEP_X+7&&Math.abs(z)<battlefieldZ+1+r});
     this.minWidth=20;this.maxWidth=410;this.panLimit=154;this.panDepth=52;
     this.combatText=new CombatText();
     this.clock=0;this.dust=[];this.cameraTarget=null;
@@ -190,7 +192,7 @@ export class WarField extends Battlefield {
     this.barRight.set(1,0,0);
   }
   cameraTilt(width){
-    return this.editing||this.overview?0:1-ease((width-78)/42);
+    return this.editing||this.overview?0:1-ease((width-32)/32);
   }
   project(x,z,y=0){
     if(this.fallback){
@@ -214,8 +216,10 @@ export class WarField extends Battlefield {
       const width=Math.max(single?29:62,ratio*height);
       this.cameraTarget={x:baseOnly?works.hall.x:this.split?CAMPS[0].x:-128.6,z:0,width};
     }else{
-      const width=overview?wide:narrow?32:Math.max(40,Math.min(76,ratio*20));
-      this.cameraTarget={x:overview?-28:x,z:0,width};
+      // Fit both wings plus headroom for health bars even on wide screens.
+      const height=2*bridgeZ*.76+7;
+      const width=overview?wide:Math.max(narrow?32:40,ratio*height);
+      this.cameraTarget={x:overview?-28:x,z:overview?0:-.8,width};
     }
     if(immediate||this.reducedMotion)this.fly(1);
   }
@@ -263,7 +267,7 @@ export class WarField extends Battlefield {
   fly(dt){
     const target=this.cameraTarget;if(!target)return;
     // Interpolate from a fixed start even when the destination keeps moving.
-    // Easing the zoom and pitch together also avoids a cut at width 100.
+    // Ease the zoom and pitch together when returning from a close-up.
     const start=target.start??={x:this.center.x,z:this.center.z,width:this.width,tilt:this.tilt??0,elapsed:0};
     start.elapsed+=dt;
     const k=this.reducedMotion?1:ease(start.elapsed/.52);
@@ -423,13 +427,13 @@ export class WarField extends Battlefield {
     }
     for(let n=0;n<82;n++){
       const z=(n*3.27+t*.71)%90-45;
-      if(Math.abs(z)<10.3)continue;
+      if(Math.abs(z)<bridgeZ+1)continue;
       const p=this.project(noise(n+46)*9.4-4.7,z);
       c.fillStyle='#c1ffff';c.globalAlpha=.13+.11*Math.sin(n+t*2);
       c.fillRect(p.x,p.y,(.2+noise(n+9)*.6)*scale,1.2);
     }
-    for(const x of [-5.5,5.5])for(const z of [-9.52,9.52])this.glow(x,z,2.45,'#ff832d',scale*1.35,.52+Math.sin(t*11+x+z)*.1);
-    this.glow(0,-10.9,2.3,s.control<-.7?'#ff4b44':'#4acafc',scale*1.7,.48);
+    for(const x of [-5.5,5.5])for(const z of lamps)this.glow(x,z,2.45,'#ff832d',scale*1.35,.52+Math.sin(t*11+x+z)*.1);
+    this.glow(0,-bridgeZ-3.6,2.3,s.control<-.7?'#ff4b44':'#4acafc',scale*1.7,.48);
     for(const [i,camp] of CAMPS.entries()){
       const {keep,mines}=s.muster.leaders[i];
       for(const [j,site] of MINES.entries()){

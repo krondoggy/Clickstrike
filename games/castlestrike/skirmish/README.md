@@ -4,7 +4,11 @@
 
 ## Formations and bases
 
-Your board sits behind the shared castle. Arrange up to 48 units in eight files, six ranks deep. The gold edge on the right marches first. All troops in a wave share a marching pace. They break ranks to fight, then survivors regroup when their path clears. Drag or tap two squares to move or swap units. Open **My base** to focus on the buildings behind your board. Select **Formation** to return.
+Your board sits behind the shared castle. Arrange up to 48 units in eight files, six ranks deep. The gold edge on the right marches first. All troops in a wave share a marching pace. The eight rows keep their 3.12-meter spacing through both tower lines and across the bridge. Troops favor enemies in their own row, then close sideways if they need a target. Survivors regroup when their path clears.
+
+Place a frontliner on the gold edge and a ranged unit a few squares behind it. Use the top and bottom rows to pressure the flanks. Leaving an empty row between groups reduces splash damage, but even a six-meter heal can no longer reach across that gap.
+
+Drag or tap two squares to move or swap units. Open **My base** to focus on the buildings behind your board. Select **Formation** to return.
 
 Each commander buys their own mines and keep tiers. Select the keep or press **K** to preview the next tier and its recruits. Selecting a locked card also opens that preview. A keep purchase immediately opens its building. Only the team's shared castle counts toward victory.
 

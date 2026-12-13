@@ -1,15 +1,15 @@
 import { UNIT_MAP } from '../src/data.js';
 import { getAttackReach } from '../src/tactics.js';
-import { direction, position, rankOf } from './board.js';
+import { TOWER_Z, ROW_SPACING, direction, position, rankOf } from './board.js';
 
 const PACE = 2.15;
 
-// The outer files pass just inside the towers. Allow room for the widest
+// Only a regrouping detour needs to bend around a tower. Clear the widest
 // ground unit (0.66) and tower (1.2), then ease back out to the assigned row.
 function roadZ(u, structures, shift) {
   const goal = u.rankZ + shift;
   let width = Math.abs(goal);
-  if (width <= 5 || UNIT_MAP[u.unitId].role === 'flying') return goal;
+  if (width <= TOWER_Z - 1.88 || UNIT_MAP[u.unitId].role === 'flying') return goal;
   for (const tower of structures) {
     if (tower.team !== u.team || tower.kind !== 'tower') continue;
     const clearance = Math.abs(tower.z) - 1.2 - .66 - .02;
@@ -53,9 +53,12 @@ export function planMarch(context, targets) {
     if (!target || u.hp <= 0 || u.summonedBy) continue;
     const dir = direction(u.commander), ahead = (target.x - u.x) * dir;
     const range = Math.hypot(ahead, target.z - u.z);
-    // Let opposite flanks close sideways before they pass one another.
+    // An unopposed wing can draw level and turn in from the side. This
+    // leaves the middle open for the files already facing the enemy.
+    const across = !target.kind && Math.abs(target.z - u.z) > ROW_SPACING * 1.5;
+    const breakAt = across ? 1.5 : 5;
     // A wider exit threshold avoids alternating between combat and march.
-    if (ahead <= (u.formed ? 5 : 10) || range <= getAttackReach(u, target) + (u.formed ? 0 : 1)) {
+    if (ahead <= (u.formed ? breakAt : 10) || range <= getAttackReach(u, target) + (u.formed ? 0 : 1)) {
       u.formed = false;
       continue;
     }

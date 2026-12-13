@@ -7,7 +7,7 @@ export const clamp01 = value => Math.max(0, Math.min(1, value));
 export const ease = value => { const t = clamp01(value); return t * t * (3 - 2 * t); };
 export const lerp = (a, b, t) => a + (b - a) * t;
 export const angleBetween = (a, b, t) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * t;
-export const bridgeHeight = (x, z) => .28 * (1 - ease((Math.abs(x) - 5.9) / .8)) * (1 - ease((Math.abs(z) - 9) / .5));
+export const bridgeHeight = (x, z, bridgeZ = 9.3) => .28 * (1 - ease((Math.abs(x) - 5.9) / .8)) * (1 - ease((Math.abs(z) - (bridgeZ - .3)) / .5));
 
 const snapshot = unit => ({ ...unit });
 // Deployed troops can retain the roster ID of their formation slot.

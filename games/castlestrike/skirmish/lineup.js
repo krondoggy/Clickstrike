@@ -10,7 +10,7 @@ export { FACTION, TROOPS, SHIELD_SECONDS, front, price, unlock, covered } from '
 
 export const KEY = 'castle-strike-teams-v1';
 export const WAVE = 350; // tenths of a second, one opposing pair per turn
-import { KEEP_X, OUTER_X, INNER_X, MINES, position, CAPACITY, RANKS, FILES, isSlot, direction, advanceOrder, oldSlot } from './board.js';
+import { FIELD, TOWER_Z, fileOf, KEEP_X, OUTER_X, INNER_X, MINES, position, CAPACITY, RANKS, FILES, isSlot, direction, advanceOrder, oldSlot } from './board.js';
 export { KEEP_X, OUTER_X, INNER_X, MINES, position, CAMPS, previewPosition, FILE_SPACING, ROW_SPACING, direction } from './board.js';
 export const KEEP_COST=[0,320,540];
 export const keepName=tier=>'Keep '+['','I','II','III'][tier];
@@ -22,15 +22,17 @@ export const spent = valueOf;
 export const refund = (s,p) => Math.floor(spent(p)*(s.status==='preparation'?1:.75));
 export const factionOf = (s,i) => s.muster.leaders[i].faction;
 export const side = i => i<3?'player':'enemy';
-function layout(old=false){
+function layout(old=false,towerZ=TOWER_Z){
   return SIDES.flatMap((team,k)=>{
     const building=(kind,suffix,x,z,hp)=>({
       id:team+'-'+kind+suffix,team,kind,x:k?x:-x,z,hp,maxHp:hp,cooldown:0,nextAttackAt:0,attackPose:null,
     });
+    // Keep the original IDs so in-flight attacks and saved targets stay valid.
+    const towers=(suffix,x)=>[-7,7].map(id=>building('tower',suffix+id,x,Math.sign(id)*towerZ,2200));
     return [
       building('castle','',old?66:KEEP_X,0,9200),
-      ...[-7,7].map(z=>building('tower','-'+z,old?31:OUTER_X,z,2200)),
-      ...[-7,7].map(z=>building('tower','-inner-'+z,old?54:INNER_X,z,2200)),
+      ...towers('-',old?31:OUTER_X),
+      ...towers('-inner-',old?54:INNER_X),
     ];
   });
 }
@@ -67,7 +69,7 @@ function setup(s,allies=[]) {
   s.enemyFaction=factions[3];
   s.roster=[]; s.enemyRoster=[]; s.supply=0;
   s.gold=s.enemy.gold=300;
-  s.muster={version:7,picks,seed:s.seed,tick:0,log:[],
+  s.muster={version:8,picks,seed:s.seed,tick:0,log:[],
     leaders:factions.map(faction=>({faction,gold:300,keep:1,mines:[0,0],forge:newForge(),skills:{},slots:Array(CAPACITY).fill(null),sent:0,plan:0,aiAt:0}))};
   s.structures=layout();
 }
@@ -77,7 +79,7 @@ function migrate(s,check){
   // deployed troops and damage. Start the rotation on the new clock.
   const m=s.muster;
   check(s.wave===(s.status==='preparation'?0:Math.floor(m.tick/240)+1));
-  s.structures=layout().map(b=>{
+  s.structures=layout(false,7).map(b=>{
     const old=s.structures.find(o=>o.id===b.id);
     if(old)Object.assign(b,{hp:b.maxHp*(old.hp/old.maxHp),cooldown:old.cooldown,nextAttackAt:old.nextAttackAt,attackPose:old.attackPose});
     return b;
@@ -110,6 +112,10 @@ function extendRoad(s){
     e.x=stretch(e.x);e.tx=stretch(e.tx);
   }
 }
+
+// Old formations used 1.52 m between files. Reassign march destinations
+// without teleporting fighters in combat. Only the towers change position.
+const narrowZ=slot=>(fileOf(slot)-(FILES-1)/2)*1.52;
 
 function validate(s) {
   const m=s.muster;
@@ -147,7 +153,7 @@ function validate(s) {
     }
     for(const u of s.units){
       check(u.rankZ===(Math.floor(u.slot/5)-1)*3);
-      u.slot=oldSlot(u.slot);u.rankZ=position(u.commander,u.slot).z;
+      u.slot=oldSlot(u.slot);u.rankZ=narrowZ(u.slot);
     }
     for(const entry of m.log){
       if('slot' in entry)entry.slot=oldSlot(entry.slot);
@@ -155,7 +161,15 @@ function validate(s) {
     }
     delete m.mines;m.version=7;
   }
-  check(m?.version===7 && int(m.seed,0xffffffff) && int(m.tick,1000000) && m.tick/10===s.time);
+  if(m?.version===7){
+    for(const b of s.structures)if(b.kind==='tower')b.z=Math.sign(b.z)*TOWER_Z;
+    for(const u of s.units){
+      check(u.rankZ===narrowZ(u.slot));
+      u.rankZ=position(u.commander,u.slot).z;
+    }
+    m.version=8;
+  }
+  check(m?.version===8 && int(m.seed,0xffffffff) && int(m.tick,1000000) && m.tick/10===s.time);
   check(FACTION.includes(s.faction)&&FACTION.includes(s.enemyFaction)&&!s.roster.length&&!s.enemyRoster.length);
   check(s.wave===(s.status==='preparation'?0:Math.floor(m.tick/WAVE)+1));
   check(Array.isArray(m.leaders)&&m.leaders.length===6&&Array.isArray(m.log)&&m.log.length<=25000);
@@ -342,8 +356,11 @@ function attach({state:s,spawn,teamLimit}) {
       else if(opposing.filter(u=>u.range>4).length>=2)def=troops[f==='alliance'?3:f==='horde'||f==='grove'||f==='storm'?2:5];
     }
     if(unlock(def)>l.keep||(def.hero&&l.slots.some(p=>p&&UNIT_MAP[p.id].hero)))def=troops[count%2];
-    const rows=f==='horde'?[0,FILES-1,1,FILES-2,2,5,3,4]:[3,4,2,5,1,6,0,7];
-    const start=f==='horde'&&count<8?(shift+Math.floor(count/2))%2:(north?1:0)+Math.floor(count/2);
+    // Stagger the three commanders' openings. A frontliner and its
+    // support start together, with the next pair covering another file.
+    const rows=f==='horde'?[0,FILES-1,1,FILES-2,2,5,3,4]:
+      [[3,4,1,6,2,5,0,7],[1,3,0,5,2,6,4,7],[6,4,7,2,5,1,3,0]][i%3];
+    const start=f==='horde'&&count<8?(shift+Math.floor(count/2))%2:Math.floor(count/2);
     const cols=front(def)?[5,4,3,2,1,0]:def.role==='cavalry'||def.hero?[4,5,3,2,1,0]:def.role==='siege'?[0,1,2,3,4,5]:[2,1,0,3,4,5];
     const slot=cols.flatMap(col=>rows.map((_,r)=>rows[(start+r)%FILES]*RANKS+col)).find(j=>!l.slots[j]);
     if(act(i,{type:'recruit',id:def.id,slot}).ok)l.plan++;
@@ -445,14 +462,15 @@ function attach({state:s,spawn,teamLimit}) {
 }
 
 function ownsUnit(s,team,faction,commander){
-  if(![4,5,6,7].includes(s.muster?.version))return faction===(team==='player'?s.faction:s.enemyFaction);
+  if(![4,5,6,7,8].includes(s.muster?.version))return faction===(team==='player'?s.faction:s.enemyFaction);
   const leaders=s.muster.leaders;
   if(!Array.isArray(leaders))return false;
   // Projectiles can outlive their caster. Validate against the team's factions.
   if(commander===undefined)return leaders.some((l,i)=>side(i)===team&&l?.faction===faction);
   return side(commander)===team&&leaders[commander]?.faction===faction;
 }
-const rules={factions:FACTION,units:UNIT_MAP,setup,ownsUnit,attach,validate,limitX:KEEP_X+5,layout:s=>s.muster?.version===2?null:layout(s.muster?.version<5)};
+const rules={factions:FACTION,units:UNIT_MAP,setup,ownsUnit,attach,validate,limitX:KEEP_X+5,field:FIELD,
+  layout:s=>s.muster?.version===2?null:layout(s.muster?.version<5,s.muster?.version<8?7:TOWER_Z)};
 function wrap(game){
   const {state,command,update,serialize,togglePause,setSpeed,drainAudioEvents}=game;
   return {state,command,update,serialize,togglePause,setSpeed,drainAudioEvents};

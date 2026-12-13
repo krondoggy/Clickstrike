@@ -1,3 +1,4 @@
+import { FIELD } from './board.js';
 import { KEEP_X, COLORS } from './lineup.js';
 
 const clamp=x=>Math.max(-KEEP_X,Math.min(KEEP_X,x));
@@ -38,9 +39,9 @@ export function initRadar(jump){
     if(map.width!==w||map.height!==height){map.width=w;map.height=height;}
     c.setTransform(k,0,0,k,0,0);c.clearRect(0,0,width,h);
     const px=x=>(x/KEEP_X+1)*width*.5;
-    const cy=h/2;
+    const cy=h/2,scaleZ=(cy-3)/FIELD.battlefieldZ;
     map.setAttribute('aria-valuenow',Math.round(clamp(field.center.x)));
-    c.fillStyle='#473729';c.fillRect(0,cy-5,width,10);
+    c.fillStyle='#473729';c.fillRect(0,cy-FIELD.bridgeZ*scaleZ,width,2*FIELD.bridgeZ*scaleZ);
     c.fillStyle='#c59d6255';c.fillRect(0,cy-.5,width,1);
     const control=state.control;
     c.fillStyle=control>.7?'#50bff5':control<-.7?'#fc735e':'#cca761';
@@ -54,7 +55,7 @@ export function initRadar(jump){
     }
     for(const u of state.units){
       if(u.hp<=0)continue;
-      const x=px(u.x),y=cy+u.z*.68;
+      const x=px(u.x),y=cy+u.z*scaleZ;
       c.fillStyle=COLORS[u.commander];
       c.beginPath();c.arc(x,y,u.summonedBy?1.3:2.35,0,Math.PI*2);c.fill();
       c.strokeStyle='#05070ba6';c.lineWidth=.7;c.stroke();

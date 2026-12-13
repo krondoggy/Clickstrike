@@ -128,7 +128,7 @@ test('Three safe allied camps feed one mirrored lane with two tower lines per te
     const structures=s.structures.filter(b=>b.team===side);
     assert.equal(structures.filter(b=>b.kind==='castle').length,1);
     assert.equal(structures[0].x,side==='player'?-90:90);
-    assert.deepEqual(structures.slice(1).map(b=>[Math.abs(b.x),b.z]),[[42,-7],[42,7],[76,-7],[76,7]]);
+    assert.deepEqual(structures.slice(1).map(b=>[Math.abs(b.x),b.z]),[[42,-13],[42,13],[76,-13],[76,13]]);
   }
   const cells=new Set();
   for(let i=0;i<3;i++)for(let j=0;j<48;j++){
@@ -408,7 +408,7 @@ test('Pre-forge saves retain funds, damage, shields and progress along the old r
     if(u.escortUntil)u.escortUntil=30;
   }
   const migrated=resume(s),next=migrated.state;
-  assert.equal(next.muster.version,7);
+  assert.equal(next.muster.version,8);
   assert.equal(next.gold,90);
   assert.equal(next.structures[1].hp,768);
   assert.equal(next.structures[1].x,-42);

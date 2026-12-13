@@ -4,6 +4,10 @@ export const RANKS=6, FILES=8, CAPACITY=RANKS*FILES;
 export const KEEP_X=90, OUTER_X=42, INNER_X=76;
 export const CAMPS=[{x:-118,z:0},{x:-118,z:-34},{x:-118,z:34}];
 export const FILE_SPACING=3.75, ROW_SPACING=3.12;
+// Half-widths in world meters. Every file clears the towers and the bridge
+// at its actual camp spacing, including the two outermost siege engines.
+export const TOWER_Z=13;
+export const FIELD=Object.freeze({bridgeZ:15.3,battlefieldZ:16,rowSpacing:ROW_SPACING});
 export const YARD_WIDTH=RANKS*FILE_SPACING,YARD_DEPTH=FILES*ROW_SPACING;
 export const rankOf=slot=>slot%RANKS;
 export const fileOf=slot=>Math.floor(slot/RANKS);
@@ -13,10 +17,10 @@ export const previewPosition=(i,slot)=>({
   x:CAMPS[i].x+(rankOf(slot)-(RANKS-1)/2)*FILE_SPACING,
   z:CAMPS[i].z+(fileOf(slot)-(FILES-1)/2)*ROW_SPACING,
 });
-// Compress the spacing onto the road, keeping the old opening march.
+// Keep the original front-to-back depth and the full width of the camp.
 export const position=(i,slot)=>({
   x:direction(i)*(-KEEP_X+8+rankOf(slot)*12.6/(RANKS-1)),
-  z:(fileOf(slot)-(FILES-1)/2)*1.52,
+  z:(fileOf(slot)-(FILES-1)/2)*ROW_SPACING,
 });
 export const advanceOrder=Array.from({length:CAPACITY},(_,n)=>
   (n%FILES)*RANKS+RANKS-1-Math.floor(n/FILES));

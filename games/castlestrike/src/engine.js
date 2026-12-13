@@ -655,7 +655,7 @@ function makeEngine(state, rules) {
     }
     processAttacks();
     const living = state.units.filter(u => u.hp > 0);
-    const context = buildTacticalContext(state, rules?.limitX);
+    const context = buildTacticalContext(state, rules?.limitX, rules?.field);
     const teams = { player: living.filter(u => u.team === 'player'), enemy: living.filter(u => u.team === 'enemy') };
     const targets = new Map();
     const pendingBySource = new Map(state.pendingAttacks.map(a => [a.sourceId, a]));
@@ -730,7 +730,7 @@ function makeEngine(state, rules) {
     updateTelemetry();
 
     const influence = { player: 0, enemy: 0 };
-    for (const u of state.units) if (!u.summonedBy && Math.abs(u.x) < 8 && Math.abs(u.z) < 9) influence[u.team] += UNIT_MAP[u.unitId].supply;
+    for (const u of state.units) if (!u.summonedBy && Math.abs(u.x) < 8 && Math.abs(u.z) < (rules?.field?.bridgeZ ?? 9)) influence[u.team] += UNIT_MAP[u.unitId].supply;
     const pressure = influence.player - influence.enemy;
     const previous = state.control;
     if (pressure) state.control = clamp(state.control + Math.sign(pressure) * dt * 0.1 * Math.min(2, Math.abs(pressure) / 4), -1, 1);

@@ -1,4 +1,5 @@
 import * as THREE from '../vendor/three.module.js';
+import { FIELD } from './board.js';
 import { bridgeHeight } from '../src/render-motion.js';
 
 const MAX = 144, TILE = 192, TAU = 2*Math.PI;
@@ -107,7 +108,7 @@ export class Scars {
       for (let j=0;j<9;j++) {
         const v=count*9+j, a=j%3-1, b=Math.floor(j/3)-1;
         const x=m.x+size*.5*(cs*a-sn*b*m.stretch), z=m.z+size*.5*(sn*a+cs*b*m.stretch);
-        position.setXYZ(v,x,bridgeHeight(x,z)+.017,z);
+        position.setXYZ(v,x,bridgeHeight(x,z,FIELD.bridgeZ)+.017,z);
         uv.setXY(v,(ox+.5+a*.485)*.5,(oy+.5+b*.485)*.5);
         color.setXYZW(v,wet,wet,wet,fade*.93);
       }

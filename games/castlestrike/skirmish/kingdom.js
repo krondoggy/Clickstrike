@@ -1,7 +1,8 @@
 import * as THREE from '../vendor/three.module.js';
 import { part, bakedMesh } from '../src/model-parts.js';
-import { KEEP_X, INNER_X, OUTER_X, CAMPS, works } from './board.js';
+import { FIELD, TOWER_Z, KEEP_X, INNER_X, OUTER_X, CAMPS, works } from './board.js';
 
+const {bridgeZ,battlefieldZ}=FIELD;
 const TAU=Math.PI*2;
 const stone='#66655f',cap='#b9ad95',oak='#694128',gold='#efb458';
 function seed(){
@@ -43,19 +44,19 @@ export function paintRoad(world){
     const x=-158+57*r(),z=98*r()-49;
     mark(x,z,.12+r()*.84,.04+r()*.37,k%3?'#ffdf9e22':'#1f292843',r()*TAU);
   }
-  for(let j=0;j<9;j++)path(-KEEP_X,0,KEEP_X,0,20-j*.88,j<4?'#623f2952':'#b98f6046');
+  for(let j=0;j<9;j++)path(-KEEP_X,0,KEEP_X,0,2*bridgeZ+1.4-j*.88,j<4?'#623f2952':'#b98f6046');
   // Damp wheel ruts, worn shale and moss at the road margins.
   for(let j=0;j<6200;j++){
-    const x=(r()-.5)*184,z=(j%2?1:-1)*(7.5+r()*4.4+Math.sin(x*.71)*.36);
+    const x=(r()-.5)*184,z=(j%2?1:-1)*(bridgeZ-1.8+r()*4.4+Math.sin(x*.71)*.36);
     mark(x,z,.16+r()*1.1,.1+r()*.54,j%4?'#24433039':'#a7b85946',r()*2);
   }
   for(let j=0;j<5200;j++){
-    const x=(r()-.5)*(KEEP_X*2+6),z=(r()-.5)*17;
+    const x=(r()-.5)*(KEEP_X*2+6),z=(r()-.5)*(2*bridgeZ-1.6);
     mark(x,z,.12+r()*2,.035+r()*.36,j%3?'#ffe0a617':'#3b241f24',r()*.4-.2);
   }
   for(const side of [-1,1]){
     // Curved cart ruts break up the long straight stretches.
-    for(const offset of [-3.6,-2.4,2.4,3.6]){
+    for(const offset of [-9.8,-8.6,-3.6,-2.4,2.4,3.6,8.6,9.8]){
       for(const line of [.28,.11]){
         c.strokeStyle=line>.2?'#613e2c34':'#deb37548';c.lineWidth=line;
         c.beginPath();
@@ -65,7 +66,7 @@ export function paintRoad(world){
     }
     for(const x of [OUTER_X,INNER_X,KEEP_X]){
       const radius=x===KEEP_X?8.1:4.2;
-      for(const z of x===KEEP_X?[0]:[-7,7]){
+      for(const z of x===KEEP_X?[0]:[-TOWER_Z,TOWER_Z]){
         for(let j=0;j<4;j++)mark(side*x,z,radius+1-j*.48,radius+1-j*.48,'#46362a42');
         for(let j=0;j<27;j++){
           const a=TAU*j/27;
@@ -75,10 +76,11 @@ export function paintRoad(world){
     }
     // Staggered, bevelled paving. The transition to dirt follows patches
     // of wear instead of scattering isolated bricks across the lane.
-    for(let i=0;i<KEEP_X;i++)for(let j=-9;j<=9;j++){
-      const x=i+((j+10)%2)*.55+r()*.08,z=j*.87+r()*.08;
+    const edge=Math.floor((bridgeZ-1)/.87);
+    for(let i=0;i<KEEP_X;i++)for(let j=-edge;j<=edge;j++){
+      const x=i+(Math.abs(j)%2)*.55+r()*.08,z=j*.87+r()*.08;
       const patch=Math.cos(x*.56+z*.46)*.8+Math.sin(x*.93-z*.66)*.55;
-      const reach=Math.max(12-x,x-INNER_X+2,Math.abs(z)-6.6);
+      const reach=Math.max(12-x,x-INNER_X+2,Math.abs(z)-bridgeZ+2.7);
       if(x<5.5||reach+patch+r()*.9<.1)continue;
       c.save();c.translate(x*side,z);c.rotate((r()-.5)*.125);
       c.globalAlpha=Math.min(.94,.42+Math.max(0,reach+patch)*.15);
@@ -163,14 +165,14 @@ export function fortifications(p){
     for(const bank of [-1,1]){
       // Tiered ramparts behind the keep wrap around the inner two towers.
       for(let j=0;j<17;j++){
-        const x=sign*(INNER_X+j*1.45),z=bank*10.6;
+        const x=sign*(INNER_X+j*1.45),z=bank*(battlefieldZ+1.6);
         const high=bank<0?2.66:1.6;
         part(p,'box',stone,x,high*.5,z,1.46,high,1.01);
         part(p,'box',cap,x,high,z,1.48,.28,1.3);
         part(p,'box',stone,x,high+.47,z,.81,.76,1.09);
         if(j%4===0)part(p,'box','#514738',x,high*.55,z,1,high*1.2,1.56);
       }
-      for(let j=2;j<7;j++){
+      for(let j=2;j*1.59<battlefieldZ+1.59;j++){
         const x=sign*(KEEP_X+9),z=bank*(j*1.59+.54);
         part(p,'box',stone,x,1.6,z,1.1,3.2,1.61);
         part(p,'box',cap,x,3.18,z,1.36,.32,1.62);
@@ -181,21 +183,21 @@ export function fortifications(p){
       part(p,'pyramid',flag,gate,5,bank*3.12,2.9,2.05,2.9,0,.785);
       part(p,'box',gold,gate,4.24,bank*3.12,1.93,.23,1.78);
       for(const x of [INNER_X,OUTER_X]){
-        standard(p,sign*(x+3.5),10.36*bank,sign);
-        brazier(sign*(x-2.9),9.68*bank);
+        standard(p,sign*(x+3.5),(battlefieldZ+1.36)*bank,sign);
+        brazier(sign*(x-2.9),(battlefieldZ+1.1)*bank);
       }
       for(let j=0;j<12;j++){
-        const x=sign*(OUTER_X+5+j*.75), z=bank*10.31;
+        const x=sign*(OUTER_X+5+j*.75), z=bank*(battlefieldZ+1.31);
         part(p,'box',oak,x,.73,z,.63,1.68,.64,0,.1,.08);
         part(p,'pyramid','#cd9559',x,1.93,z,.86,.73,.86,0,.785);
         part(p,'box','#45261c',x,.96,z+.36,.8,.23,.1);
       }
       for(let j=0;j<105;j++){
-        const x=sign*(5.3+r()*1.25),z=bank*(10.7+r()*44),s=.32+r()**3*1.43;
+        const x=sign*(5.3+r()*1.25),z=bank*(bridgeZ+1.4+r()*44),s=.32+r()**3*1.43;
         part(p,'rock',j%3?'#687374':'#a7a493',x,s*.12,z,s*1.32,s,s*1.83,r(),r());
       }
       for(let j=0;j<9;j++){
-        const x=sign*(11+j*9.1+r()*3), z=bank*(12+r()*1.6);
+        const x=sign*(11+j*9.1+r()*3), z=bank*(battlefieldZ+3+r()*1.6);
         if(Math.abs(x)>INNER_X||Math.abs(Math.abs(x)-OUTER_X)<5)continue;
         for(let k=0;k<4;k++){
           const h=1+r()*1.57;
@@ -208,8 +210,8 @@ export function fortifications(p){
         }
       }
     }
-    for(const z of [-6,6])brazier(sign*(KEEP_X-6.7),z);
-    tent(p,sign*56,14,flag);
+    for(const z of [-battlefieldZ-1,battlefieldZ+1])brazier(sign*(KEEP_X-6.7),z);
+    tent(p,sign*56,battlefieldZ+4,flag);
   }
   for(const [i,camp] of CAMPS.entries()){
     const {x,z}=camp;

@@ -63,6 +63,8 @@ test('Placement previews respect the facing, files, flanks and Soul Harvest radi
   assert.equal(placementHint(slots,41,'headhunter'),'');
   slots[47]={id:'ghoul'};
   assert.equal(placementHint(slots,46,'skeleton'),'harvest');
+  assert.equal(placementHint(slots,41,'skeleton'),'harvest');
+  assert.equal(placementHint(slots,35,'skeleton'),'','Two files apart exceeds a six-meter aura');
   assert.equal(placementHint(slots,42,'skeleton'),'');
   assert.equal(placementHint(slots,47,'skeleton'),'');
   assert.equal(slots.filter(Boolean).length,1);

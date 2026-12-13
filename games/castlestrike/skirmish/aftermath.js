@@ -1,3 +1,4 @@
+import { FIELD } from './board.js';
 import { bridgeHeight } from '../src/render-motion.js';
 import { Scars } from './scars.js';
 
@@ -87,7 +88,7 @@ export class Aftermath {
     for(const p of this.particles){
       const t=this.time-p.born,k=t/p.life, x=p.x+p.dx*t, z=p.z+p.dz*t;
       const y=p.y+p.vy*t-(p.glow||p.smoke?0:12*t*t);
-      const pt=field.project(x,z,y+bridgeHeight(x,z));
+      const pt=field.project(x,z,y+bridgeHeight(x,z,FIELD.bridgeZ));
       if(pt.x < -90 || pt.x>field.viewWidth+90 || pt.y < -90 || pt.y>field.viewHeight+90)continue;
       const radius=Math.max(.85,scale*p.size);
       c.fillStyle=c.strokeStyle=p.color;
@@ -99,7 +100,7 @@ export class Aftermath {
         c.fillRect(pt.x-r,pt.y-r,2*r,2*r);
       }else if(p.wet||p.type==='spark'||p.glow){
         const tail=Math.min(p.wet?.065:.052,t), vy=p.vy-(p.glow?0:24*t);
-        const back=field.project(x-p.dx*tail,z-p.dz*tail,y+bridgeHeight(x,z)-vy*tail);
+        const back=field.project(x-p.dx*tail,z-p.dz*tail,y+bridgeHeight(x,z,FIELD.bridgeZ)-vy*tail);
         c.globalAlpha=Math.min(1,(1-k)*(p.wet?5:1.7));
         if (p.wet) {
           const angle=Math.atan2(pt.y-back.y,pt.x-back.x);

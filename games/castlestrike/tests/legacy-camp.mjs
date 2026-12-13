@@ -2,6 +2,7 @@
 export function legacyCamp(game,version){
   const s=JSON.parse(game.serialize()),m=s.muster;
   m.version=version;
+  for(const b of s.structures)if(b.kind==='tower')b.z=Math.sign(b.z)*7;
   m.mines={player:m.leaders[0].mines,enemy:m.leaders[3].mines};
   for(const [i,l] of m.leaders.entries()){
     const slots=Array(15).fill(null);

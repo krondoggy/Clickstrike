@@ -56,7 +56,7 @@ function instanced(scene, parts, transforms, shadows = true, material = armyMate
   return mesh;
 }
 
-export function createWorld(scene, reserveGround = () => false) {
+export function createWorld(scene, reserveGround = () => false, bridgeZ = 9.3) {
   const r = random(1449), texture = terrainTexture();
   texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
   texture.repeat.set(240 / 120, 240 / 66); texture.offset.set((1 - 240 / 120) / 2, (1 - 240 / 66) / 2);
@@ -71,17 +71,17 @@ export function createWorld(scene, reserveGround = () => false) {
   const foamParts = [];
   for (let i = 0; i < 65; i++) {
     const z = r() * 99 - 49.5;
-    if (Math.abs(z) < 10) continue;
+    if (Math.abs(z) < bridgeZ + .7) continue;
     part(foamParts, 'torus', '#7db5a5', r() * 4.5 - 2.25, -.018, z, .5 + r() * .8, .16 + r() * .24, .12, -Math.PI / 2, 0, r() * .15);
   }
   const foam = bakedMesh(foamParts); foam.castShadow = false; scene.add(foam);
   const stone = [], bridge = [];
   // A broad battleground bridge leaves room for formations and flanking.
-  part(bridge, 'box', '#676e60', 0, .02, 0, 11.7, .3, 19.6);
-  for (let x = -6; x <= 6; x += .83) for (let z = -9; z <= 9; z += .8) {
+  part(bridge, 'box', '#676e60', 0, .02, 0, 11.7, .3, bridgeZ * 2 + 1);
+  for (let x = -6; x <= 6; x += .83) for (let z = -bridgeZ + .3; z <= bridgeZ - .3; z += .8) {
     part(bridge, 'box', ['#a7a48b', '#939983', '#abb098', '#898f7b'][Math.floor(r() * 4)], x + (Math.floor(z * 1.25) % 2 ? .23 : 0), .11 + Math.cos(x * .24) * .06, z, .75, .22, .71, 0, r() * .04);
   }
-  for (const z of [-9.65, 9.65]) {
+  for (const z of [-bridgeZ - .35, bridgeZ + .35]) {
     part(bridge, 'box', '#7d8772', 0, .44, z, 12.5, .7, .64);
     part(bridge, 'box', '#bbc0a0', 0, .87, z, 12.7, .18, .76);
     for (const x of [-6, -3, 0, 3, 6]) {
@@ -151,8 +151,10 @@ export function createWorld(scene, reserveGround = () => false) {
       const x = sign * (14 + i * 1.9);
       if (!reserveGround(x,-12,1)) part(stone, 'box', i % 2 ? '#91967d' : '#acac8d', x, .36, -12.5 + r(), 1.5, .72 + r() * .5, .8, 0, r() * .15);
     }
-    part(stone, 'cylinder', '#9ca48b', sign * 13.2, .72, 12.6, 1.1, 1.44, 1.1);
-    part(stone, 'cylinder', '#b4b897', sign * 13.2, 1.51, 12.6, 1.5, .2, 1.5);
+    if (!reserveGround(sign * 13.2,12.6,1)) {
+      part(stone, 'cylinder', '#9ca48b', sign * 13.2, .72, 12.6, 1.1, 1.44, 1.1);
+      part(stone, 'cylinder', '#b4b897', sign * 13.2, 1.51, 12.6, 1.5, .2, 1.5);
+    }
     for (let i = 0; i < 3; i++) {
       if (reserveGround(sign * (29 + i * 1.1),12.5,1)) continue;
       part(stone, 'box', '#7e603b', sign * (29 + i * 1.1), .5, 12.5, .95, 1, .92, 0, .14 * i);
@@ -165,7 +167,7 @@ export function createWorld(scene, reserveGround = () => false) {
   }
   scene.add(bakedMesh(stone));
   const flames = [], torches = [];
-  for (const x of [-8.2, 8.2, -35, 35]) for (const z of [-10.7, 10.7]) {
+  for (const x of [-8.2, 8.2, -35, 35]) for (const z of [-bridgeZ - 1.4, bridgeZ + 1.4]) {
     const p = [];
     part(p, 'cylinder', '#747b62', 0, .13, 0, 1, .26, 1);
     part(p, 'cylinder', '#645c40', 0, 1.15, 0, .22, 2.25, .22);
@@ -184,7 +186,7 @@ export function createWorld(scene, reserveGround = () => false) {
   shrine.add(bakedMesh(shrineParts));
   const crystalMaterial = new THREE.MeshStandardMaterial({ color: '#7ed8cc', emissive: '#469e96', emissiveIntensity: .65, roughness: .2, metalness: .3 });
   const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(.69, 0), crystalMaterial); crystal.position.y = 2.22; crystal.scale.y = 1.6; shrine.add(crystal);
-  shrine.position.set(0, 0, -12.9); scene.add(shrine);
+  shrine.position.set(0, 0, -bridgeZ - 3.6); scene.add(shrine);
   const ring = new THREE.Mesh(new THREE.RingGeometry(2.7, 2.82, 48), new THREE.MeshBasicMaterial({ color: '#afd8b3', transparent: true, opacity: .52, side: THREE.DoubleSide }));
   ring.rotation.x = -Math.PI / 2; ring.position.set(0, .31, 0); scene.add(ring);
   return { ground, water, foam, flames, crystal, crystalMaterial, scenery, ring, animate(time, control = 0) {

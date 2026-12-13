@@ -1,3 +1,4 @@
+import { FIELD } from './board.js';
 import * as THREE from '../vendor/three.module.js';
 
 const TAU=2*Math.PI;
@@ -18,8 +19,8 @@ function gravel(scene){
     c.fillRect(x,y,1+r*4,.94+r*2.3);
   }
   const map=new THREE.CanvasTexture(canvas);map.colorSpace=THREE.SRGBColorSpace;
-  map.wrapS=map.wrapT=THREE.RepeatWrapping;map.repeat.set(10,1);
-  const mesh=new THREE.Mesh(new THREE.PlaneGeometry(184,18.4),
+  map.wrapS=map.wrapT=THREE.RepeatWrapping;map.repeat.set(10,FIELD.bridgeZ/9.3);
+  const mesh=new THREE.Mesh(new THREE.PlaneGeometry(184,FIELD.bridgeZ*2-.2),
     new THREE.MeshBasicMaterial({map,transparent:true,depthWrite:false,toneMapped:false}));
   mesh.rotation.x=-Math.PI/2;mesh.position.y=-.096;mesh.renderOrder=-5;scene.add(mesh);
 }

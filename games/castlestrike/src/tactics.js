@@ -1,7 +1,6 @@
 import { UNIT_MAP, DAMAGE_MULTIPLIERS, ABILITY_RULES } from './data.js';
 
-// Shared simulation geometry. The bridge's playable surface reaches z=±9.3;
-// bodies keep their radius inside it. Flying units are not constrained by water.
+// Default geometry for the duel and campaign. Team battles supply their own widths.
 export const TACTICAL_LIMITS = Object.freeze({ bridgeX: 6.4, bridgeZ: 9.3, battlefieldZ: 14, vision: 20, meleeSlots: 6 });
 const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -27,9 +26,9 @@ const segmentDistance = (point, start, end) => {
   return { distance: Math.hypot(point.x - start.x - dx * t, point.z - start.z - dz * t), t };
 };
 
-function constrain(point, unit, limitX = 49) {
-  const result = { x: clamp(point.x, -limitX, limitX), z: clamp(point.z, -TACTICAL_LIMITS.battlefieldZ, TACTICAL_LIMITS.battlefieldZ) };
-  if (!airborne(unit) && Math.abs(result.x) < TACTICAL_LIMITS.bridgeX + bodyRadius(unit)) result.z = clamp(result.z, -TACTICAL_LIMITS.bridgeZ + bodyRadius(unit), TACTICAL_LIMITS.bridgeZ - bodyRadius(unit));
+function constrain(point, unit, { limitX = 49, field = TACTICAL_LIMITS } = {}) {
+  const result = { x: clamp(point.x, -limitX, limitX), z: clamp(point.z, -field.battlefieldZ, field.battlefieldZ) };
+  if (!airborne(unit) && Math.abs(result.x) < TACTICAL_LIMITS.bridgeX + bodyRadius(unit)) result.z = clamp(result.z, -field.bridgeZ + bodyRadius(unit), field.bridgeZ - bodyRadius(unit));
   return result;
 }
 
@@ -40,7 +39,7 @@ function estimateDamage(attack, target) {
 
 /** Build once before choosing/moving units. Position snapshots make steering
  * independent of which team's mutable unit array the engine processes first. */
-export function buildTacticalContext(state, limitX = 49) {
+export function buildTacticalContext(state, limitX = 49, field = TACTICAL_LIMITS) {
   const units = state.units.filter(living), structures = (state.structures || []).filter(living);
   const positions = new Map([...units, ...structures].map(unit => [unit.id, { x: unit.x, z: unit.z }]));
   const intents = new Map(units.map(unit => [unit.id, { targetId: unit.targetId, committed: (unit.targetCommitUntil || 0) > state.time }]));
@@ -59,7 +58,7 @@ export function buildTacticalContext(state, limitX = 49) {
     const target = byId.get(attack.targetId);
     if (target) reservations.set(target.id, (reservations.get(target.id) || 0) + estimateDamage(attack, target));
   }
-  return { state, limitX, time: state.time || 0, units, structures, positions, intents, byId, reservations, engagementRanks, engagementCounts, enemyNear, clusterSizes, buckets, meleeTeams, moved: new Map() };
+  return { state, limitX, field, time: state.time || 0, units, structures, positions, intents, byId, reservations, engagementRanks, engagementCounts, enemyNear, clusterSizes, buckets, meleeTeams, moved: new Map() };
 }
 
 function nearby(context, point, radius) {
@@ -105,6 +104,14 @@ function scoreTarget(unit, target, context) {
   if (spec.role === 'siege' && !context.enemyNear.has(unit.id)) context.enemyNear.set(unit.id, nearby(context, p, 4).some(other => !other.kind && other.team !== unit.team && !airborne(other) && dist(p, context.positions.get(other.id)) < 4));
   const enemyNear = context.enemyNear.get(unit.id);
   let score = distance * .8;
+  // On a wide front, two targets a row apart can be almost equidistant.
+  // Favor the assigned file while closing, but let counters, contact and
+  // open shots win. A survivor pulled off course can still defend itself.
+  if (context.field.rowSpacing && !unit.summonedBy && !target.kind && distance > reach) {
+    const drift = Math.abs(q.z - unit.rankZ);
+    const cross = Math.abs(q.z - p.z);
+    score += Math.min(8, drift * .35 + cross * .65) * (flanker(unit) ? .45 : 1);
+  }
   if (distance <= reach) score -= 1.2;
   if (target.kind) {
     score += 8;
@@ -136,6 +143,12 @@ function scoreTarget(unit, target, context) {
   if (melee(unit)) {
     const count = context.engagementCounts.get(target.id) || 0, slots = target.kind ? 12 : TACTICAL_LIMITS.meleeSlots;
     if (unit.targetId !== target.id && count >= slots) score += 8 + (count - slots) * 1.2;
+    // Prefer an uncovered opponent to joining a crowd. Count last tick's
+    // other attackers so neither team benefits from processing order.
+    if (context.field.rowSpacing && !target.kind && distance > reach) {
+      const others = count - Number(unit.targetId === target.id);
+      score += clamp(others - 1, 0, 3) * 2;
+    }
   }
   const reserved = context.reservations.get(target.id) || 0;
   if (reserved >= target.hp + (target.shield || 0)) score += 5;
@@ -148,7 +161,11 @@ export function chooseTacticalTarget(unit, candidates, context) {
   const here = context.positions.get(unit.id) || unit;
   const committed = context.byId.get(unit.targetId);
   if ((unit.targetCommitUntil || 0) > context.time && legal(unit, committed) && (committed.kind || dist(here, context.positions.get(committed.id)) <= TACTICAL_LIMITS.vision + 2) && (context.reservations.get(committed.id) || 0) < committed.hp + (committed.shield || 0)) return committed;
-  let choices = candidates.filter(target => legal(unit, target) && (target.kind || dist(here, context.positions.get(target.id) || target) <= TACTICAL_LIMITS.vision));
+  // Opposing wings can be more than a whole sight radius apart. Once
+  // level with each other they must still turn to engage across the road.
+  let choices = candidates.filter(target => legal(unit, target) && (target.kind ||
+    dist(here, context.positions.get(target.id) || target) <= TACTICAL_LIMITS.vision ||
+    (context.field.rowSpacing && Math.abs(here.x - context.positions.get(target.id).x) <= 6)));
   // A cleared lane still advances. Beyond local vision, simply march toward
   // the closest known opposition; do not apply distant counter priorities.
   if (!choices.length) choices = candidates.filter(target => legal(unit, target)).sort((a, b) => dist(here, context.positions.get(a.id) || a) - dist(here, context.positions.get(b.id) || b)).slice(0, 1);
@@ -164,9 +181,9 @@ export function chooseTacticalTarget(unit, candidates, context) {
   return best.target;
 }
 
-function bridgeWaypoint(unit, destination) {
+function bridgeWaypoint(unit, destination, field) {
   if (airborne(unit)) return destination;
-  const edge = TACTICAL_LIMITS.bridgeX + bodyRadius(unit) + .18, safeZ = TACTICAL_LIMITS.bridgeZ - bodyRadius(unit) - .15;
+  const edge = TACTICAL_LIMITS.bridgeX + bodyRadius(unit) + .18, safeZ = field.bridgeZ - bodyRadius(unit) - .15;
   if (unit.x < -edge && destination.x > -edge && (Math.abs(unit.z) > safeZ || Math.abs(destination.z) > safeZ)) {
     if (Math.abs(unit.z) > safeZ + .05) return { x: -edge - .12, z: clamp(unit.z, -safeZ, safeZ) };
     return { x: Math.min(destination.x, edge + .12), z: clamp(destination.z, -safeZ, safeZ) };
@@ -187,7 +204,11 @@ function meleeDestination(unit, target, context) {
   const angles = [0, -.5, .5, -1, 1, 1.48], offset = target.kind ? (rank % slots - 5.5) * .24 : angles[rank % slots];
   const radius = Math.max(bodyRadius(unit) + bodyRadius(target) + .08, getAttackReach(unit, target) - .16) + row * 1.25;
   const base = Math.atan2(unit.x - point.x, unit.z - point.z);
-  const angle = (flanker(unit) ? base : -forward(unit) * Math.PI / 2) + offset * forward(unit);
+  // Approach from the open side instead of routing through the scrum.
+  const fromWing = context.field.rowSpacing && !target.kind &&
+    Math.abs(point.z - unit.rankZ) > context.field.rowSpacing * 1.5;
+  const angle = fromWing ? base :
+    (flanker(unit) ? base : -forward(unit) * Math.PI / 2) + offset * forward(unit);
   return { x: point.x + Math.sin(angle) * radius, z: point.z + Math.cos(angle) * radius };
 }
 
@@ -231,7 +252,8 @@ export function moveTactically(unit, target, context, dt) {
       if (blockers.length) {
         const nearest = blockers.sort((a, b) => dist(start, context.positions.get(a.id)) - dist(start, context.positions.get(b.id)))[0];
         const side = unit.flankSide || 1, p = context.positions.get(nearest.id);
-        const flankZ = clamp(p.z + side * (interceptRadius(nearest) ? interceptRadius(nearest) + .3 : 2.4), -8.5, 8.5);
+        const bound = context.field.bridgeZ - .8;
+        const flankZ = clamp(p.z + side * (interceptRadius(nearest) ? interceptRadius(nearest) + .3 : 2.4), -bound, bound);
         if (Math.abs(start.z - flankZ) > .4 && (goal.x - start.x) * direction > 0) destination = { x: p.x - direction * 1.4, z: flankZ };
       }
     }
@@ -244,6 +266,12 @@ export function moveTactically(unit, target, context, dt) {
     if (danger && context.time < (unit.retreatUntil || 0)) {
       const p = context.positions.get(threat.id), dx = start.x - p.x, dz = start.z - p.z, length = Math.hypot(dx, dz) || 1;
       destination = { x: start.x + dx / length * 2, z: start.z + dz / length * 2 }; shouldMove = true;
+    } else if (shouldMove && context.field.rowSpacing && !unit.summonedBy) {
+      // Fire from the chosen file when possible. Close sideways only as
+      // far as needed for a clear shot, even if another file pushes ahead.
+      const lateral = reach * .78;
+      const z = clamp(unit.rankZ, goal.z - lateral, goal.z + lateral);
+      destination = { x: goal.x, z };
     } else if (shouldMove) {
       const screen = context.meleeTeams[unit.team].filter(ally => !airborne(ally) && dist(start, context.positions.get(ally.id)) < 13 && Math.abs(context.positions.get(ally.id).z - start.z) < 6).sort((a, b) => (context.positions.get(b.id).x - context.positions.get(a.id).x) * direction)[0];
       if (screen) {
@@ -255,10 +283,10 @@ export function moveTactically(unit, target, context, dt) {
     }
   }
   if (!shouldMove) { unit.action = distance <= reach ? 'attack' : 'idle'; context.moved.set(unit.id, 0); return { distanceMoved: 0 }; }
-  destination = bridgeWaypoint(unit, destination);
+  destination = bridgeWaypoint(unit, destination, context.field);
   // Earlier saves allowed ground units outside the bridge surface. Bring such
   // units back onto valid ground gradually instead of freezing or teleporting.
-  const legalStart = constrain(start, unit, context.limitX), terrainError = dist(start, legalStart);
+  const legalStart = constrain(start, unit, context), terrainError = dist(start, legalStart);
   if (terrainError > .015) destination = legalStart;
   const dx = destination.x - start.x, dz = destination.z - start.z, length = Math.hypot(dx, dz);
   if (length < .03) { unit.action = distance <= reach ? 'attack' : 'idle'; return { distanceMoved: 0 }; }
@@ -270,7 +298,7 @@ export function moveTactically(unit, target, context, dt) {
   for (const offset of offsets) {
     const c = Math.cos(offset * direction), s = Math.sin(offset * direction);
     const proposed = { x: start.x + (dx * c - dz * s) / length * travel, z: start.z + (dx * s + dz * c) / length * travel };
-    const end = constrain(proposed, unit, context.limitX);
+    const end = constrain(proposed, unit, context);
     const proposedError = dist(end, proposed);
     const recoveringTerrain = terrainError > .015 && proposedError < terrainError - .0001;
     if ((proposedError > .015 && !recoveringTerrain) || !sweepClear(unit, recoveringTerrain ? proposed : end, context, neighbors)) continue;
@@ -315,7 +343,7 @@ export function resolveBodies(units, dt = .1, context = null) {
     if (!overlaps) break;
     for (let i = 0; i < alive.length; i++) {
       const unit = alive[i], push = pushes[i], length = Math.hypot(push.x, push.z), limit = Math.min(1, .24 / (length || 1));
-      const p = constrain({ x: unit.x + push.x * limit, z: unit.z + push.z * limit }, unit, context?.limitX);
+      const p = constrain({ x: unit.x + push.x * limit, z: unit.z + push.z * limit }, unit, context ?? undefined);
       unit.x = p.x; unit.z = p.z;
     }
   }

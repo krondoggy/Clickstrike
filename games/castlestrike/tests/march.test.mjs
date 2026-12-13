@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { teams, resume } from '../skirmish/lineup.js';
-import { position, direction } from '../skirmish/board.js';
+import { FIELD, ROW_SPACING, TOWER_Z, position, direction, fileOf } from '../skirmish/board.js';
 
 function checkSpacing(troops, tolerance) {
   const progress = troops.map(u => {
@@ -80,4 +80,87 @@ test('Opposite flanks actually engage and the survivors rally when the lane clea
   s.units = ours; s.projectiles = []; s.pendingAttacks = [];
   g.update(11);
   checkSpacing(ours, .02);
+});
+
+function clash(files) {
+  const g=teams({seed:7});
+  for (const i of [0,3]) {
+    const {slots}=g.state.muster.leaders[i];
+    slots.fill(null);
+    for (const file of i ? files : [0,1,2,3,4,5,6,7]) {
+      slots[file*6+5]={id:i?'grunt':'footman',rank:i?3:1};
+      slots[file*6+2]={id:i?'headhunter':'archer',rank:i?3:1};
+    }
+  }
+  assert.ok(g.command({type:'start'}).ok);
+  return g;
+}
+
+test('All eight files can fight across the bridge with archers behind their own guards',()=>{
+  const g=clash([0,1,2,3,4,5,6,7]);
+  const wave=g.state.units.slice();
+  assert.equal(wave.length,32);
+  assert.equal(position(0,47).z-position(0,5).z,7*ROW_SPACING);
+  assert.ok(7*ROW_SPACING>20);
+  g.update(34);
+  for(const u of wave){
+    assert.ok(u.attacks>0);
+    assert.ok(Math.abs(u.z-u.rankZ)<.3);
+    assert.ok(Math.abs(u.z)<FIELD.bridgeZ-.46);
+    const target=wave.find(v=>v.id===u.targetId);
+    assert.equal(fileOf(target.slot),fileOf(u.slot));
+    if(u.slot%6===2){
+      const guard=wave.find(v=>v.commander===u.commander&&v.slot===u.slot+3);
+      assert.ok((guard.x-u.x)*direction(u.commander)>4);
+    }
+  }
+});
+
+test('Open wings approach from the sides while troops facing the center fight immediately',()=>{
+  const g=clash([3,4]);
+  const guards=g.state.units.filter(u=>u.unitId==='footman');
+  g.update(33);
+  for(const u of [guards[0],guards[7]])assert.ok(Math.abs(u.z)>8 && u.x>-2);
+  for(const u of [guards[3],guards[4]])assert.ok(u.attacks>0);
+  g.update(3);
+  for(const u of guards){
+    const crowd=guards.filter(v=>Math.hypot(u.x-v.x,u.z-v.z)<3);
+    assert.ok(crowd.length<=4,'Both wings should not pile onto one defender');
+  }
+  g.update(4);
+  assert.ok(guards.filter(u=>u.attacks>0).length>=6);
+});
+
+test('Both outside files contribute to bridge control and keep their positions across a save',()=>{
+  const g=teams({seed:7});
+  for(const slot of [5,47])g.command({type:'recruit',id:'footman',slot});
+  g.command({type:'start'});
+  const s=g.state;
+  s.units=s.units.filter(u=>!u.commander);
+  g.update(32);
+  assert.ok(s.units.every(u=>Math.abs(u.x)<2&&Math.abs(u.z)>10));
+  assert.ok(s.control>0);
+  assert.equal(resume(g.serialize()).serialize(),g.serialize());
+});
+
+test('Narrow-road saves keep tower damage and active troops, then reform at full width',()=>{
+  const g=clash([0,7]);
+  g.update(5);
+  const old=JSON.parse(g.serialize());
+  old.muster.version=7;
+  const tower=old.structures[1];
+  tower.hp=777;
+  for(const b of old.structures)if(b.kind==='tower')b.z=Math.sign(b.z)*7;
+  for(const u of old.units)u.z=u.rankZ=(fileOf(u.slot)-3.5)*1.52;
+  const invalid=structuredClone(old);
+  invalid.units[0].rankZ++;
+  assert.throws(()=>resume(invalid));
+  const next=resume(JSON.stringify(old));
+  assert.equal(next.state.structures[1].hp,777);
+  assert.equal(next.state.structures[1].z,-TOWER_Z);
+  assert.deepEqual(next.state.units.map(u=>u.z),old.units.map(u=>u.z));
+  assert.deepEqual(next.state.muster.leaders,old.muster.leaders);
+  next.update(10);
+  checkSpacing(next.state.units.filter(u=>!u.commander),.05);
+  assert.equal(resume(next.serialize()).serialize(),next.serialize());
 });

@@ -17,7 +17,7 @@ const signature = {
 };
 const isProjectile = effect => effect.phase === 'release' || (effect.type === 'meteor' && effect.phase !== 'impact') || (!effect.phase && ['arrow','magic'].includes(effect.type));
 
-export function createCombatEffect(effect, quality='high') {
+export function createCombatEffect(effect, quality='high', groundHeight=bridgeHeight) {
   const group=new THREE.Group(),kind=effectKind(effect),def=UNIT_MAP[effect.unitId || effect.sourceUnitId];
   const color=colors[kind] || signature[def?.id] || (def?.abilityId==='frost'?'#9ce6ff':def?.faction==='undead'?'#b6e3ac':effect.team==='enemy'?'#ffaf78':'#9cddff');
   const material=new THREE.MeshBasicMaterial({color,transparent:true,opacity:.9,depthWrite:false,side:THREE.DoubleSide});
@@ -53,7 +53,7 @@ export function createCombatEffect(effect, quality='high') {
     const points=[];
     for(let i=0;i<=12;i++){
       const t=i/12,jitter=kind==='chain'&&i>0&&i<12?Math.sin(i*13.7)*.22:0;
-      const sy=effect.sourceY||1.5,ty=(effect.targetY||1.5)+bridgeHeight(effect.tx,effect.tz)-bridgeHeight(effect.x,effect.z);
+      const sy=effect.sourceY||1.5,ty=(effect.targetY||1.5)+groundHeight(effect.tx,effect.tz)-groundHeight(effect.x,effect.z);
       points.push(new THREE.Vector3((effect.tx-effect.x)*t+jitter,sy+(ty-sy)*t+Math.sin(t*Math.PI)*(kind==='heal'?.7:.3), (effect.tz-effect.z)*t));
     }
     const geo=new THREE.BufferGeometry().setFromPoints(points);geo.userData.combatOwned=true;
@@ -84,27 +84,27 @@ export function createCombatEffect(effect, quality='high') {
   return group;
 }
 
-export function updateCombatEffect(group,effect,time,reducedMotion=false) {
+export function updateCombatEffect(group,effect,time,reducedMotion=false,groundHeight=bridgeHeight) {
   const progress=clamp(1-effect.life/(effect.maxLife||1)),{mode,kind}=group.userData;
   const tx=effect.tx??effect.x,tz=effect.tz??effect.z;
   if(mode==='projectile'){
     const arc=kind==='siege'?4:kind==='arrow'?1.15:kind==='meteor'?0:.25;
-    const sy=(effect.sourceY||1.5)+bridgeHeight(effect.x,effect.z),ty=(effect.targetY||1.5)+bridgeHeight(tx,tz);
+    const sy=(effect.sourceY||1.5)+groundHeight(effect.x,effect.z),ty=(effect.targetY||1.5)+groundHeight(tx,tz);
     const y=kind==='meteor'?1+(1-progress)*13:sy+(ty-sy)*progress+Math.sin(progress*Math.PI)*arc;
     group.position.set(effect.x+(tx-effect.x)*progress,y,effect.z+(tz-effect.z)*progress);
     group.lookAt(tx,ty,tz);
   }else if(mode==='sweep'){
     const d=effect.team==='enemy'?-1:1;
-    group.position.set(tx,bridgeHeight(tx,tz)+(effect.targetY||1.5),tz);
+    group.position.set(tx,groundHeight(tx,tz)+(effect.targetY||1.5),tz);
     group.rotation.y=(d<0?Math.PI:0)+(reducedMotion?0:progress-.5);
     group.rotation.z=reducedMotion?0:d*(.54-progress*1.153);
     group.scale.setScalar(reducedMotion?.88:.59+.67*progress);
-  }else if(mode==='link')group.position.set(effect.x,bridgeHeight(effect.x,effect.z)+.15,effect.z);
-  else if(mode==='target')group.position.set(tx,(effect.targetY>3?effect.targetY-1:0)+bridgeHeight(tx,tz)+.16,tz);
+  }else if(mode==='link')group.position.set(effect.x,groundHeight(effect.x,effect.z)+.15,effect.z);
+  else if(mode==='target')group.position.set(tx,(effect.targetY>3?effect.targetY-1:0)+groundHeight(tx,tz)+.16,tz);
   else if(mode==='windup'){
-    group.position.set(effect.x,bridgeHeight(effect.x,effect.z)+.1,effect.z);group.scale.setScalar(.65+progress*.3);
+    group.position.set(effect.x,groundHeight(effect.x,effect.z)+.1,effect.z);group.scale.setScalar(.65+progress*.3);
   }else{
-    group.position.set(tx,(effect.targetY>3?effect.targetY-1:0)+bridgeHeight(tx,tz)+.18,tz);
+    group.position.set(tx,(effect.targetY>3?effect.targetY-1:0)+groundHeight(tx,tz)+.18,tz);
     const radius=group.userData.radius||1;
     const scale=reducedMotion?radius:radius*(.45+progress*.55);
     group.scale.setScalar(scale);
@@ -139,7 +139,7 @@ export class StatusMarkers {
     this.shields=new THREE.InstancedMesh(arc,new THREE.MeshBasicMaterial({color:'#bfe8ff',transparent:true,opacity:.65,depthWrite:false,side:THREE.DoubleSide}),capacity);
     this.shields.count=0;this.shields.frustumCulled=false;scene.add(this.shields);
   }
-  sync(models,camera,quality) {
+  sync(models,camera,quality,groundHeight=bridgeHeight) {
     for(const mesh of this.layers.values())mesh.count=0;this.shields.count=0;
     this.right.set(1,0,0).applyQuaternion(camera.quaternion);
     for(const object of models.values()){
@@ -150,7 +150,7 @@ export class StatusMarkers {
         d.position.set(unit.x,object.position.y+object.userData.height+.75,unit.z).addScaledVector(this.right,(index-(statuses.length-1)/2)*.56);
         d.quaternion.copy(camera.quaternion);d.scale.setScalar(1);d.updateMatrix();mesh.setMatrixAt(mesh.count++,d.matrix);
       });
-      if(unit.shield>0){d.position.set(unit.x,bridgeHeight(unit.x,unit.z)+.15,unit.z);d.rotation.set(0,unit.heading-Math.PI/2,0);d.scale.setScalar(unit.hero?1.3:1);d.updateMatrix();this.shields.setMatrixAt(this.shields.count++,d.matrix);}
+      if(unit.shield>0){d.position.set(unit.x,groundHeight(unit.x,unit.z)+.15,unit.z);d.rotation.set(0,unit.heading-Math.PI/2,0);d.scale.setScalar(unit.hero?1.3:1);d.updateMatrix();this.shields.setMatrixAt(this.shields.count++,d.matrix);}
     }
     for(const mesh of [...this.layers.values(),this.shields])mesh.instanceMatrix.needsUpdate=true;
   }
