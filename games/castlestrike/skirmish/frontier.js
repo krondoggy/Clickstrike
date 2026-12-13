@@ -8,6 +8,14 @@ export const PEASANT_COST=75, STARTING_CREW=4, MAX_CREW=10;
 const WALK=50, HAUL=44, WORK=30;
 export const YIELD={gold:26,lumber:24};
 const jobs=['gold','lumber'];
+export const KEEP_WOOD=[0,50,100];
+export const INDUSTRY_BONUS=6;
+const improvements={
+  gold:[{gold:100,lumber:50},{gold:180,lumber:100},{gold:270,lumber:160}],
+  lumber:[{gold:60,lumber:30},{gold:100,lumber:60},{gold:145,lumber:95}],
+};
+export const loadSize=(l,job)=>YIELD[job]+INDUSTRY_BONUS*(l.industry?.[job]??0);
+export const industryCost=(l,job)=>jobs.includes(job)?improvements[job][l.industry[job]]??null:null;
 
 // Siege engines and bows take more timber than infantry of the same price.
 export function lumberPrice(id){
@@ -15,8 +23,10 @@ export function lumberPrice(id){
   const share=role==='siege' ? .55 : role==='ranged' ? .4 : role==='frontline' ? .2 : .3;
   return Math.round(cost*share/5)*5;
 }
+export const opening=s=>s.muster?.timedStart===true&&s.wave===0;
+export const beforeMarch=s=>s.status==='preparation'||opening(s);
 export const lumberRefund=(s,p)=>s.muster.frontier
-  ?Math.floor(lumberPrice(p.id)*(s.status==='preparation'?1:.75)):0;
+  ?Math.floor(lumberPrice(p.id)*(beforeMarch(s)?1:.75)):0;
 export const workers=(leader,job)=>leader.peasants.filter(p=>p.job===job).length;
 // Assign permanent tracks by crew index, so moving a worker to another job
 // never slides everyone else sideways. Tracks end at the keep's loading apron.
@@ -41,8 +51,23 @@ export function remaining(p,i){
   return loaded(p)?Math.ceil(p.distance/HAUL):
     Math.ceil((length-p.distance)/WALK)+WORK-p.work+Math.ceil(length/HAUL);
 }
-export function output(l,job){
-  return Math.round(l.peasants.reduce((sum,p,i)=>sum+(p.job===job?YIELD[job]*100/tripTicks(job,i):0),0));
+function production(l,job,ticks){
+  const amount=loadSize(l,job);
+  return Math.round(l.peasants.reduce((sum,p,i)=>sum+(p.job===job?amount*ticks/tripTicks(job,i):0),0));
+}
+export const output=(l,job)=>production(l,job,100);
+export const perMinute=(l,job)=>production(l,job,600);
+// Orders made after the deployment tick can only affect the following march.
+// Finish each current route before counting any trips to a newly assigned site.
+export function forecast(l,ticks){
+  const totals={gold:0,lumber:0};
+  l.peasants.forEach((p,i)=>{
+    const left=Math.ceil(ticks)-1-remaining(p,i);
+    if(left<0)return;
+    totals[p.site]+=loadSize(l,p.site);
+    totals[p.job]+=Math.floor(left/tripTicks(p.job,i))*loadSize(l,p.job);
+  });
+  return totals;
 }
 export function workerPose(p,i,partial=0){
   const {start,end,length}=tracks[p.site][i];
@@ -55,10 +80,12 @@ export function workerPose(p,i,partial=0){
 const newWorker=job=>({job,site:job,distance:0,work:0});
 export function foundKeep(leader){
   leader.lumber=100;
+  leader.industry={gold:0,lumber:0};
   leader.peasants=Array.from({length:STARTING_CREW},(_,i)=>newWorker(i===0?'lumber':'gold'));
 }
 // Preserve fractional progress in saves from the original 10-second loop.
 export function migrateCrew(l,tick){
+  if(l.industry===undefined)l.industry={gold:0,lumber:0};
   if(!Array.isArray(l.peasants)||l.peasants.length>MAX_CREW)return;
   l.peasants.forEach((p,i)=>{
     if(!p||!jobs.includes(p.job)||p.site!==undefined||!Number.isInteger(p.since)||p.since<0||p.since>tick)return;
@@ -70,11 +97,14 @@ export function migrateCrew(l,tick){
 export function validKeep(l,tick){
   const drop=l.delivery;
   return Number.isInteger(l.lumber)&&l.lumber>=0&&l.lumber<=99999&&l.mines.every(n=>n===0)&&
+    l.industry&&typeof l.industry==='object'&&!Array.isArray(l.industry)&&Object.keys(l.industry).length===jobs.length&&
+    jobs.every(j=>Number.isInteger(l.industry[j])&&l.industry[j]>=0&&l.industry[j]<=l.keep)&&
     (drop===undefined||drop&&Number.isInteger(drop.tick)&&drop.tick>0&&drop.tick<=tick&&
-      jobs.every(j=>Number.isInteger(drop[j])&&drop[j]>=0&&drop[j]<=MAX_CREW*YIELD[j]))&&
+      jobs.every(j=>Number.isInteger(drop[j])&&drop[j]>=0&&drop[j]<=MAX_CREW*loadSize(l,j)))&&
     Array.isArray(l.peasants)&&l.peasants.length>=STARTING_CREW&&l.peasants.length<=MAX_CREW&&
     l.peasants.every((p,i)=>{
-      if(!p||!jobs.includes(p.job)||!jobs.includes(p.site)||p.since!==undefined)return false;
+      if(!p||!jobs.includes(p.job)||!jobs.includes(p.site)||p.since!==undefined||
+        (p.delivered!==undefined&&p.delivered!==true))return false;
       const {length}=tracks[p.site][i];
       return Number.isInteger(p.distance)&&p.distance>=0&&p.distance<=length&&
         Number.isInteger(p.work)&&p.work>=0&&p.work<=WORK&&
@@ -83,11 +113,12 @@ export function validKeep(l,tick){
     });
 }
 
+export const refundableHire=l=>l.peasants.length>STARTING_CREW&&!l.peasants.at(-1).delivered;
 export function manageCrew(l,cmd,preparing,pay){
   const {type,job}=cmd,crew=l.peasants;
   const fail=message=>({ok:false,message});
   if(type==='refundPeasant'){
-    if(!preparing||crew.length<=STARTING_CREW)return fail('Only extra peasants can be refunded before battle.');
+    if(!preparing||!refundableHire(l))return fail('Refund a new hire before their first delivery and the first wave.');
     crew.pop();pay(-PEASANT_COST);
     return {ok:true,message:'Peasant refunded'};
   }
@@ -132,8 +163,9 @@ export function gather(l,tick){
   let gold=0,lumber=0;
   for(let i=0;i<l.peasants.length;i++){
     const resource=advance(l.peasants[i],i);
-    if(resource==='gold')gold+=YIELD.gold;
-    if(resource==='lumber')lumber+=YIELD.lumber;
+    if(resource&&i>=STARTING_CREW)l.peasants[i].delivered=true;
+    if(resource==='gold')gold+=loadSize(l,'gold');
+    if(resource==='lumber')lumber+=loadSize(l,'lumber');
   }
   if(gold||lumber){
     gold=Math.min(99999-l.gold,gold);
@@ -150,7 +182,15 @@ export function crewOrder(l,count,first,easy,hard){
   const size=l.peasants.length;
   const target=Math.min(easy?8:MAX_CREW,STARTING_CREW+Math.max(0,count-first+1+(hard?1:0)));
   const wood=workers(l,'lumber');
-  const need=l.lumber<65?Math.ceil(size/3):l.lumber>180?1:Math.floor(size/3);
+  const need=l.lumber<65?Math.ceil(size/3):l.lumber>200?1:Math.floor(size/3);
   if(size<target)return {type:'hire',job:wood<need?'lumber':'gold'};
   if(wood!==need)return {type:'assign',job:wood<need?'lumber':'gold'};
+
+  // Get a fighting line out before improving the supply chain. Alternate
+  // investments with recruits and let the keep gate each successive rank.
+  for(const job of jobs){
+    const rank=l.industry[job];
+    if(rank>=l.keep||count<(job==='gold'?3:5)+rank*3)continue;
+    return {type:'industry',job};
+  }
 }

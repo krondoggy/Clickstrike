@@ -55,8 +55,10 @@ function terrain(){
     fence(-173,side*22.7,15);
     fence(-203,side*22.7,9);
     for(let j=0;j<35;j++){
-      const x=-205+noise(j+7)*70;
-      part(p,'rock',j%3?'#475637':'#6f7e3b',x,.48,side*(21+noise(900+j)*3),2,1+noise(j),2,.11,j);
+      const x=-205+noise(j+7)*70,z=side*(21+noise(900+j)*3);
+      // Leave the mill wheel clear of the boulders along the fence.
+      if(z>0&&z<23&&Math.abs(x-(workshops[1].x-1.77))<3)continue;
+      part(p,'rock',j%3?'#475637':'#6f7e3b',x,.48,z,2,1+noise(j),2,.11,j);
     }
   }
   function logPile(x,z){
@@ -100,6 +102,94 @@ function terrain(){
   return bakedMesh(p);
 }
 
+// Outboard of the last worker track, between the lamps and the fence.
+const workshops=[
+  {job:'gold',x:estate.mine0.x+13.7,z:estate.mine0.z-1.5},
+  {job:'lumber',x:estate.mine1.x+17.7,z:estate.mine1.z+5.6},
+];
+
+function headframe(rank){
+  const p=[],lift=[];
+  part(p,'box','#544c49',0,.26,0,6,.52,3.9);
+  part(p,'box','#291f21',0,.54,0,3.6,.1,2.5);
+  for(const d of [-1,1]){
+    for(const side of [-1,1]){
+      part(p,'box',wood,d*2,3,side*1.35,.55,5.9,.55,0,0,d*.13);
+      part(p,'box','#858280',d*2.32,.8,side*1.35,.88,.82,.88);
+      part(p,'box',cut,d*2,3,0,.28,4.7,.31,side*.59,0,d*.13);
+    }
+    part(p,'box',bark,0,5.85,d*1.35,4.8,.54,.6);
+    part(p,'box','#bd7937',0,4.55,d*1.35,4.5,.3,.42);
+    part(lift,'box','#e0b46d',d*.45,1.96,0,.13,3.32,.13);
+  }
+  part(p,'cylinder','#49444a',0,5.86,0,1.52,3.95,1.52,Math.PI/2);
+  part(p,'torus',gold,0,5.86,2,1.42,1.42,1.42);
+  part(p,'cylinder',cut,0,5.86,2,.51,.32,.51,Math.PI/2);
+  part(lift,'box',wood,0,0,0,2.46,1.14,1.94);
+  for(const d of [-1,1])part(lift,'box','#393840',0,d*.45,0,2.59,.2,2.05);
+  for(let j=0;j<7;j++)part(lift,'rock',j%2?gold:'#fff09b',j%3*.72-.72,.66,j<6?(j<3?.45:-.45):0,.96,1.25,.96,.12,j);
+  if(rank>=2){
+    // Stone furnace and a banded flue beside the winding tower.
+    part(p,'taper','#64626a',3.6,1.63,0,3,3.26,3);
+    part(p,'arch',bark,3.6,1.15,1.24,1.62,2,.47);
+    part(p,'arch','#ff9b27',3.6,.99,1.5,1.2,1.46,.12);
+    part(p,'cylinder','#824933',3.6,4,0,1.52,2,1.52);
+    for(const y of [3.3,4.9])part(p,'cylinder','#3e3b42',3.6,y,0,1.95,.41,1.95);
+  }
+  if(rank>=3){
+    for(const d of [-1,1]){
+      for(const side of [-1,1])part(p,'box',wood,side*1.63,6.39,d*1.35,.42,1.16,.42);
+      part(p,'box','#30606b',0,7.1,d*1.06,5.82,.38,2.6,d*.5);
+      part(p,'box',gold,0,6.54,d*2.14,5.95,.28,.28);
+    }
+    part(p,'box',gold,0,7.8,0,6,.38,.47);
+  }
+  const basket=bakedMesh(lift);
+  basket.position.y=2.25;
+  return [bakedMesh(p),basket];
+}
+
+function sawmill(rank){
+  const p=[],wheel=[];
+  part(p,'box','#655956',0,.33,0,6.4,.66,4.3);
+  part(p,'box','#dda15d',0,1.98,0,5.7,2.72,3.7);
+  for(const x of [-2.85,0,2.85])part(p,'box',bark,x,1.96,1.91,.4,3.18,.42);
+  part(p,'box','#352720',1.42,1.72,1.87,1.86,2.36,.12);
+  part(p,'box',cut,1.42,1.05,2.24,2.42,.26,.82);
+  for(const d of [-1,1]){
+    for(let j=0;j<6;j++){
+      part(p,'box',j%2?'#994a23':'#b55d2b',d*1.74,4.04,j*.84-2.1,4,.38,.85,0,0,-d*.48);
+    }
+    part(p,'box',rank===3?gold:cut,d*1.74,4.04,2.57,4,.32,.22,0,0,-d*.48);
+  }
+  part(p,'box',bark,0,5.04,0,.43,.44,5.49);
+  part(p,'box',wood,0,3.2,1.89,6.7,.44,.42);
+  for(let i=-3;i<=3;i++){
+    const h=1.55-Math.abs(i)*.35;
+    part(p,'box',cut,i*.68,3.32+h/2,1.86,.64,h,.26);
+  }
+  part(wheel,'torus',bark,0,0,0,3.21,3.21,3.21);
+  for(let i=0;i<12;i++){
+    const a=i*Math.PI/6;
+    part(wheel,'box',i%2?cut:'#c18345',1.78*Math.cos(a),1.78*Math.sin(a),0,.38,.57,.82,0,0,a);
+    if(i%3===0)part(wheel,'box',wood,0,0,0,.26,3.23,.48,0,0,a/2);
+  }
+  part(wheel,'cylinder',gold,0,0,0,.83,1.29,.83,Math.PI/2);
+  if(rank>=2){
+    for(let j=0;j<6;j++)part(p,'box',j%2?cut:'#bd8249',4.41,.2+j*.39,0,2.11,.35,4.38);
+    for(const z of [-1.3,1.3])part(p,'box',bark,4.41,1.22,z,2.23,2.32,.29);
+  }
+  if(rank>=3){
+    part(p,'box','#e5b475',0,5.61,0,2,1.88,1.92);
+    part(p,'arch',bark,0,5.78,1,.88,1.36,.12);
+    part(p,'pyramid','#30606b',0,7.04,0,4.3,1.83,4.3,0,Math.PI/4);
+    part(p,'sphere',gold,0,8.05,0,.62,.62,.62);
+  }
+  const rotor=bakedMesh(wheel);
+  rotor.position.set(-1.77,2.05,3.03);
+  return [bakedMesh(p),rotor];
+}
+
 function peasant(tint){
   const root=new THREE.Group();
   root.scale.setScalar(1.4);
@@ -137,6 +227,9 @@ function pose(p,i,s,reduced){
 
 export function homesteads(scene,shaft,colors){
   const scenery=terrain(),mine=shaft();
+  // Bake a rank only on first sight. Each visible site draws its stationary
+  // frame and a single moving assembly, sharing geometry across all camps.
+  const variants={gold:[],lumber:[]};
   const districts=estates.map((camp,i)=>{
     const base=new THREE.Group();
     base.position.z=camp.z;base.scale.x=direction(i);scene.add(base);
@@ -148,17 +241,37 @@ export function homesteads(scene,shaft,colors){
       model.scale.setScalar(1.49);base.add(model);
       wheels.push(model.children[2]);
     }
+    const sites=workshops.map(({job,x,z})=>{
+      const root=new THREE.Group();
+      root.position.set(x,0,z);base.add(root);
+      return {root,job,rank:0};
+    });
     const crew=new THREE.Group();base.add(crew);
-    return {base,crew,wheels,model:peasant(colors[i])};
+    return {base,crew,wheels,sites,model:peasant(colors[i])};
   });
   return (field,s)=>{
     const scale=field.viewWidth/field.width;
-    for(const [i,{base,crew,wheels,model}] of districts.entries()){
+    for(const [i,{base,crew,wheels,sites,model}] of districts.entries()){
       base.visible=Math.abs(field.center.x-direction(i)*ESTATE_X)<field.width*.53+66;
       if(!base.visible)continue;
       const l=s.muster.leaders[i];
       const moving=!field.reducedMotion&&s.status!=='preparation'&&l.peasants.some(p=>p.site==='gold');
       for(const wheel of wheels)wheel.rotation.z=moving?s.time*1.4:0;
+      for(const site of sites){
+        const {job,root}=site,rank=l.industry?.[job];
+        root.visible=Number.isInteger(rank)&&rank>0&&rank<=3&&
+          Math.abs(field.center.x-base.scale.x*root.position.x)<field.width*.5+7&&
+          Math.abs(field.center.z-base.position.z-root.position.z)<field.viewHeight/scale*.75+10;
+        if(!root.visible)continue;
+        if(rank!==site.rank){
+          const pieces=variants[job][rank]??=(job==='gold'?headframe:sawmill)(rank);
+          root.clear().add(...pieces.map(mesh=>mesh.clone()));
+          site.rank=rank;
+        }
+        const mechanism=root.children[1];
+        if(job==='gold')mechanism.position.y=2.25+(moving ? .42*Math.sin(s.time*1.7) : 0);
+        else mechanism.rotation.z=!field.reducedMotion&&s.status!=='preparation'&&l.peasants.some(p=>p.site===job)?s.time*.83:0;
+      }
       crew.visible=scale>2.7&&Math.abs(field.center.z-base.position.z)<field.viewHeight/scale*.75+20;
       if(!crew.visible)continue;
       while(crew.children.length<l.peasants.length)crew.add(model.clone());
@@ -201,6 +314,22 @@ export function paintHomesteads(field,s,colors){
     for(let j=0;j<44;j++)triangle(grove.x-11+noise(j)*14,grove.z-6+noise(j+7)*15,3,j%2?'#1c4833':'#2c663b');
     for(const x of [mine.x-4,mine.x+4]){
       triangle(x,mine.z+3,6,'#55535b');triangle(x,mine.z+3,3,gold);triangle(x,mine.z+3,2.5,'#271b19');
+    }
+    for(const {job,x,z} of workshops){
+      const rank=l.industry?.[job];
+      if(!Number.isInteger(rank)||rank<1||rank>3)continue;
+      c.fillStyle=bark;
+      if(job==='gold'){
+        for(const d of [-1,1])c.fillRect(x+d*2-.33,z-4,.66,6);
+        c.fillRect(x-3,z-4.3,6,.83);
+        c.fillStyle=gold;c.fillRect(x-1.15,z-1.6,2.3,1.65);
+      }else{
+        c.fillStyle=cut;c.fillRect(x-3,z-1,6,4);
+        triangle(x,z-.5,3.8,wood);
+        c.beginPath();c.arc(x-1.6,z+1.6,1.84,0,Math.PI*2);c.fill();
+      }
+      c.fillStyle=gold;
+      for(let j=0;j<rank;j++)c.fillRect(x+1.25*j-.625*(rank-1)-.42,z-4.35,.84,.96);
     }
     for(const [j,site] of [estate.hall,estate.armory,estate.academy].entries()){
       c.fillStyle=l.keep>j?'#d3c19d':'#635445';c.fillRect(site.x-4,site.z-3,8,6.6);

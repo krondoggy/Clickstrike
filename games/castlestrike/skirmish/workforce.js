@@ -1,60 +1,127 @@
-import { MAX_CREW, STARTING_CREW, PEASANT_COST, YIELD, workers, remaining, tripTicks, loaded, lumberPrice } from './frontier.js';
+import { MAX_CREW, PEASANT_COST, INDUSTRY_BONUS, workers, remaining, tripTicks, loaded, lumberPrice,
+  refundableHire, opening, loadSize, perMinute, industryCost, forecast } from './frontier.js';
+import { keepName, timeToTurn } from './lineup.js';
 
 const $=id=>document.getElementById(id);
 const log='<i class="timber" aria-hidden="true"></i>';
 const coin='<i class="coin" aria-hidden="true"></i>';
 const jobs=['gold','lumber'];
-const names=['Gold mines','Forest'];
+const names=['Gold mine','Sawmill'];
+const roles=['miner','woodcutter'];
+const change=(el,value)=>{if(el.textContent!==String(value))el.textContent=value;};
 
+export function price(gold,lumber=0){
+  return '<span class="price"><span title="'+gold+' gold">'+coin+gold+'</span>'+
+    (lumber?'<span title="'+lumber+' lumber">'+log+lumber+'</span>':'')+'</span>';
+}
 export function purchase(id,leader,cost){
   const wood=lumberPrice(id);
   return '<span class="'+(leader.gold<cost?'short':'')+'">'+coin+cost+'</span>'+
     '<span class="wood '+(leader.lumber<wood?'short':'')+'">'+log+wood+'</span>';
 }
 
+function workRow(job,i){
+  const steps=[1,2,3].map(()=>'<i></i>').join('');
+  return '<section class="work-site" data-resource="'+job+'"><div class="work-head">'+
+    '<i class="site-art" aria-hidden="true"></i><div class="route"><b>'+names[i]+'</b>'+
+    '<span class="ranks">'+steps+'</span><small class="load"></small><small class="due"></small></div>'+
+    '<div class="staffing"><button data-shift="'+jobs[1-i]+'" aria-label="Move one '+roles[i]+' to the '+names[1-i].toLowerCase()+'">−</button>'+
+    '<strong id="'+job+'-count"></strong><button data-shift="'+job+'" aria-label="Move a peasant to the '+names[i].toLowerCase()+'">+</button></div></div>'+
+    '<div class="work-actions"><button data-hire="'+job+'">Hire '+roles[i]+price(PEASANT_COST)+'</button>'+
+    '<button data-industry="'+job+'"></button></div></section>';
+}
+
 export function initWorkforce({order,match,visit}){
-  $('funding-guide').textContent='Each Frontier keep starts with 300 gold, 100 lumber and four peasants. Press K to hire up to ten. Peasants leave when battle begins. Each carries '+YIELD.gold+' gold or '+YIELD.lumber+' lumber back to the keep. You can spend it once they arrive. The bars show the next delivery. Tap the mines, forest or + buttons to change one peasant’s next trip. Holding the bridge pays another 4 gold every 10 seconds. Recruits cost both resources. Promotions and research use gold.';
+  $('funding-guide').textContent='Start with 300 gold, 100 lumber and four peasants. Press K to hire up to ten, or use + and − to switch jobs after the current delivery. Each trip takes about 20 seconds. Only loads returned to the keep fund new troops and buildings. Upgrade the mine or sawmill for +'+INDUSTRY_BONUS+' per trip per worker. Each keep tier unlocks another level for both sites. Holding the bridge earns an extra 4 gold every 10 seconds.';
+  for(const id of ['keep','forge']){
+    $(id+'-wave').insertAdjacentHTML('beforebegin','<span class="wood-stock">'+log+'<b id="'+id+'-wood"></b> lumber</span>');
+  }
   $('economy').querySelector('.treasury').outerHTML='<button id="homeland" title="Visit your base (B)"><span>My base</span><small id="population"></small></button>';
   const rows=$('mines');
   rows.id='harvest';
   rows.innerHTML=jobs.map((job,i)=>
-    '<button data-assign="'+job+'" aria-label="Move one peasant to '+names[i].toLowerCase()+'">'+
-    '<span class="stock">'+(i?log:coin)+'<b id="'+job+'"></b></span>'+
+    '<button data-assign="'+job+'"><span class="stock">'+(i?log:coin)+'<b id="'+job+'"></b></span>'+
     '<span class="production"><b></b><small></small></span><strong>+</strong></button>'
   ).join('');
   $('homeland').onclick=()=>controls.atBase?$('keep').click():visit();
   for(const [i,job] of jobs.entries()){
     const site=$('sites').children[i],button=rows.children[i];
-    site.innerHTML='<span>'+names[i]+'<small></small></span>';
+    site.innerHTML='<span><b></b><small></small></span>';
     site.dataset.assign=job;
     site.title=button.title='Send one peasant to the '+names[i].toLowerCase()+' on their next trip';
     button.onclick=site.onclick=()=>order('assign',{job});
+    $('keep-panel').querySelector(i?'.wood-stock':'.gold-stock').insertAdjacentHTML('beforeend',
+      '<small id="'+job+'-rate" title="Estimated production per minute at current staffing"></small>');
   }
-  $('keep-note').insertAdjacentHTML('beforebegin',
-    '<section id="crew"><header><h3>Peasants</h3><strong id="staff"></strong></header>'+
-    '<div class="work-jobs">'+jobs.map((job,i)=>'<div><b></b><small>+'+YIELD[job]+' '+job+' per return</small>'+
-      '<button data-hire="'+job+'">Hire '+(i?'woodcutter':'miner')+' · '+PEASANT_COST+'g</button></div>').join('')+'</div>'+
-    '<p id="crew-note" role="status"></p><button id="refund-worker">Refund last hire · +'+PEASANT_COST+'g</button></section>');
+  $('keep-layout').insertAdjacentHTML('afterbegin',
+    '<section id="crew"><h3 class="rule-title">Peasants <span id="staff"></span><button id="refund-worker">Undo hire · +'+PEASANT_COST+'g</button></h3>'+
+    jobs.map(workRow).join('')+'<p id="crew-note" role="status"></p></section>');
+  $('keep-panel').insertAdjacentHTML('beforeend',
+    '<div id="forecast" title="Current stock plus deliveries before your next march. Excludes bridge income and future purchases.">'+
+    '<span><span>Before your </span>march <b id="march-eta"></b></span>'+
+    jobs.map((job,i)=>'<span class="'+(i?'wood':'gold')+'-stock">'+(i?log:coin)+'<b id="'+job+'-total"></b><small id="'+job+'-gain"></small></span>').join('')+'</div>');
   const controls={refresh,refreshKeep};
+  const sites=jobs.map(job=>$('crew').querySelector('[data-resource="'+job+'"]'));
+  $('refund-worker').title='Available until this peasant delivers a load or the first wave marches.';
   $('crew').onclick=e=>{
-    const job=e.target.dataset.hire;
-    if(!job&&e.target.id!=='refund-worker')return;
-    if(order(job?'hire':'refundPeasant',job?{job}:{})){
-      // Recalculate the upgrade button after spending gold in this dialog.
-      controls.onChange();
-    }
+    const b=e.target.closest('button');
+    if(!b)return;
+    const {hire,industry,shift}=b.dataset;
+    if(b.id==='refund-worker')order('refundPeasant');
+    else order(hire?'hire':industry?'industry':'assign',{job:hire||industry||shift});
   };
   function refreshKeep(){
     const s=match(),l=s.muster.leaders[0],size=l.peasants.length;
-    $('staff').textContent=size+' / '+MAX_CREW;
-    $('refund-worker').hidden=s.status!=='preparation'||size===STARTING_CREW;
-    $('crew-note').textContent=size===MAX_CREW?'Your keep is fully staffed.':l.gold<PEASANT_COST?
-      'Need '+(PEASANT_COST-l.gold)+' more gold to hire.':'Peasants deliver their loads at the keep before switching jobs. A round trip takes about 20–23 seconds.';
+    const transfers=l.peasants.filter(p=>p.job!==p.site).length;
+    const idle=jobs.find(job=>!workers(l,job));
+    change($('staff'),size+' / '+MAX_CREW);
+    $('refund-worker').hidden=!opening(s)||!refundableHire(l);
+    let note=idle?'No '+idle+' production assigned. Tap + to move a peasant.':
+      transfers?transfers+(transfers===1?' peasant will switch':' peasants will switch')+' after delivery.':
+      'Use − and + to switch jobs after the current delivery.';
+    const ticks=Math.round(timeToTurn(s)*10),income=forecast(l,ticks);
+    change($('march-eta'),'in '+Math.ceil(ticks/10)+'s');
     for(const [i,job] of jobs.entries()){
-      const button=$('crew').querySelector('[data-hire="'+job+'"]');
-      button.disabled=size===MAX_CREW||l.gold<PEASANT_COST;
-      button.parentElement.querySelector('b').textContent=names[i]+' · '+workers(l,job);
+      const row=sites[i],n=workers(l,job),level=l.industry[job],amount=loadSize(l,job);
+      change($(job+'-total'),Math.min(99999,l[job]+income[job]).toLocaleString('en-US'));
+      change($(job+'-gain'),'(+'+Math.min(99999-l[job],income[job])+')');
+      change($(job+'-rate'),'+'+perMinute(l,job)+'/min');
+      change($(job+'-count'),n);
+      change(row.querySelector('.load'),amount+' '+job+' per trip');
+      const shifts=row.querySelectorAll('[data-shift]');
+      shifts[0].disabled=!n;shifts[1].disabled=n===size;
+      const hire=row.querySelector('[data-hire]'),up=row.querySelector('[data-industry]');
+      hire.disabled=size===MAX_CREW||l.gold<PEASANT_COST;
+      hire.querySelector('.price span').classList.toggle('short',l.gold<PEASANT_COST);
+      if(hire.matches(':hover,:focus-visible')){
+        note=size===MAX_CREW?'Fully staffed. Reassign a peasant with − or +.':hire.disabled?'Need '+(PEASANT_COST-l.gold)+' more gold to hire.':
+          'New '+roles[i]+' · +'+Math.round(amount*600/tripTicks(job,size))+' '+job+'/min · First load in '+Math.ceil(tripTicks(job,size)/10)+'s';
+      }
+      const cost=industryCost(l,job),locked=level>=l.keep;
+      up.disabled=!cost||locked||l.gold<cost.gold||l.lumber<cost.lumber;
+      const key=level+'/'+locked;
+      if(up.dataset.state!==key){
+        up.dataset.state=key;
+        Array.from(row.querySelectorAll('.ranks i')).forEach((pip,k)=>pip.classList.toggle('lit',k<level));
+        row.querySelector('.ranks').title='Level '+level+' of 3';
+        up.innerHTML=!cost?'Fully upgraded':locked?'Requires '+keepName(level+1):
+          'Upgrade · +'+INDUSTRY_BONUS+' / trip'+price(cost.gold,cost.lumber);
+        up.title=!cost?'Maximum yield':locked?'Upgrade the keep to unlock this level':
+          'Increase every load to '+(amount+INDUSTRY_BONUS)+' '+job+' for '+cost.gold+' gold and '+cost.lumber+' lumber';
+        up.setAttribute('aria-label',names[i]+'. '+up.title);
+      }
+      if(cost&&!locked){
+        const prices=up.querySelectorAll('.price span');
+        prices[0].classList.toggle('short',l.gold<cost.gold);
+        prices[1].classList.toggle('short',l.lumber<cost.lumber);
+        if(up.matches(':hover,:focus-visible')){
+          const next={...l,industry:{...l.industry,[job]:level+1}};
+          const boost=perMinute(next,job)-perMinute(l,job);
+          note=names[i]+' · '+amount+' → '+(amount+INDUSTRY_BONUS)+' per load · +'+boost+' '+job+'/min';
+        }
+      }
     }
+    change($('crew-note'),note);
   }
   let previous='';
   function refresh(s,atBase){
@@ -63,15 +130,15 @@ export function initWorkforce({order,match,visit}){
     // from workers on the road, even if all of them have new orders.
     let gold=0,lumber=0;
     for(const p of l.peasants)if(loaded(p)){
-      if(p.site==='gold')gold+=YIELD.gold;
-      else lumber+=YIELD.lumber;
+      if(p.site==='gold')gold+=loadSize(l,p.site);
+      else lumber+=loadSize(l,p.site);
     }
     if(atBase){
       const drop=l.delivery;
       const amounts=(g,w)=>[g&&g+' gold',w&&w+' lumber'].filter(Boolean).join(' · ');
-      const caption=s.status==='preparation'?'Peasants leave with the first wave':
-        drop&&s.muster.tick-drop.tick<12?'Delivered  +'+amounts(drop.gold,drop.lumber):
-        gold||lumber?'Returning  ·  '+amounts(gold,lumber):'Resources count on return to the keep';
+      const caption=drop&&s.muster.tick-drop.tick<12?'Delivered  +'+amounts(drop.gold,drop.lumber):
+        gold||lumber?'Returning  ·  '+amounts(gold,lumber):
+        opening(s)?'Select the keep to hire peasants':'Resources count on return to the keep';
       if($('preview-label').textContent!==caption)$('preview-label').textContent=caption;
     }
     for(const [i,job] of jobs.entries()){
@@ -83,15 +150,21 @@ export function initWorkforce({order,match,visit}){
         else if(ticks===eta)count++;
       });
       const button=rows.children[i],status=button.querySelector('small');
-      button.style.setProperty('--progress',(total?Math.round((1-eta/total)*100):0)+'%');
-      const text=s.status==='preparation'?'+'+YIELD[job]+' / trip':
-        count?'+'+count*YIELD[job]+' in '+Math.ceil(eta/10)+'s':workers(l,job)?'Queued':'Idle';
-      if(status.textContent!==text)status.textContent=text;
+      const progress=(total?Math.round((1-eta/total)*100):0)+'%';
+      button.style.setProperty('--progress',progress);
+      const text=count?'+'+count*loadSize(l,job)+' in '+Math.ceil(eta/10)+'s':workers(l,job)?'Queued':'Idle';
+      change(status,text);
+      if($('keep-panel').open){
+        sites[i].style.setProperty('--progress',progress);
+        change(sites[i].querySelector('.due'),text);
+      }
     }
-    const key=[l.gold,l.lumber,workers(l,'gold'),size,atBase].join('/');
+    if($('keep-panel').open)refreshKeep();
+    const key=[l.gold,l.lumber,workers(l,'gold'),size,atBase,l.industry.gold,l.industry.lumber].join('/');
     if(key===previous)return;
     previous=key;
     controls.atBase=atBase;
+    $('keep-wood').textContent=$('forge-wood').textContent=l.lumber.toLocaleString('en-US');
     $('homeland').title=atBase?'Open the keep to hire peasants (K)':'Visit your base (B)';
     $('homeland').querySelector('span').textContent=atBase?'Peasants':'My base';
     $('population').textContent=size+'/'+MAX_CREW+(atBase?' · Hire':' peasants');
@@ -100,7 +173,9 @@ export function initWorkforce({order,match,visit}){
       $(job).textContent=l[job];
       const label=n+' '+(i?'cutter':'miner')+(n===1?'':'s');
       button.querySelector('.production b').textContent=label;
-      button.setAttribute('aria-label',l[job]+' '+job+', '+label+', +'+YIELD[job]+' per delivery. '+button.title);
+      button.classList.toggle('unstaffed',n===0);
+      button.setAttribute('aria-label',l[job]+' '+job+', '+label+', +'+loadSize(l,job)+' per delivery. '+button.title);
+      site.querySelector('b').textContent=names[i]+['',' I',' II',' III'][l.industry[job]];
       site.querySelector('small').textContent=label+(n<size?'  +':'');
       site.disabled=button.disabled=n===size;
     }

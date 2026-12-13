@@ -11,13 +11,13 @@ const emblems={
 };
 
 export function initSmithy({show,order,match,selected,wave,preview}){
-  const panel=$('smithy'), shop=$('tech');
+  const panel=$('smithy'), shop=$('tech'),content=panel.querySelector('.building-content');
   shop.innerHTML=TECH.map(t=>'<section class="tech '+t.id+'">'+
     '<svg aria-hidden="true" viewBox="0 0 40 40"><path d="'+emblems[t.id]+'"/></svg>'+
     '<div><b>'+t.name+'</b><small></small><div class="levels">'+
     COSTS.map(()=>'<i></i>').join('')+'</div></div>'+
     '<button data-tech="'+t.id+'"></button></section>').join('');
-  let skills=false,active;
+  let skills=false,active,shownGold,shownWave;
   function training(leader){
     const roster=TROOPS[leader.faction];
     const count=id=>leader.slots.filter(p=>p?.id===id).length;
@@ -34,23 +34,27 @@ export function initSmithy({show,order,match,selected,wave,preview}){
       b.querySelector('small').textContent=n?(level===MAX_SKILL?'Mastered':'Lv '+level+' / '+MAX_SKILL):'Reserve';
       b.title=SPECIALS[id].name;
     }
-    const skill=SPECIALS[active],level=tier(active),cost=costOf(active,level),owned=count(active);
+    const skill=SPECIALS[active],level=tier(active),cost=costOf(active,level);
     $('skill-detail').style.setProperty('--spell',skill.color);
     $('skill-picture').innerHTML=portrait(active);
     $('skill-unit').textContent=CARDS[active].name+' · '+(level?'Level '+level:'Base')+' · '+skill.seconds+'s cooldown';
     $('skill-name').textContent=skill.name;
     $('skill-current').textContent=skillText(active,level);
     $('skill-next').innerHTML=cost?'<b>Level '+(level+1)+'</b> '+skillText(active,level+1):'<b>Mastered</b> All upgrades learned.';
-    const train=$('train-skill');
+  }
+  function skillPrice(leader){
+    const train=$('train-skill'),cost=costOf(active,leader.skills[active]||0);
+    const owned=leader.slots.some(p=>p?.id===active);
     train.disabled=!cost||!owned||leader.gold<cost;
     train.innerHTML=!cost?'Max level':!owned?'Recruit first':
-      '<i class="coin"></i> '+cost+(train.disabled?' · Need '+(cost-leader.gold)+'g':' · Upgrade');
+      train.disabled?'Need '+(cost-leader.gold)+'g':'Upgrade <i class="coin"></i> '+cost;
   }
   const render=()=>{
     const s=match(),l=s.muster.leaders[0],f=l.forge;
-    $('forge-army').textContent=ARMIES[l.faction].name+' · '+forgeLevel(f)+' / '+TECH.length*COSTS.length;
+    shownGold=s.gold;shownWave=wave(s);
+    $('forge-army').textContent=ARMIES[l.faction].name+' · Upgrades '+forgeLevel(f)+' / '+TECH.length*COSTS.length;
     $('forge-gold').textContent=s.gold.toLocaleString('en-US');
-    $('forge-wave').textContent='Next deployment · Wave '+wave(s);
+    if(!s.muster.frontier)$('forge-wave').textContent='Next deployment · Wave '+shownWave;
     panel.dataset.house=l.faction;
     $('forge-title').textContent=skills?'Academy':'Armory';
     $('army-shop').hidden=skills;
@@ -59,34 +63,56 @@ export function initSmithy({show,order,match,selected,wave,preview}){
     $('skill-tab').setAttribute('aria-pressed',skills);
     if(skills){
       $('forge-army').textContent=ARMIES[l.faction].name+' · Unit skills';
-      training(l);return;
+      training(l);skillPrice(l);return;
     }
     TECH.forEach((t,i)=>{
       const n=f[t.id],cost=COSTS[n],row=shop.children[i],button=row.querySelector('button');
       const label=t.stat+' +'+n*t.bonus+'%'+(cost?' → +'+(n+1)*t.bonus+'%':'');
       row.querySelector('small').textContent=label;
       for(const [k,pip] of Array.from(row.querySelectorAll('i')).entries())pip.classList.toggle('lit',k<n);
-      button.disabled=!cost||s.gold<cost;
-      button.innerHTML=cost?'<span><i class="coin"></i>'+cost+'</span>'+(button.disabled?'<small>Need '+(cost-s.gold)+'g</small>':'<small>Level '+(n+1)+'</small>'):'Max level';
       button.setAttribute('aria-label',t.name+'. '+label+'. '+(cost?'Upgrade for '+cost+' gold.':'Max level.'));
     });
+    techPrices(l);
     const j=selected()??l.slots.findIndex(Boolean),unit=l.slots[j];
     const id=unit?.id||TROOPS[l.faction][0].id,rank=unit?.rank||1;
-    const stats=profile(id,rank,wave(s),unit&&pack(l.slots,j),f);
+    const stats=profile(id,rank,shownWave,unit&&pack(l.slots,j),f);
     $('forge-preview').innerHTML='<div>'+portrait(id)+'</div><div><b>'+CARDS[id].name+
       ' · Rank '+rank+'</b><small>'+stats.maxHp+' HP &nbsp; '+stats.damage+' ATK &nbsp; '+stats.attackSpeed.toFixed(2)+'s per hit</small></div>';
   };
+  function techPrices(leader){
+    TECH.forEach((t,i)=>{
+      const n=leader.forge[t.id],cost=COSTS[n],button=shop.children[i].querySelector('button');
+      button.disabled=!cost||leader.gold<cost;
+      button.innerHTML=cost?'<span><i class="coin"></i>'+cost+'</span>'+(button.disabled?'<small>Need '+(cost-leader.gold)+'g</small>':'<small>Level '+(n+1)+'</small>'):'Max level';
+    });
+  }
   function openForge(tab){
     const leader=match().muster.leaders[0];
     skills=leader.keep>=3&&(tab==='academy'||(!tab&&!!leader.slots[selected()]));
     $('skill-tab').disabled=leader.keep<3;
-    $('skill-tab').textContent=leader.keep<3?'Academy · Keep III':'Academy · Specials';
-    $('army-tab').textContent='Armory · Army';
+    $('skill-tab').textContent=leader.keep<3?'Academy (III)':'Academy';
+    $('army-tab').textContent='Armory';
     active=(leader.slots[selected()]||leader.slots.find(Boolean)||TROOPS[leader.faction][0]).id;
     $('forge-note').textContent='';
-    render();show(panel);panel.scrollTop=0;
+    render();show(panel);content.scrollTop=0;
   }
+  openForge.refresh=()=>{
+    if(!panel.open)return;
+    const s=match(),l=s.muster.leaders[0];
+    if(shownWave===wave(s)&&shownGold===s.gold)return;
+    const top=content.scrollTop;
+    if(shownWave!==wave(s))render();
+    else{
+      // A deposit only changes affordability. Leave the selected student
+      // and preview intact while a player reads an upgrade.
+      shownGold=s.gold;
+      $('forge-gold').textContent=shownGold.toLocaleString('en-US');
+      if(skills)skillPrice(l);else techPrices(l);
+    }
+    content.scrollTop=top;
+  };
   function switchTab(value){
+    if(skills!==value)content.scrollTop=0;
     skills=value;$('forge-note').textContent='';render();
   }
   $('army-tab').onclick=()=>switchTab(false);

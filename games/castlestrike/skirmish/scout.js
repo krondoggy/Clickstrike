@@ -40,19 +40,29 @@ export function responseTo(report,leader){
 }
 
 export function initScout({match,show,inspect,edit,choose}){
-  const panel=$('intel');
-  let current=3;
+  const panel=$('intel'),list=$('intel-list'),pick=$('answer-wave');
+  let current=3,seen,offer=null;
+  function countdown(s){
+    const text=NAMES[current]+' deploys in '+Math.ceil(timeToTurn(s,current))+'s';
+    if($('last-march').textContent!==text)$('last-march').textContent=text;
+  }
+  function updateOffer(s){
+    const leader=s.muster.leaders[0];
+    const disabled=s.gold<offer.gold||offer.wood>leader.lumber||!leader.slots.includes(null);
+    if(pick.disabled!==disabled)pick.disabled=disabled;
+  }
   function select(i){
     current=i;
     const s=match(),report=sightings(s,i);
+    seen=s.muster.leaders[i].lastMarch;
+    offer=null;
     for(const [j,b] of Array.from($('commanders').children).entries()){
       b.setAttribute('aria-pressed',j+3===i);
     }
-    const list=$('intel-list'),pick=$('answer-wave');
     pick.hidden=true;
     panel.dataset.house=s.faction;
     if(!report){
-      $('last-march').textContent=NAMES[i]+' deploys in '+Math.ceil(timeToTurn(s,i))+'s';
+      countdown(s);
       list.innerHTML='';
       $('intel-tip').textContent='Scouts will report the troops that leave the castle.';
       return;
@@ -73,9 +83,10 @@ export function initScout({match,show,inspect,edit,choose}){
     const d=CARDS[choice.id];
     $('intel-tip').innerHTML='<b>Against '+CARDS[choice.against].name+', try '+d.name+'.</b> '+d.text;
     pick.hidden=false;
-    const wood=s.muster.frontier?lumberPrice(d.id):0,leader=s.muster.leaders[0];
+    const wood=s.muster.frontier?lumberPrice(d.id):0;
     pick.textContent='Select '+d.name+' · '+d.cost+'g'+(wood?' '+wood+' lumber':'');
-    pick.disabled=s.gold<d.cost||wood>leader.lumber||!leader.slots.includes(null);
+    offer={gold:d.cost,wood};
+    updateOffer(s);
     pick.onclick=()=>{panel.close();choose(choice.id);};
   }
   $('commanders').innerHTML=NAMES.slice(3).map((n,j)=>
@@ -88,5 +99,20 @@ export function initScout({match,show,inspect,edit,choose}){
     if(b)inspect(current,b.dataset.sighting);
   };
   $('return-board').onclick=()=>{panel.close();edit();};
-  $('scout').onclick=()=>{select(3+(match().wave-1)%3);show(panel);panel.scrollTop=0;};
+  $('scout').onclick=()=>{select(3+Math.max(0,match().wave-1)%3);show(panel);panel.scrollTop=0;};
+  return function refresh(){
+    if(!panel.open)return;
+    const s=match();
+    if(seen!==s.muster.leaders[current].lastMarch){
+      const focus=document.activeElement,unit=focus?.dataset.sighting;
+      const top=panel.scrollTop,offset=list.scrollTop;
+      select(current);
+      if(unit||focus===pick){
+        const target=unit?list.querySelector('[data-sighting="'+unit+'"]'):!pick.hidden&&!pick.disabled&&pick;
+        (target||$('commanders').children[current-3]).focus({preventScroll:true});
+      }
+      panel.scrollTop=top;list.scrollTop=offset;
+    }else if(!seen)countdown(s);
+    else if(offer)updateOffer(s);
+  };
 }

@@ -38,16 +38,26 @@
 .honor-face{display:inline-block;width:72px;height:72px;position:relative;flex:none;border:1px solid #e3be7d;box-shadow:0 0 0 2px #080709,0 4px 10px #0c090a}
 .honor-face .art{position:absolute;inset:0}
 #paths{width:min(95vw,670px)}
+#paths #path-list header{
+  position:relative;isolation:isolate;overflow:hidden;padding:12px;margin-right:49px;
+  border-block:1px solid #b58e4d;background:linear-gradient(90deg,#07070ecc,#101320a8),var(--slate);
+  text-shadow:var(--chisel)
+}
+#paths #path-list header:before{
+  content:'';position:absolute;z-index:-1;top:50%;right:0;width:75%;aspect-ratio:1.5;
+  transform:translateY(-50%);background:var(--realms);mask-image:linear-gradient(90deg,transparent,#000c)
+}
+#paths #path-list header p{color:#ffda8e;font-weight:650}
 .path-options{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:6px 0 14px}
-#paths [data-branch]{
+#paths #path-list [data-branch]{
   --jewel:#94dcfe;--enamel-ink:#214565;
   display:flex;align-items:center;flex-direction:column;gap:7px;
   border:2px ridge #b0905d;color:#f3e9d8;font:550 13px/1.4 Inter,sans-serif;
   padding:14px;white-space:normal;box-shadow:var(--socket),inset 0 0 18px 3px #050305;
   background:radial-gradient(ellipse at 50% 0%,var(--enamel-ink),transparent 84%),linear-gradient(#0a0b11b8,#0d0911de),var(--slate)
 }
-#paths [data-branch="2"]{--jewel:#ffb97b;--enamel-ink:#69261b}
-#paths [data-branch]:is(:hover,:focus-visible){border-color:var(--jewel);box-shadow:inset 0 0 21px var(--enamel-ink),0 0 7px #c98f45}
+#paths #path-list [data-branch="2"]{--jewel:#ffb97b;--enamel-ink:#69261b}
+#paths #path-list [data-branch]:is(:hover,:focus-visible){border-color:var(--jewel);box-shadow:inset 0 0 21px var(--enamel-ink),0 0 7px #c98f45}
 .path-options b{font:800 19px var(--serif);color:var(--gilt);text-shadow:var(--chisel)}
 .path-options .path-stats{font-size:12px;color:var(--jewel);padding-bottom:8px;border-bottom:1px solid #a486568c;width:100%}
 .path-options small{margin-top:auto;font-size:11px;color:#ceb998;padding-top:6px}
@@ -114,7 +124,9 @@
   .chronicle h2{font-size:20px;line-height:1.12}
   .chronicle p{font-size:12px}
   .path-options{grid-template-columns:1fr;gap:6px;margin-top:12px}
-  #paths [data-branch]{padding:10px;gap:4px;font-size:12px;margin:0}
+  #paths #path-list [data-branch]{padding:10px;gap:4px;font-size:12px;margin:0}
+  #paths #path-list header{padding:7px;gap:7px}
+  #paths #path-list header h2{font-size:17px}
   .path-options b{font-size:17px}
   .path-options .path-stats{padding-bottom:4px}
   .path-mark{position:absolute;left:26px}

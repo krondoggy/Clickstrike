@@ -1,56 +1,73 @@
 import { KEEP_COST, keepName, TROOPS, unlock } from './lineup.js';
+import { KEEP_WOOD } from './frontier.js';
+import { ARMIES } from './armies.js';
 import { portrait } from './cards.js';
+import { price } from './workforce.js';
 
 const $=id=>document.getElementById(id);
 const buildings=[
-  {key:'armory',tier:2,name:'Armory',detail:'Improve damage, health and attack speed for your whole army.'},
-  {key:'academy',tier:3,name:'Academy',detail:'Train each unit’s special up to three times.'},
+  {key:'armory',tier:2,name:'Armory',detail:'Boost damage, health and speed for the whole army.'},
+  {key:'academy',tier:3,name:'Academy',detail:'Train each unit’s special ability up to three times.'},
 ];
 
 export function initBase({show,order,match,openForge,workforce}){
   const panel=$('keep-panel'),buy=$('upgrade-keep');
   const leader=()=>match().muster.leaders[0];
   const site=key=>document.querySelector('[data-work="'+key+'"]');
+  const lumberCost=keep=>workforce?KEEP_WOOD[keep]:0;
   function renderKeep(reason){
-    const {keep,gold,faction}=leader(),cost=KEEP_COST[keep];
+    const {keep,faction}=leader();
+    panel.dataset.house=faction;
+    $('keep-house').textContent=ARMIES[faction].name+' · Stronghold';
     $('keep-title').textContent=keepName(keep);
-    $('keep-gold').textContent=gold;
-    $('keep-note').textContent=reason||'Upgrading your keep opens new buildings and recruits for your army. Your team still defends one castle.';
+    $('keep-note').hidden=!!workforce&&!reason;
+    $('keep-note').textContent=reason||'Upgrade your keep to unlock new buildings and recruits for your army.';
     $('keep-levels').innerHTML=buildings.map(({tier,name,key,detail})=>{
       const available=keep>=tier;
       const recruits=TROOPS[faction].filter(d=>unlock(d)===tier);
-      return '<section class="'+(available?'built':tier===keep+1?'next':'')+'">'+
-        '<header><strong>'+keepName(tier)+' · '+name+'</strong>'+
-        (available?'<button data-open="'+key+'">Open</button>':'<span>'+KEEP_COST[tier-1]+'g</span>')+'</header>'+
+      return '<section class="'+(available?'built':tier===keep+1?'next':'locked')+'" data-building="'+key+'">'+
+        '<header><strong>'+name+'</strong>'+
+        (available?'<button data-open="'+key+'">Open</button>':'<span>'+keepName(tier)+' · '+price(KEEP_COST[tier-1],lumberCost(tier-1))+'</span>')+'</header>'+
         '<p>'+detail+'</p><div class="unlocks">'+recruits.map(d=>'<span>'+portrait(d.id)+d.name+'</span>').join('')+'</div></section>';
     }).join('');
-    buy.disabled=!cost||gold<cost;
-    buy.textContent=cost?'Upgrade to '+keepName(keep+1)+' · '+cost+'g'+(gold<cost?' · Need '+(cost-gold)+'g':''):'Keep fully upgraded';
+    refreshWallet();
     workforce?.refreshKeep();
+  }
+  function refreshWallet(){
+    const {keep,gold,lumber}=leader(),cost=KEEP_COST[keep],wood=lumberCost(keep);
+    $('keep-gold').textContent=gold.toLocaleString('en-US');
+    buy.disabled=!cost||gold<cost||lumber<wood;
+    const need=[gold<cost&&(cost-gold)+' gold',lumber<wood&&(wood-lumber)+' lumber'].filter(Boolean);
+    buy.innerHTML=cost?'Upgrade to '+keepName(keep+1)+(need.length?'<small>Need '+need.join(' and ')+'</small>':price(cost,wood)):'Keep fully upgraded';
   }
   function openKeep(reason){
     renderKeep(reason);
-    show(panel);panel.scrollTop=0;
+    show(panel);panel.querySelector('.building-content').scrollTop=0;
   }
-  if(workforce)workforce.onChange=()=>renderKeep();
   buy.onclick=()=>{if(order('keep'))panel.close();};
   $('keep-levels').onclick=e=>{
     const key=e.target.dataset.open;
     if(key){panel.close();openForge(key);}
   };
+  $('return-keep').onclick=()=>{$('smithy').close();openKeep();};
   $('keep').onclick=site('hall').onclick=()=>openKeep();
   $('forge').onclick=()=>leader().keep<2?openKeep():openForge();
   for(const b of buildings)site(b.key).onclick=()=>leader().keep>=b.tier?openForge(b.key):
     openKeep('The '+b.name+' opens automatically at '+keepName(b.tier)+'.');
-  let last='';
+  let last='',wallet='';
   function refresh(){
-    const {keep,gold}=leader(),cost=KEEP_COST[keep],canBuy=gold>=cost;
+    const {keep,gold,lumber}=leader(),cost=KEEP_COST[keep],wood=lumberCost(keep);
+    const canBuy=gold>=cost&&(!wood||lumber>=wood);
+    if(workforce&&panel.open){
+      const key=[gold,lumber,keep].join('/');
+      if(wallet!==key){wallet=key;refreshWallet();}
+    }
     const key=keep+'-'+canBuy;
     if(last===key)return;
     last=key;
     $('keep').textContent=keepName(keep)+(cost?' ↑':'');
     $('keep').classList.toggle('ready',canBuy);
-    $('keep').title=cost?'Upgrade to '+keepName(keep+1)+' for '+cost+' gold (K)':'Keep fully upgraded (K)';
+    $('keep').title=cost?'Upgrade to '+keepName(keep+1)+' for '+cost+' gold'+(wood?' and '+wood+' lumber':'')+' (K)':'Keep fully upgraded (K)';
     const hall=site('hall');
     hall.innerHTML='<span>'+keepName(keep)+'<small>'+(cost?'Upgrade · '+cost+'g':'Fully built')+'</small></span>';
     if(workforce)hall.querySelector('small').textContent='Hire peasants';

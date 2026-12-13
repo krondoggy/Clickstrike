@@ -15,7 +15,7 @@
       <div class="side" id="player"></div>
       <div class="time">
         <button class="icon" id="pause" aria-label="Pause" title="Pause (Space)" data-icon="pause"></button>
-        <button id="score-toggle" title="Scoreboard (Tab)" aria-label="Open scoreboard" aria-haspopup="dialog"><strong id="clock">00:00</strong><small>Scores</small></button>
+        <button id="score-toggle" title="Scoreboard (Tab)" aria-label="Open scoreboard" aria-haspopup="dialog"><strong id="clock">00:00</strong><small id="clock-label">Scores</small></button>
         <button class="icon" id="speed" title="Change speed" aria-label="Change speed">1×</button>
       </div>
       <div class="side" id="enemy"></div>
@@ -169,27 +169,40 @@
     <div id="intel-tip"></div>
     <div id="responses"><button id="answer-wave" class="gold" hidden></button><button id="return-board">Edit formation</button></div>
   </dialog>
-  <dialog id="keep-panel" aria-labelledby="keep-title">
-    <form method="dialog"><button class="icon close" aria-label="Close keep">×</button></form>
-    <div class="eyebrow">Your base</div>
-    <h2 id="keep-title"></h2>
-    <div class="forge-wallet"><i class="coin"></i><b id="keep-gold"></b> gold</div>
-    <p id="keep-note"></p>
-    <div id="keep-levels"></div>
-    <button class="gold" id="upgrade-keep"></button>
+  <dialog class="building" id="keep-panel" aria-labelledby="keep-title">
+    <header class="banner">
+      <i class="crest" aria-hidden="true"></i>
+      <div><div class="eyebrow" id="keep-house"></div><h2 id="keep-title"></h2></div>
+      <form method="dialog"><button class="icon close" aria-label="Close keep">×</button></form>
+    </header>
+    <div class="forge-wallet"><span class="gold-stock"><i class="coin"></i><b id="keep-gold"></b> gold</span><span id="keep-wave"></span></div>
+    <div class="building-content">
+      <p id="keep-note"></p>
+      <div id="keep-layout">
+        <section id="expansion">
+          <h3 class="rule-title">Keep upgrades</h3>
+          <div id="keep-levels"></div>
+          <button class="gold" id="upgrade-keep"></button>
+        </section>
+      </div>
+    </div>
   </dialog>
 
-  <dialog id="smithy" aria-labelledby="forge-title">
-    <form method="dialog"><button class="icon close" aria-label="Close upgrades">x</button></form>
-    <div class="eyebrow" id="forge-army"></div>
-    <h2 id="forge-title">Armory</h2>
-    <div class="forge-wallet"><i class="coin"></i><b id="forge-gold"></b> gold <span id="forge-wave"></span></div>
+  <dialog class="building" id="smithy" aria-labelledby="forge-title">
+    <header class="banner">
+      <i class="crest" aria-hidden="true"></i>
+      <div><div class="eyebrow" id="forge-army"></div><h2 id="forge-title">Armory</h2></div>
+      <form method="dialog"><button class="icon close" aria-label="Close upgrades">×</button></form>
+    </header>
+    <div class="forge-wallet"><span class="gold-stock"><i class="coin"></i><b id="forge-gold"></b> gold</span><span id="forge-wave"></span></div>
     <div id="forge-tabs" role="group" aria-label="Upgrade category">
+      <button id="return-keep">Keep</button>
       <button id="army-tab" aria-controls="army-shop">Army upgrades</button>
       <button id="skill-tab" aria-controls="skill-shop">Unit skills</button>
     </div>
+    <div class="building-content">
     <section id="army-shop">
-    <p>Upgrade every troop you send from the next wave through the end of this match.</p>
+    <p>Army upgrades apply to every troop from your next march onward.</p>
     <div id="tech"></div>
     <div id="forge-preview"></div>
     </section>
@@ -204,6 +217,7 @@
       <div class="scope">Upgrades all copies of this unit from your next wave until the match ends.</div>
     </section>
     <div id="forge-note" role="status"></div>
+    </div>
     <form method="dialog"><button class="gold">Return to battle</button></form>
   </dialog>
   <dialog id="effects-panel" aria-labelledby="effects-title">
@@ -232,7 +246,7 @@
     <p>Each commander leads a faction. Auto gives each commander a different faction. You can also choose Rowan’s and Vale’s armies before battle, including duplicates.</p>
     <div id="guide-factions"></div>
     <h3>Take turns</h3>
-    <p>You face Magnus first. After 35 seconds, Rowan faces Rook. Vale and Ash follow 35 seconds later. Your formation deploys again at 1:45. Survivors keep fighting alongside the next army. The castles stand 180 meters apart. Infantry meet at the crossing after about 32 seconds. Follow tracks the action. Tap the lane map to jump to a fight or a castle. Scout (R) shows each opponent’s last deployment. Select a unit there to check its abilities and counters.</p>
+    <p id="turn-guide">You face Magnus first. After 35 seconds, Rowan faces Rook. Vale and Ash follow 35 seconds later. Your formation deploys again at 1:45. Survivors keep fighting alongside the next army. The castles stand 180 meters apart. Infantry meet at the crossing after about 32 seconds. Follow tracks the action. Tap the lane map to jump to a fight or a castle. Scout (R) shows each opponent’s last deployment. Select a unit there to check its abilities and counters.</p>
     <p>Full map shows all three allied camps. These are safe places to plan. Enemy formations stay hidden until they march. Each commander has a separate treasury.</p>
     <h3>Fight for the bridge</h3>
     <p>All waves use the same road. Only one team can advance the meter at a time. When both teams are on the bridge, the meter freezes and neither gets bonus gold. Clear the bridge to resume capture. Control pays each teammate 4 extra gold per payday. Only troops damage defenses. The match continues until a castle falls.</p>

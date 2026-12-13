@@ -8,7 +8,7 @@ import { COSTS, TECH } from './forge.js';
 import { initRadar } from './radar.js';
 import { initScout } from './scout.js';
 import { initBase } from './base.js';
-import { FRONTIER_KEY, lumberPrice, lumberRefund } from './frontier.js';
+import { FRONTIER_KEY, lumberPrice, lumberRefund, opening, beforeMarch } from './frontier.js';
 import { initWorkforce, purchase } from './workforce.js';
 import { CAPACITY, RANKS, FILES, rankOf, fileOf, pointOf, gridSlot, fits, pointAt, YARD_WIDTH, YARD_DEPTH, ESTATE_X, ESTATE_WIDTH, ESTATE_DEPTH } from './board.js';
 import { WarField } from './theatre.js';
@@ -34,7 +34,8 @@ if(frontier){
   document.title='Castle Strike • Frontier';
   document.querySelector('.crossing-title').textContent='Frontier';
   $('new').lastChild.textContent='New 3v3 Frontier';
-  $('tip').textContent='Hire peasants to gather gold and lumber for your army.';
+  $('tip').textContent='Hire peasants immediately. Your first wave marches automatically in '+WAVE/10+' seconds.';
+  $('turn-guide').textContent='Your first wave marches after '+WAVE/10+' seconds, even with an empty formation. Rowan and Vale follow at 35-second intervals. Your formation marches every 105 seconds. The timer runs while you hire, upgrade, scout or edit. You can pause with Space after the first wave.';
   $('menu').setAttribute('aria-label','Frontier setup');
 }
 const embers=document.querySelector('#menu .embers');
@@ -126,10 +127,13 @@ function save() {
   }
 }
 function show(dialog) {
-  activeDialog = true; dialog.showModal();
+  dialog.showModal();
+  if(frontier&&!menuOpen()&&!finished)return;
+  activeDialog = true;
   audio.setActivity(dialog===$('result')?{ended:true,paused:false}:{paused:true});
 }
 all('dialog').forEach(d=>d.addEventListener('close',()=>{
+  if(!activeDialog)return;
   activeDialog = !!document.querySelector('dialog[open]'); previous = performance.now();
 }));
 function confirmAction(title, detail, label, callback) {
@@ -147,7 +151,7 @@ const radar=initRadar(x=>{
   if(field.editing||field.overview||field.following)setView(false,false,x);
   else field.view(false,false,false,x);
 });
-initScout({show,match:()=>game.state,choose:id=>pickCard(id,false),edit:()=>setView(true),inspect(i,id){
+const refreshScout=initScout({show,match:()=>game.state,choose:id=>pickCard(id,false),edit:()=>setView(true),inspect(i,id){
   const s=game.state;
   book(factionOf(s,i),id,s.muster.leaders[i].lastMarch.wave,'enemy');
 }});
@@ -280,23 +284,25 @@ function enter(match){
   field.aftermath.setBlood(blood);field.combatText.enabled=feedback;
   field.tokens=$('tokens').getAttribute('aria-pressed')==='true';
   field.selected=null;field.dust=[];field.resize();
-  field.view(s.status==='preparation',true,s.status!=='preparation'&&field.viewWidth>=700,0,frontier&&!me().some(Boolean));
-  if(s.status==='playing')field.follow(s);
+  const planning=beforeMarch(s);
+  field.view(planning,true,!planning&&field.viewWidth>=700,0,frontier&&planning&&!me().some(Boolean));
+  if(!planning&&s.status==='playing')field.follow(s);
   $('arena').dataset.house=s.faction;
   for(const team of SIDES){
     const f=team==='player'?s.faction:s.enemyFaction;
     $(team).innerHTML='<i class="crest '+f+'"></i><div><div class="row"><b>'+(team==='player'?'West castle':'East castle')+'</b><span class="hp"></span></div><div class="track"><i></i></div><small></small></div>';
   }
   $('roster').innerHTML=TROOPS[s.faction].map((d,i)=>card(d,i,frontier)).join('');
-  previous=performance.now();lastSave=previous;
   updateHud();field.draw(s,0);layout();save();
+  // Give the player the full countdown even on a cold WebGL start.
+  previous=0;lastSave=performance.now();
 }
 function fresh(seed = crypto.getRandomValues(new Uint32Array(1))[0],allies=allyInputs.map(el=>el.value)) {
   audio.play('recruit');
   enter(teams({faction,difficulty,seed,allies,frontier}));
 }
 $('new').onclick=()=>{
-  if (game && !finished) confirmAction('Start over?', 'Your current skirmish will be replaced.', 'New skirmish',()=>fresh());
+  if (game && !finished) confirmAction('Start over?', 'Your current match will be replaced.', frontier?'New Frontier':'New skirmish',()=>fresh());
   else fresh();
 };
 $('continue').onclick=()=>{if(game.state.paused)game.togglePause();enter(game);};
@@ -358,11 +364,11 @@ function order(type,params={},reversing=false){
   const swapped=type==='move'&&cmd.slot!==cmd.to&&!!slots[cmd.to];
   const res=game.command(cmd);
   if(!res.ok){audio.play('deny');notify(res.message);return false;}
-  if(!reversing)edits.record(cmd,old,swapped,game.state.status==='preparation');
+  if(!reversing)edits.record(cmd,old,swapped,beforeMarch(game.state));
   if(type==='start')watch();
   if(type==='recruit'||type==='sell'||type==='move')selected=recruit=null;
   hover=null;
-  if(type!=='start')audio.play(({keep:'upgrade',skill:'upgrade',forge:'upgrade',mine:'mine',hire:'recruit',assign:'select',refundPeasant:'pay',upgrade:'upgrade',move:'swap',recruit:'place',sell:'pay'})[type]);
+  if(type!=='start')audio.play(({keep:'upgrade',skill:'upgrade',forge:'upgrade',industry:'upgrade',mine:'mine',hire:'recruit',assign:'select',refundPeasant:'pay',upgrade:'upgrade',move:'swap',recruit:'place',sell:'pay'})[type]);
   if(['mine','sell','upgrade','keep','assign'].includes(type))notify(res.message);
   updateHud();save();return true;
 }
@@ -401,12 +407,16 @@ function choose(j,shift=false,point){
   recruit=inspected=field.selected=hover=null;selected=selected===j?null:j;
   audio.play('select');updateHud();
 }
-$('march').onclick=()=>game.state.status==='preparation'?order('start'):toggleView();
+$('march').onclick=()=>{
+  if(opening(game.state))setView(true,false,0,field.editing&&!field.baseOnly);
+  else if(game.state.status==='preparation')order('start');
+  else toggleView();
+};
 const scores=$('scores');
 function refreshScores(final=false){
   const s=game.state;
-  changeText('score-time',(final?'Final':s.paused?'Paused':s.status==='preparation'?'Formation':'Live')+
-    ' · Wave '+s.wave+' · '+clock(s.time));
+  changeText('score-time',opening(s)?'First wave in '+clock(Math.ceil(timeToWave(s))):
+    (final?'Final':s.paused?'Paused':s.status==='preparation'?'Formation':'Live')+' · Wave '+s.wave+' · '+clock(s.time));
   setHTML($('score-content'),scoreboard(s,final));
 }
 function openScores(final=false){
@@ -440,7 +450,7 @@ $('path-list').onclick=e=>{
 };
 $('dismiss').onclick=()=>{
   const slot=selected;
-  if(game.state.status==='preparation')order('sell',{slot});
+  if(beforeMarch(game.state))order('sell',{slot});
   else confirmAction('Dismiss '+UNIT_MAP[me()[slot].id].name+'?', 'Remove this troop from future waves for '+refund(game.state,me()[slot])+' gold'+(frontier?' and '+lumberRefund(game.state,me()[slot])+' lumber':'')+'.', 'Dismiss',()=>order('sell',{slot}));
 };
 if(!frontier)all('[data-site],[data-mine]').forEach(b=>b.onclick=()=>order('mine',{site:Number(b.dataset.site??b.dataset.mine)}));
@@ -486,7 +496,7 @@ document.addEventListener('keydown',e=>{
   if(e.code==='KeyB'&&frontier)$('base-view').click();
   if(e.code==='KeyG')$('forge').click();
   if(e.code==='KeyF')toggleView();
-  if(e.code==='KeyR'&&game.state.status==='playing')$('scout').click();
+  if(e.code==='KeyR'&&game.state.wave>0)$('scout').click();
   if(/^Digit[0-9]$/.test(e.code))pickCard(TROOPS[game.state.faction][(Number(e.code.slice(-1))+9)%10].id);
 });
 
@@ -596,7 +606,7 @@ function waveFlash(s){
 function formation(s){
   const slots=me(),units=slots.filter(Boolean),edit=field.editing;
   const p=slots[selected],def=UNIT_MAP[p?.id||recruit];
-  const total=units.length,prep=s.status==='preparation';
+  const total=units.length,prep=beforeMarch(s);
   const count=slots.filter((_,i)=>covered(slots,i)).length;
   const paired=slots.filter((_,i)=>pack(slots,i)).length;
   const army=ARMIES[s.faction];
@@ -692,24 +702,34 @@ function formation(s){
     changeText('rank',path?'Veteran':p.rank===3?'Choose path':(p.rank===2?'Evolve':'Promote')+' · '+cost+'g');
     changeText('dismiss','Dismiss · +'+refund(s,p)+'g'+(frontier?' '+lumberRefund(s,p)+'L':''));
   }
-  $('march').disabled=prep&&!total;
-  changeText('march',prep?'Begin battle':edit?'Watch battle':'Edit formation');
+  $('march').disabled=s.status==='preparation'&&!total;
+  changeText('march',opening(s)?(edit&&!field.baseOnly?'My base':'Set formation'):
+    prep?'Begin battle':edit?'Watch battle':'Edit formation');
   details();
 }
 function updateHud(){
   const s=game.state,m=s.muster,prep=s.status==='preparation',leaders=m.leaders;
   const counts=leaders.map(()=>0);
   for(const u of s.units)counts[u.commander]++;
-  if(s.wave!==shownWave){shownWave=s.wave;waveFlash(s);}
+  if(s.wave!==shownWave){
+    if(frontier&&shownWave===0){
+      edits.reset();
+      if(field.editing)notify(leaders[0].sent?'Your first wave is marching':'No troops sent. Your next turn is in 1:45.');
+    }
+    shownWave=s.wave;waveFlash(s);
+  }
   const payment=frontier?leaders[0].delivery?.tick:Math.floor(m.tick/100);
   if(payment!==paid){paid=payment;audio.play('pay');}
-  changeText('clock',clock(s.time));changeText('speed',s.speed+'×');
+  const first=opening(s),eta=Math.ceil(timeToWave(s));
+  changeText('clock',clock(first?eta:s.time));changeText('speed',s.speed+'×');
+  changeText('clock-label',first?'First wave':'Scores');
+  $('arena').classList.toggle('opening',first);
   $('break').hidden=!s.paused||field.editing;
-  $('pause').disabled=prep||finished;
+  $('pause').disabled=prep||first||finished;
   setHTML($('pause'),icon(s.paused?'play':'pause'));
-  $('pause').title=s.paused?'Resume (Space)':'Pause (Space)';
+  $('pause').title=first?'Pause unlocks after the first wave':s.paused?'Resume (Space)':'Pause (Space)';
   $('pause').setAttribute('aria-label',s.paused?'Resume':'Pause');
-  $('arena').classList.toggle('at-war',!prep);
+  $('arena').classList.toggle('at-war',!prep&&!first);
   const {owner,pressure,contested}=bridgeState(s);
   if(frontier)workforce.refresh(s,field.baseOnly);
   else{
@@ -717,16 +737,25 @@ function updateHud(){
     changeText('pay','+'+earnings(s,0,owner)+' in '+Math.ceil(timeToPay(s))+'s');
   }
   base.refresh();
+  if(frontier){
+    openForge.refresh();
+    refreshScout();
+    const next=s.paused?'Paused':(first?'First wave':'Wave '+(s.wave+1))+' in '+clock(eta);
+    changeText('keep-wave',next);
+    changeText('forge-wave',s.paused||first?next:'Wave '+nextTurnWave(s)+' in '+clock(Math.ceil(timeToTurn(s))));
+  }
   const {forge,keep}=leaders[0];
   const affordable=keep>=3&&leaders[0].slots.some(p=>p&&s.gold>=(costOf(p.id,leaders[0].skills[p.id]||0)??Infinity));
   $('forge').classList.toggle('ready',affordable||keep>=2&&TECH.some(t=>s.gold>=COSTS[forge[t.id]]));
   const focus=me()[selected];
   changeText('forge-count',keep===1?'Upgrades':keep===2?'Armory':focus?'Skill '+(leaders[0].skills[focus.id]||0)+'/3':'Upgrades');
   const pair=nextPair(s);
-  changeText('wave',prep?'Formation':'Next · '+NAMES[pair]);
+  changeText('wave',first?'First wave':prep?'Formation':'Next · '+NAMES[pair]);
   const remaining=timeToTurn(s);
   $('orders').classList.toggle('imminent',!prep&&remaining<=10);
-  changeText('turn',prep?'You march first':'You march in '+clock(Math.ceil(remaining)));
+  const ready=first&&me().filter(Boolean).length;
+  changeText('turn',first?(ready?ready+(ready===1?' troop ready':' troops ready'):'No troops placed'):
+    prep?'You march first':'You march in '+clock(Math.ceil(remaining)));
   changeText('eta',prep?me().filter(Boolean).length+' / '+CAPACITY:Math.ceil(timeToWave(s))+'s');
   $('wave-progress').style.width=(prep?me().filter(Boolean).length/CAPACITY*100:m.tick%WAVE/WAVE*100)+'%';
   if(!frontier)for(const [j,site] of MINES.entries()){
@@ -756,7 +785,7 @@ function updateHud(){
     setHTML(panel.querySelector('small'),towers.map(t=>'<i title="'+(t.id.includes('inner')?'Inner':'Forward')+' tower · '+fmt(t.hp)+' HP" style="--hp:'+100*t.hp/t.maxHp+'%"></i>').join('')+
       [0,1,2].map(n=>{
         const i=k*3+n;
-        const count=prep?(k?'':leaders[i].slots.filter(Boolean).length):counts[i];
+        const count=prep||first?(k?'':leaders[i].slots.filter(Boolean).length):counts[i];
         const known=!k||leaders[i].sent>0;
         const title=known?name(leaders[i].faction):'Unrevealed';
         return '<span title="'+NAMES[i]+' · '+title+'" class="'+(n===pair?'next':'')+'" style="--banner:'+COLORS[i]+'">'+NAMES[i]+' '+count+'</span>';
@@ -770,7 +799,7 @@ function updateHud(){
   $('crossing').querySelector('.track').hidden=prep;
   const crossing=contested?'Bridge contested':owner>0?'Allies +4 gold':owner<0?'Enemy +4 gold':
     pressure>0?'Allies capturing':pressure<0?'Enemy capturing':'Bridge neutral';
-  changeText('owner',prep?'3 vs 3  ·  King’s Crossing':'Wave '+s.wave+' · '+crossing);
+  changeText('owner',first?'First wave in '+eta+'s':prep?'3 vs 3  ·  King’s Crossing':'Wave '+s.wave+' · '+crossing);
   $('influence').style.cssText='background:'+(contested?'#e1bc75':s.control>0?'#6acbfa':'#f48265')+';left:'+(50+Math.min(s.control,0)*50)+'%;width:'+Math.abs(s.control)*50+'%';
   formation(s);layout();radar(s,field,owner);
   if(scores.open)refreshScores();
@@ -791,19 +820,21 @@ function conclude() {
         '<small>'+name(l.faction)+' · '+keepName(l.keep)+'</small></span><b>'+fmt(l.sent)+'</b></div>';
     }).join('')+'</section>';
   }).join('')+'<p>Troops sent by each commander, excluding summons.</p>';
-  if(scores.open)scores.close();
+  for(const dialog of all('dialog[open]'))dialog.close();
   $('laurels').innerHTML=matchHonors(s);
   $('show-report').onclick=()=>openScores(true);
   audio.play(s.status);show($('result'));
 }
 function frame(now) {
   requestAnimationFrame(frame);
-  const dt=Math.max(0,Math.min(.25,(now-previous)/1000));previous=now;
-  if (menuOpen()||activeDialog||document.hidden||finished||!game)return;
+  if(document.hidden)return;
+  const elapsed=previous?Math.max(0,(now-previous)/1000):0,dt=Math.min(.25,elapsed);
+  previous=previous?Math.max(previous,now):performance.now();
+  if (menuOpen()||activeDialog||finished||!game)return;
   const s=game.state;
   audio.setActivity({paused:s.paused,hidden:false,ended:false});
-  game.update(dt*s.speed);
-  if (now-lastHud>=100) { updateHud();lastHud=now; }
+  game.update((opening(s)?elapsed:dt)*s.speed);
+  if (s.wave!==shownWave||now-lastHud>=100) { updateHud();lastHud=now; }
   const cues=field.draw(s,dt,game.drainAudioEvents());layout();
   if(audio.enabled) {
     const audible=cues.map(c=>locate(c,field)).sort((a,b)=>b.level-a.level);
@@ -815,8 +846,14 @@ function frame(now) {
 }
 document.addEventListener('visibilitychange',()=>{
   if (document.hidden && game && !menuOpen()) {
-    if (game.state.status==='playing'&&!game.state.paused) game.togglePause();
+    if (game.state.status==='playing'&&!opening(game.state)&&!game.state.paused) game.togglePause();
     save();updateHud();
+  }else if(!document.hidden&&game&&!menuOpen()&&opening(game.state)){
+    // A hidden tab cannot postpone the opening. Catch up through the first
+    // deployment only, keeping the usual background protection for combat.
+    const s=game.state;
+    game.update(Math.min(timeToWave(s),(performance.now()-previous)*s.speed/1000));
+    updateHud();save();
   }
   audio.setActivity({hidden:document.hidden});previous=performance.now();
 });

@@ -52,17 +52,9 @@
 .frontier #arena #sites [data-assign=lumber]{color:#d3f9af;border-color:#abd277}
 .frontier #arena #sites [data-assign] small{color:#efdeb8}
 .frontier #arena #sites [data-work=hall]{border-color:#ffdf80}
-.frontier #keep-panel{width:min(490px,95vw)}
-#crew{padding:10px 12px;background:linear-gradient(135deg,#162f2e,#121d29);border:1px solid #9a875e}
-#crew header{display:flex;justify-content:space-between;align-items:center;color:#ffdc8c}
-#crew h3{margin:0;font-size:17px}
-.work-jobs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
-.work-jobs b{font:700 13px Inter;color:#ffe196}
-.work-jobs div+div b{color:#c2edad}
-.work-jobs small{display:block;font-size:11px;color:#e1d9c5;margin:4px 0}
-#crew button{margin:3px 0 0;font:700 12px Inter;padding:9px 2px;width:100%;white-space:normal}
-#crew #crew-note{font-size:12px;margin:7px 0 0}
-#crew #refund-worker{padding:5px;margin-top:7px}
+.frontier #arena.opening #clock-label{letter-spacing:.3px;color:#f7d694;white-space:nowrap}
+.frontier #arena.opening:has(.imminent) #clock{color:#ffc15c}
+.frontier #arena.opening #turn{color:#ffe4aa}
 @media(max-width:1180px){
   .frontier #arena #harvest button,.frontier #arena #homeland{padding:4px;gap:2px}
   .frontier #arena .troop .purchase{gap:4px;font-size:10px}
@@ -80,7 +72,6 @@
   #harvest .production small{display:block;padding:0}
   .frontier #arena #sites [data-assign]{min-width:70px}
   .frontier #arena #preview-label{white-space:normal;max-width:72%;width:max-content}
-  #crew button{font-size:11px}
 }
 @media(max-height:590px) and (min-width:650px){
   #harvest{grid-template-columns:1fr;grid-template-rows:1fr 1fr;gap:1px}

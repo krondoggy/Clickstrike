@@ -6,18 +6,28 @@
 
 Choose **Frontier** in the Mode row, then **New 3v3 Frontier**. The local [Frontier menu](http://localhost:4173/games/castlestrike/skirmish/?mode=frontier) and the offline file `dist/Castle-Strike-Frontier.html` open it directly. Frontier has a separate save. Skirmish keeps its existing gold income and mine upgrades.
 
-Each of the six commanders has a 96 by 60 meter base behind the formation yard. Two mine entrances and a forest sit roughly 50 meters behind the keep. You start with 300 gold and 100 lumber. Three miners and one woodcutter start working when battle begins. Select your keep or press **K** to hire a peasant for 75 gold, up to ten total. You can refund extra hires before launch. Choose a troop card to open the formation, place it and select **Begin battle**.
+The first wave marches automatically after **35 seconds** of game time, even if your formation is empty. Choose a troop card to open the formation and place it before the countdown ends. Your allies march 35 and 70 seconds after you. Your next turn is 105 seconds after your first.
 
-| Job | Delivery per peasant | Uses |
-| --- | --- | --- |
-| Miner | 26 gold per trip | Recruits, peasants, buildings, training and promotions |
-| Woodcutter | 24 lumber per trip | All recruits, especially ranged and siege units |
+Each of the six commanders has a base measuring 96 by 60 meters behind the formation yard. Two mine entrances and a forest sit roughly 50 meters behind the keep. You start with 300 gold and 100 lumber. Three miners and one woodcutter head out immediately. Select your keep or press **K** to hire a peasant for 75 gold, up to ten total. You can refund the last hire until that peasant delivers a load or the first wave marches, whichever comes first.
 
-Peasants walk out, gather for three seconds, then carry their load back to the keep. A round trip takes 19 to 23 seconds depending on the route. Resources become available only when the peasant reaches the keep. The bars under each resource track the next delivery. Holding the bridge still pays a separate 4 gold per 10 seconds.
+The timer, workers and battles keep running while you visit the keep, Armory or Academy. The balances, countdowns and purchase buttons update as deliveries arrive. After the opening countdown, use **Space** or **Pause** to stop the clock.
 
-Tap a mine or the forest, or use the **+** beside either resource to change one peasant's next job. Anyone already on the road finishes their current delivery first. Press **B** to visit the base. **Formation** returns to your troops.
+### Funding your army
 
-Try hiring one miner and placing a Sun Guard and a Skylark. That leaves 15 gold and 35 lumber. All five AI commanders hire, reassign and recruit with the same rules. The usual 35-second rotation, formation bonuses and shared castle victory still apply. Each recruit costs gold and lumber once, then marches again for free. Dismissing a troop refunds both resources in full before launch and 75% rounded down during battle.
+Each peasant walks out, gathers for three seconds and carries the load home. A round trip takes 19 to 23 seconds. **You can spend a load only after it reaches the keep.** Press **B** to visit the base, then tap a mine or the forest to reassign one peasant for free. Workers finish their current delivery before changing jobs. Select **Formation** to return to your troops.
+
+Use the per-minute rates to balance the workforce. The forecast counts deliveries due **before your next march**, including queued job changes. A load arriving exactly as you march is too late to spend on that wave. The forecast excludes the separate bridge bonus of 4 gold every 10 seconds.
+
+Each keep tier unlocks one rank at both the Mine and Sawmill. Buy ranks separately, in order. Each rank adds six to every matching load delivered for the rest of the match, including loads already on the way home.
+
+| Rank | Mine upgrade | Gold per miner trip | Sawmill upgrade | Lumber per cutter trip |
+| --- | --- | ---: | --- | ---: |
+| Starting | Free | 26 | Free | 24 |
+| I | 100 gold + 50 lumber | 32 | 60 gold + 30 lumber | 30 |
+| II | 180 gold + 100 lumber | 38 | 100 gold + 60 lumber | 36 |
+| III | 270 gold + 160 lumber | 44 | 145 gold + 95 lumber | 42 |
+
+Try hiring one miner and placing a Sun Guard and a Skylark. That leaves 15 gold and 35 lumber before deliveries. Recruits cost both resources once and march again for free. Dismissing a troop refunds both resources in full before the first wave and 75% rounded down afterward. The five AI commanders use the same economy.
 
 ## Formations and bases
 
@@ -29,11 +39,11 @@ Drag a troop or tap it and then tap its destination. Drop it on another troop to
 
 Each commander buys their own mines and keep tiers. Select the keep or press **K** to preview the next tier and its recruits. Selecting a locked card also opens that preview. A keep purchase immediately opens its building. Only the team's shared castle counts toward victory.
 
-| Tier | Cost | New recruits | Training |
-| --- | ---: | --- | --- |
-| Keep I | Starting tier | Four core units | Base specials and individual promotions |
-| Keep II | 320 gold | Four advanced units | Armory for damage, health and attack speed |
-| Keep III | 540 gold | Flyer and hero | Academy for special upgrades |
+| Tier | Skirmish cost | Frontier cost | New recruits | Training |
+| --- | --- | --- | --- | --- |
+| Keep I | Starting tier | Starting tier | Four core units | Base specials and individual promotions |
+| Keep II | 320 gold | 320 gold + 50 lumber | Four advanced units | Armory for damage, health and attack speed |
+| Keep III | 540 gold | 540 gold + 100 lumber | Flyer and hero | Academy for special upgrades |
 
 ## Veterans
 
@@ -97,7 +107,7 @@ Open **Unit guide** before a match or **Units** during play. Choose **Idle**, **
 5. Use **Edit formation** to change the next wave. Tap a troop and its destination to move or swap, or drag it across camp. Select a troop to promote it twice for an extra 32% of base health and damage per rank. Dismissals refund all spending before launch and 75% afterward. Recruits unlock when you upgrade your keep.
 6. A rematch uses the same starting seed and ally picks. Try changing which row carries your strongest troops.
 
-## Gold
+## Skirmish gold
 
 You earn 40 gold every ten seconds and another four when you control the crossing. Select a marked deposit or its mine button to build. Tap a mine again before the first wave for a full refund. Once battle begins, the same button adds a second level. Both sites are safe and pay their owner. Each AI commander buys and upgrades mines separately.
 

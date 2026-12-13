@@ -1,0 +1,316 @@
+/* Stronghold buildings share the painted frame, house banner and resource bar. */
+body dialog.building[id]{
+  --rim-light:#a98450;--pad:18px;--gap:10px;
+  width:min(730px,96vw);max-width:96vw;max-height:94dvh;padding:14px;
+  overflow:hidden;isolation:isolate
+}
+body dialog.building[open]{display:flex;flex-direction:column}
+body dialog.building[id]::backdrop{background:#05061065;backdrop-filter:none}
+body #keep-panel.building{width:min(510px,96vw)}
+body.frontier #keep-panel.building{width:min(861px,96vw)}
+.building .building-content{min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:13px var(--pad)}
+.building .banner{
+  display:flex;align-items:center;gap:14px;padding:11px var(--pad);flex:none;
+  background:linear-gradient(95deg,#0e1218aa,#17101466),var(--slate);
+  position:relative;isolation:isolate;overflow:hidden
+}
+.building .banner:before{
+  content:'';position:absolute;z-index:-1;top:50%;right:0;transform:translateY(-50%);width:76%;aspect-ratio:1.5;
+  background:linear-gradient(0deg,#08081088,transparent 58%),var(--realms);mask-image:linear-gradient(90deg,transparent,#000 50%)
+}
+.building .banner .crest{
+  width:58px;height:58px;border:2px solid;border-color:#f1cb84 #85613d #644428 #c99956;
+  box-shadow:0 0 0 2px #0b0807,inset 0 0 5px #190a02
+}
+body dialog.building[id] .banner .eyebrow{color:#ffdfa1;letter-spacing:.13em;text-shadow:var(--chisel);font-size:12px}
+body dialog.building[id] .banner h2{margin:3px 0 0;font-size:33px;line-height:1.05;color:#ffedc0}
+.building .banner form{margin-left:auto}
+body dialog.building[id] .banner .close{width:35px;height:35px;font-size:24px}
+.building .forge-wallet,#forecast{
+  display:flex;align-items:center;gap:25px;flex:none;
+  padding:9px var(--pad);background:linear-gradient(90deg,#08070ac4,#18100fc9),var(--timber) center/cover;
+  border-block:1px solid var(--rim-light);box-shadow:0 2px 4px #0008;
+  font:600 13px Inter;color:var(--gilt);font-variant-numeric:tabular-nums;text-shadow:var(--chisel)
+}
+.building :is(.gold-stock,.wood-stock),.price,.price span{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.building .gold-stock,.price span{color:#ffda79}
+.building .wood-stock,.price span+span{color:#bfea9e}
+.building :is(.gold-stock,.wood-stock) b{font-size:16px}
+.building :is(.gold-stock,.wood-stock) small{font:600 12px Inter;color:#efe4cc}
+.building :is(.coin,.timber){margin-right:2px;font-size:1.05em}
+.building :is(#keep-wave,#forge-wave){margin-left:auto;font:650 13px Inter;color:#ffe4a8;font-variant-numeric:tabular-nums}
+.price{font:750 13px Inter;gap:11px;letter-spacing:0}
+.building .rule-title{
+  display:flex;gap:9px;align-items:center;font:750 18px var(--serif);color:#ffdc96;
+  margin:0;height:31px;text-shadow:var(--chisel)
+}
+.building .rule-title:after{content:'';flex:1;height:1px;background:linear-gradient(90deg,#b38e51,#b38e5122)}
+#staff{font:650 13px Inter;color:#ffefc7}
+body #keep-panel #refund-worker{width:auto;order:1;min-height:27px;padding:2px 8px;font-size:11px;margin:0;color:#fbe5ae}
+#keep-layout{display:grid;gap:20px}
+.frontier #keep-layout{grid-template-columns:1fr 1fr}
+#keep-panel #keep-note{margin:0 0 8px;color:#ffe2a0}
+#keep-panel #keep-levels section,.work-site,#smithy .tech,#smithy #skill-detail{
+  border:1px solid #8b6b42;border-radius:1px;box-shadow:0 0 0 1px #0b0806,inset 0 0 0 2px #0b0d1388,0 2px 5px #03020777;
+  background:linear-gradient(110deg,#26313a99,#0c0c13db),var(--slate);padding:12px;margin-top:var(--gap)
+}
+#keep-panel #keep-levels section{
+  position:relative;overflow:hidden;isolation:isolate;display:flex;flex-direction:column;justify-content:center;
+  min-height:133px;text-shadow:var(--chisel)
+}
+#keep-panel #keep-levels section:before{
+  position:absolute;inset:0 0 0 auto;content:'';width:61%;z-index:-1;opacity:.76;
+  background:url(../assets/ui/gate-realms.webp) 99.5% .25% / 202% 303% no-repeat;
+  mask-image:linear-gradient(95deg,transparent 0%,#000 63%)
+}
+#keep-panel #keep-levels [data-building=academy]:before{background-position:.5% 50%}
+#keep-panel #keep-levels section:after{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(20deg,#0c0b11b0,#07041066 60%,#130b120d)}
+#keep-panel #keep-levels .next{border-color:#e2ae61}
+#keep-panel #keep-levels .built{border-color:#77a88b}
+#keep-panel #keep-levels .locked:before{filter:saturate(.6);opacity:.5}
+#keep-levels header{display:flex;align-items:center;justify-content:space-between;gap:4px;color:var(--gilt);font:700 18px var(--serif)}
+#keep-levels header>span{display:inline-flex;align-items:center;gap:6px;color:#ecdfc6;font:650 12px Inter;padding:4px 7px;background:#0a090ed4;border:1px solid #b792535e}
+#keep-panel #keep-levels header button{width:89px;min-height:31px;padding:2px 10px;margin:0;font:750 14px var(--serif)}
+#keep-panel #keep-levels p{font:500 12px/1.4 Inter;color:#f5ecdb;margin:6px 0 10px}
+#keep-panel .unlocks{display:flex;flex-wrap:wrap;gap:6px 12px}
+#keep-panel .unlocks span{display:flex;align-items:center;gap:5px;font:650 11px Inter;color:#fff4db}
+#keep-panel .unlocks .art{display:block;width:33px;height:33px;border:1px solid #c69956;box-shadow:0 0 0 1px #130c08}
+body #keep-panel #upgrade-keep{min-height:44px;margin:var(--gap) 0 0;font-size:15px;letter-spacing:.03em;flex-wrap:wrap;gap:3px 12px}
+body #keep-panel #upgrade-keep small{font:600 12px Inter;color:#ffc79f;text-transform:none;letter-spacing:0}
+body #keep-panel #upgrade-keep:disabled{color:#e4dac7;border-color:#706049;filter:none;background:linear-gradient(#312e29aa,#181818),var(--slate)}
+.work-site{--yield:#ffda79}
+[data-resource=lumber]{--yield:#bbeb99}
+.work-head{display:flex;align-items:center;gap:11px}
+.site-art{
+  display:block;width:56px;height:56px;flex:none;border:1px solid #dbb770;box-shadow:0 0 0 2px #0f0a09;
+  background:var(--seals) 50% 100% / 300% 300% no-repeat
+}
+[data-resource=lumber] .site-art{background:url(../assets/ui/gate-realms.webp) 87.5% 50% / 306% 306% no-repeat}
+.route{flex:1;color:var(--yield)}
+.route b{font:750 16px var(--serif);text-shadow:var(--chisel)}
+.route small{display:block;font:550 12px/1.46 Inter;color:#f7ecda}
+.route .due{color:var(--yield);font-variant-numeric:tabular-nums}
+.ranks{display:inline-flex;gap:5px;vertical-align:2px;margin-left:8px}
+.ranks i{height:7px;width:7px;background:#0c1018;border:1px solid #a59979;transform:rotate(45deg)}
+.ranks .lit{background:var(--yield);box-shadow:0 0 5px var(--yield);border-color:#fff5c7}
+.staffing{display:flex;align-items:center;background:#09090c;border:1px solid #634d35}
+.staffing strong{font:700 18px Inter;text-align:center;min-width:31px;color:#fff1d3}
+body #keep-panel #crew .staffing button{margin:0;width:32px;min-height:32px;font:700 18px Inter;color:var(--gilt);padding:0}
+.work-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px;position:relative}
+.work-actions:before{
+  content:'';position:absolute;top:-8px;left:0;right:0;height:2px;
+  background:linear-gradient(to right,var(--yield) var(--progress,0%),#080806 var(--progress,0%))
+}
+body #keep-panel #crew .work-actions button{
+  margin:0;min-height:47px;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  font:700 13px Inter;gap:2px;padding:3px
+}
+body #keep-panel #crew [data-hire]:enabled,body #keep-panel #keep-levels [data-open],body #smithy #tech button:enabled,body #smithy #train-skill:enabled,
+body #keep-panel #crew [data-industry]:enabled{
+  background:none;border:0;border-image:var(--lapis);border-radius:0;box-shadow:none;color:#fff2cc;text-shadow:var(--chisel)
+}
+body #keep-panel #crew [data-industry]:enabled{border-image:var(--oak)}
+body #keep-panel #crew button:disabled,body #smithy #tech button:disabled,body #smithy #train-skill:disabled{
+  filter:none;color:#b9b2a6;border:1px solid #554939;background:#14151ac7;box-shadow:inset 0 1px 5px #0006
+}
+body #keep-panel #crew button:disabled .price{opacity:.88}
+body #keep-panel #crew button .price .short{color:#ffa68e}
+#keep-panel #crew-note{margin:9px 0 0;color:#e0d5be;font-size:12px}
+#forecast{border:1px solid #87663c;justify-content:space-between;gap:7px}
+#forecast>span:first-child{font:700 15px var(--serif)}
+#forecast #march-eta{margin-left:6px;color:#ffefc6;font:650 13px Inter}
+
+#keep-panel p,#smithy p{font:500 13px/1.5 Inter;color:#e1dbd1}
+#keep-panel .unlocks span{flex-direction:column;min-width:53px;max-width:78px;text-align:center;gap:3px}
+#forecast{margin:0 var(--pad) 12px}
+#harvest .unstaffed .production small,#harvest .unstaffed .production b{color:#ffa68e}
+
+/* Research and the academy */
+.tech{--glow:#ffb059;display:grid;align-items:center}
+.tech.health{--glow:#7ce3b8}.tech.haste{--glow:#86ccff}
+.tech svg{stroke:var(--glow);stroke-width:3}
+.tech small,#forge-preview small{display:block;margin-top:4px;color:#ccd4d9}
+.tech small{color:var(--glow)}
+#smithy .tech button{margin:0;height:48px;padding:3px 4px 5px}
+#smithy .tech button span{display:flex;align-items:center;justify-content:center;gap:6px}
+#smithy .tech button small{color:inherit;margin-top:2px}
+.levels{display:flex;margin-top:7px}
+.levels i{height:5px;flex:1}
+#forge-preview{display:flex;gap:10px;align-items:center}
+#forge-preview>div:first-child{border:1px solid var(--gold)}
+#forge-preview .art{display:block;width:100%;height:100%}
+#forge-note{font-size:12px;min-height:16px}
+#forge-tabs,.training{display:grid;gap:6px}
+#forge-tabs button,.training button,#skill-grid button{margin:0;min-width:0;white-space:normal}
+#skill-grid{display:grid;gap:6px}
+#skill-grid button{display:flex;align-items:center;gap:7px;padding:4px;text-align:left;background:linear-gradient(120deg,#362e27,#161718);border-color:#68563f;color:#f6e8cd}
+#skill-grid .reserve .art{filter:saturate(.48) brightness(.73)}
+#skill-grid button:is([aria-pressed=true],:hover){border-color:#efbf76;color:#ffe1a9;box-shadow:inset 0 0 0 1px #ac783e;background:linear-gradient(125deg,#725136,#271a10)}
+#skill-grid button[aria-pressed=true] .art{filter:none}
+#skill-grid button div,#skill-picture{position:relative;overflow:hidden;flex:none;width:41px;height:41px;border:1px solid #ac8858}
+#skill-grid .art,#skill-picture .art{position:absolute;inset:-2%}
+#skill-grid span{font:700 12px Inter}
+#skill-grid small{display:block;font-size:10px;font-weight:500;color:#cfbe98;margin-top:3px}
+.skill-heading{display:flex;align-items:center;gap:12px}
+#skill-picture{border-color:var(--spell)}
+#skill-unit{color:#dfd2bc;font:650 12px Inter}
+#skill-name{margin:3px 0 0;font-size:20px;color:var(--spell)}
+#smithy #skill-current,#smithy #skill-next{margin:8px 0 0;line-height:1.42}
+#skill-next{padding-top:7px;border-top:1px solid #f4d0a63b;color:#f1e8d6}
+#skill-next b{color:#fed28b;margin-right:4px}
+.training button{font:700 13px Inter;padding:6px;color:#efdcba}
+#smithy .scope{font:500 12px/1.4 Inter;color:#ccc3b5;margin:9px 0}
+#forge-note:empty{display:none}
+@media(max-width:520px),(max-height:745px){
+ #skill-grid{gap:4px;margin:8px 0}
+ #skill-grid button{gap:4px;padding:3px}
+ #skill-grid button div{width:32px;height:32px}
+ #skill-grid span{font-size:10px;letter-spacing:-.025em}
+ #skill-grid small{font-size:9px}
+ #skill-picture{width:43px;height:43px}
+ #smithy .scope{font-size:11px}
+ #forge-tabs{margin-top:7px}
+ .training button{font-size:12px}
+}
+@media(max-width:380px){#skill-grid button div{width:26px;height:29px}#skill-grid span{font-size:9px}}
+
+
+body #smithy.building{width:min(660px,96vw)}
+body #smithy.building:has(#skill-shop:not([hidden])){width:min(835px,96vw)}
+#smithy #forge-tabs{grid-template-columns:repeat(3,minmax(0,1fr));margin:12px var(--pad) 0;flex:none}
+#smithy #forge-tabs button{font:750 15px var(--serif);min-height:36px}
+#smithy #forge-tabs [aria-pressed=true]{background:none;border:0;border-image:var(--lapis);box-shadow:none}
+#smithy #forge-tabs button:disabled{color:#c4b49f;filter:none;background:#0e1016}
+#smithy #army-shop>p{margin:0 0 10px;text-align:center;font-size:13px;color:#e4d7c0}
+#smithy #tech{display:grid;gap:9px}
+#smithy .tech{
+  grid-template-columns:54px 1fr 122px;gap:16px;margin:0;
+  background:linear-gradient(100deg,color-mix(in srgb,var(--glow) 12%,#0b1019e6),#0a0c14ab 65%),var(--slate)
+}
+#smithy .tech svg{
+  width:52px;height:52px;padding:9px;
+  background:radial-gradient(color-mix(in srgb,var(--glow) 28%,#0c0e13),#090a11 72%);
+  border:2px solid;border-color:#debd82 #94734a #785631 #cb9d61;border-radius:50%;
+  box-shadow:inset 0 0 0 2px #0b0b0e,0 0 0 2px #0d0b0a,0 2px 4px #090808
+}
+#smithy .tech b,#smithy #forge-preview b{font:750 17px var(--serif);color:#ffdf9f;text-shadow:var(--chisel)}
+#smithy .tech small,#smithy #forge-preview small{font:600 13px Inter}
+#smithy .tech .levels{gap:5px;max-width:180px}
+#smithy .levels i{box-shadow:0 0 0 1px #080a0c;transform:none;background:#48505b}
+#smithy .levels .lit{background:var(--glow);box-shadow:0 0 4px var(--glow)}
+body #smithy #tech button{font:700 16px Inter}
+body #smithy #tech button small{font:600 12px Inter}
+#smithy #forge-preview{margin:12px 0 0;justify-content:center}
+#smithy #forge-preview>div:first-child{width:47px;height:47px;flex:none}
+#smithy #forge-note{margin-top:9px;color:#c6f3ac;text-align:center}
+#smithy>form{padding:0 var(--pad) 12px;flex:none}
+#smithy>form button.gold{min-height:41px;margin:0;font-size:15px}
+#smithy #skill-shop{display:grid;grid-template-columns:1fr 1.05fr;gap:12px}
+#smithy #skill-grid{grid-template-columns:repeat(2,minmax(0,1fr));margin:0;align-content:start}
+#smithy #skill-grid button{gap:8px;color:#fbe9c8}
+#smithy #skill-grid button.reserve:not([aria-pressed=true]){color:#cabbac;background:#121318;border-color:#504433;box-shadow:none}
+#smithy #skill-detail{
+  margin:0;padding:17px 16px;display:flex;flex-direction:column;gap:8px;
+  background:linear-gradient(130deg,color-mix(in srgb,var(--spell) 15%,#0b1018),#0c0c13cc),var(--slate)
+}
+#smithy #skill-picture{width:63px;height:63px;box-shadow:0 0 0 2px #14100d,0 0 10px #000}
+#smithy #skill-shop .scope{grid-column:1/-1;text-align:center;margin:0}
+#smithy .training{margin-top:auto;padding-top:10px;grid-template-columns:1fr 1.35fr}
+#smithy #skill-next b{display:block;margin-bottom:3px}
+#smithy #skill-name{font-size:21px;text-shadow:var(--chisel)}
+#smithy #skill-unit{font-size:11px}
+@media(max-width:835px){
+  body dialog.building[id]{--pad:11px;--gap:8px}
+  #keep-layout{gap:13px}
+  .work-head{gap:8px}
+  .site-art{width:48px;height:48px}
+  #keep-panel #keep-levels section,.work-site{padding:9px}
+  #keep-panel .unlocks{gap:5px 9px}
+  #keep-panel .unlocks span{font-size:10px}
+}
+@media(max-width:745px){
+  body.frontier #keep-panel.building,body #smithy.building:has(#skill-shop:not([hidden])){width:min(525px,96vw)}
+  .frontier #keep-layout,#smithy #skill-shop{grid-template-columns:minmax(0,1fr);gap:7px}
+  #smithy #skill-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+  #smithy #skill-grid button{gap:4px;padding:3px}
+  #smithy #skill-detail{padding:11px;gap:1px}
+  #smithy #skill-picture{width:49px;height:49px}
+  #smithy #skill-name{font-size:18px}
+  #smithy #skill-next b{display:inline}
+  #keep-panel #keep-levels section{min-height:0}
+  #keep-panel #keep-levels p{margin:4px 0 6px}
+  #keep-panel .unlocks .art{width:26px;height:26px}
+  #keep-panel .rule-title{height:26px;font-size:16px}
+  #forecast{margin-bottom:7px;flex-wrap:wrap}
+  #keep-panel .unlocks span{min-width:0;max-width:23.5%}
+  #keep-panel .unlocks{gap:7px}
+  #forecast>span:first-child{font-size:13px}
+}
+@media(max-width:560px),(max-height:590px){
+  body dialog.building[id]{padding:10px;--frame-width:19px;--pad:9px;--gap:6px;max-height:96dvh}
+  .building .banner{padding:8px var(--pad);gap:9px}
+  .building .banner:before{mask-image:linear-gradient(90deg,transparent,#0008 50%,#000)}
+  .building .banner .crest{width:43px;height:43px}
+  body dialog.building[id] .banner .eyebrow{font-size:10px;letter-spacing:.06em}
+  body dialog.building[id] .banner h2{font-size:24px}
+  .building .building-content{padding-block:8px}
+  .building .forge-wallet{gap:8px;flex-wrap:wrap;row-gap:3px;font-size:11px;padding-block:6px}
+  .building :is(.gold-stock,.wood-stock) b{font-size:14px}
+  .building :is(.gold-stock,.wood-stock) small{font-size:11px}
+  .building :is(#keep-wave,#forge-wave){font-size:11px}
+  .building #keep-wave:not(:empty){text-align:center;width:100%;padding-top:3px;border-top:1px solid #b8934559}
+  .building .forge-wallet:has(#keep-wave) {justify-content:space-around}
+  #smithy #forge-tabs{margin-top:8px;gap:4px}
+  #smithy #forge-tabs button{font-size:12px;padding:2px;min-height:34px}
+  #smithy #army-shop>p{font-size:12px;margin-bottom:7px}
+  #smithy .tech{grid-template-columns:35px 1fr 74px;gap:8px;padding:10px 7px}
+  #smithy .tech svg{width:35px;height:35px;padding:6px}
+  #smithy .tech b,#smithy #forge-preview b{font-size:13px}
+  #smithy .tech small,#smithy #forge-preview small{font-size:10px}
+  body #smithy #tech button{font-size:13px}
+  body #smithy #tech button small{font-size:10px}
+  #smithy #skill-unit{font-size:10px}
+  #smithy #skill-grid span{overflow-wrap:anywhere}
+  #smithy>form{padding-bottom:7px}
+  .work-head{gap:8px}
+  .route b{font-size:14px}
+  .route small{font-size:11px;line-height:1.32}
+  .ranks{gap:4px;margin-left:5px}
+  .ranks i{height:6px;width:6px}
+  .site-art{width:44px;height:44px}
+  .work-actions{margin-top:10px}
+  .work-actions:before{top:-6px}
+  body #keep-panel #crew .work-actions button{font-size:12px;min-height:42px;gap:1px}
+  #keep-panel #crew-note{margin-top:6px;font-size:11px}
+  #keep-panel #keep-levels p{font-size:11px;margin:3px 0 4px}
+  #keep-panel #keep-levels header{font-size:15px}
+  #keep-panel #keep-levels header>span{font-size:11px}
+  #keep-panel #keep-levels section,.work-site{padding:8px}
+  #keep-panel .price{font-size:12px}
+  body #keep-panel #upgrade-keep{min-height:38px;font-size:13px}
+  body #keep-panel #upgrade-keep small{font-size:11px}
+  #forecast{padding:6px;justify-content:space-around;gap:3px 6px}
+  #forecast>span:first-child,#forecast #march-eta{font-size:11px;margin-left:0}
+  #forecast>span:first-child span{display:none}
+  #forecast :is(.gold-stock,.wood-stock){gap:3px}
+  #forecast :is(.gold-stock,.wood-stock) b{font-size:12px}
+  #forecast :is(.gold-stock,.wood-stock) small{font-size:10px}
+}
+@media(max-width:370px){
+  .site-art{display:none}
+  #keep-panel #keep-levels header>span{gap:3px;padding:3px}
+  #keep-panel .price{gap:7px}
+  #keep-panel .rule-title{font-size:14px}
+  #smithy #skill-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #smithy #forge-tabs button{font-size:11px}
+}
+@media(max-height:420px){
+  .building .banner{padding-block:5px}
+  .building .banner .crest{width:34px;height:34px}
+  body dialog.building[id] .banner .eyebrow{display:none}
+  #smithy>form{display:none}
+}
+@media(prefers-reduced-motion:no-preference){
+  .building[open]{animation:unfurl .16s ease-out}
+  @keyframes unfurl{from{opacity:.25;transform:translateY(6px)}}
+}

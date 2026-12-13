@@ -1,5 +1,5 @@
 import { veteran, validPath, veteranStats, modifyHits } from './veterans.js';
-import { foundKeep, migrateCrew, validKeep, lumberPrice, lumberRefund, manageCrew, gather, output, crewOrder } from './frontier.js';
+import { foundKeep, migrateCrew, validKeep, lumberPrice, lumberRefund, manageCrew, gather, output, crewOrder, beforeMarch, opening, KEEP_WOOD, industryCost } from './frontier.js';
 import { createLedger, validateLedger, fighterRecord, armyInfo, valueOf } from './ledger.js';
 import { planMarch } from './march.js';
 import { SPECIALS, MAX_SKILL, costOf, castSpecial } from './specials.js';
@@ -20,7 +20,7 @@ export const COLORS = ['#59c6ff','#81edc6','#c997ff','#ff6460','#ffaf59','#ff81a
 export const NAMES = ['You','Rowan','Vale','Magnus','Rook','Ash'];
 export const upgrade = p => Math.ceil(price(p.id)*(p.rank===1?.7:1));
 export const spent = valueOf;
-export const refund = (s,p) => Math.floor(spent(p)*(s.status==='preparation'?1:.75));
+export const refund = (s,p) => Math.floor(spent(p)*(beforeMarch(s)?1:.75));
 export const factionOf = (s,i) => s.muster.leaders[i].faction;
 export const side = i => i<3?'player':'enemy';
 function layout(old=false,towerZ=TOWER_Z){
@@ -91,6 +91,9 @@ function setup(s,allies=[],frontier=false) {
     leaders:factions.map(faction=>({faction,gold:300,keep:1,mines:[0,0],forge:newForge(),skills:{},slots:Array(CAPACITY).fill(null),sent:0,plan:0,aiAt:0}))};
   if(frontier){
     s.muster.frontier=true;
+    // The first 35 seconds are a live gathering and formation phase.
+    s.muster.timedStart=true;
+    s.status='playing';
     s.muster.leaders.forEach(foundKeep);
   }
   s.structures=layout();
@@ -193,15 +196,23 @@ function validate(s) {
   }
   check(m?.version===8 && int(m.seed,0xffffffff) && int(m.tick,1000000) && m.tick/10===s.time);
   check(m.frontier===undefined||m.frontier===true);
+  check(m.timedStart===undefined||m.frontier&&m.timedStart===true);
+  // Old saves waiting for a manual start enter the new opening. Matches
+  // already in progress keep the original wave 1 at t=0 and its rotation.
+  if(m.frontier&&s.status==='preparation'){
+    check(m.tick===0&&m.timedStart===undefined);
+    m.timedStart=true;s.status='playing';s.paused=false;
+  }
   check(FACTION.includes(s.faction)&&FACTION.includes(s.enemyFaction)&&!s.roster.length&&!s.enemyRoster.length);
-  check(s.wave===(s.status==='preparation'?0:Math.floor(m.tick/WAVE)+1));
+  check(s.wave===(s.status==='preparation'?0:Math.floor(m.tick/WAVE)+(m.timedStart?0:1)));
+  if(opening(s))check(s.status==='playing'&&!s.paused&&!s.units.length);
   check(Array.isArray(m.leaders)&&m.leaders.length===6&&Array.isArray(m.log)&&m.log.length<=25000);
   check(Array.isArray(m.picks)&&m.picks.length===2&&m.picks.every(f=>f===''||FACTION.includes(f)));
   for(const [i,l] of m.leaders.entries()){
     check(FACTION.includes(l.faction) && (i%3!==0||l.faction===(i===0?s.faction:s.enemyFaction)));
     check(int(l.keep,3)&&l.keep>=1&&Array.isArray(l.mines)&&l.mines.length===2&&l.mines.every(v=>int(v,2)));
     if(m.frontier)migrateCrew(l,m.tick);
-    check(m.frontier?validKeep(l,m.tick):l.peasants===undefined&&l.lumber===undefined);
+    check(m.frontier?validKeep(l,m.tick):l.peasants===undefined&&l.lumber===undefined&&l.industry===undefined);
     check(l.skills && typeof l.skills==='object' && !Array.isArray(l.skills));
     for(const [id,tier] of Object.entries(l.skills))check(TROOPS[l.faction].some(t=>t.id===id)&&int(tier,MAX_SKILL));
     check(l.forge && !Array.isArray(l.forge) && TECH.every(t=>int(l.forge[t.id],COSTS.length)));
@@ -243,10 +254,26 @@ function attach({state:s,spawn,teamLimit}) {
       ledger.rows[i].spent=Math.max(0,ledger.rows[i].spent+cost);
       updateFunds();
     };
+    if(type==='industry'&&m.frontier){
+      const {job}=cmd,cost=industryCost(leader,job);
+      if(!cost)return no('Choose a mine or sawmill with upgrades available.');
+      const rank=leader.industry[job]+1;
+      if(rank>leader.keep)return no('Requires '+keepName(rank)+'.');
+      if(cost.gold>leader.gold)return no('Need '+(cost.gold-leader.gold)+' more gold.');
+      if(cost.lumber>leader.lumber)return no('Need '+(cost.lumber-leader.lumber)+' more lumber.');
+      leader.lumber-=cost.lumber;
+      pay(cost.gold);leader.industry[job]=rank;
+      return success((job==='gold'?'Mine':'Sawmill')+' upgraded to rank '+rank);
+    }
     if(type==='keep'){
       const cost=KEEP_COST[leader.keep];
       if(!cost)return no('Keep already at maximum tier.');
       if(cost>leader.gold)return no('Need '+(cost-leader.gold)+' more gold.');
+      if(m.frontier){
+        const wood=KEEP_WOOD[leader.keep];
+        if(wood>leader.lumber)return no('Need '+(wood-leader.lumber)+' more lumber.');
+        leader.lumber-=wood;
+      }
       pay(cost);leader.keep++;
       return success(keepName(leader.keep)+' complete · '+(leader.keep===2?'Armory':'Academy')+' opened');
     }
@@ -272,7 +299,7 @@ function attach({state:s,spawn,teamLimit}) {
       return success(tech.name+' '+(tier+1)+' ready for your next wave');
     }
     if(m.frontier&&['hire','assign','refundPeasant'].includes(type)){
-      return manageCrew(leader,cmd,s.status==='preparation',pay);
+      return manageCrew(leader,cmd,opening(s),pay);
     }
     if(type==='mine'){
       if(m.frontier)return no('Assign a peasant to gather gold.');
@@ -458,12 +485,13 @@ function attach({state:s,spawn,teamLimit}) {
     if(!cmd||typeof cmd.type!=='string')return no('Choose an order.');
     let result;
     if(cmd.type==='start'){
+      if(m.frontier)return no('Frontier waves march automatically.');
       if(s.status!=='preparation'||!leaders[0].slots.some(Boolean))return no('Place a troop before starting.');
       s.status='playing'; deploy();result=success('The battle begins');
     }else result=act(0,cmd);
     if(result.ok){
       const entry={tick:m.tick,type:cmd.type};
-      const fields={keep:[],hire:['job'],assign:['job'],refundPeasant:[],skill:['id'],forge:['tech'],mine:['site'],move:['slot','to'],recruit:['slot','id'],sell:['slot'],upgrade:['slot'],start:[]};
+      const fields={keep:[],industry:['job'],hire:['job'],assign:['job'],refundPeasant:[],skill:['id'],forge:['tech'],mine:['site'],move:['slot','to'],recruit:['slot','id'],sell:['slot'],upgrade:['slot'],start:[]};
       for(const key of fields[cmd.type])entry[key]=cmd[key];
       if(cmd.type==='upgrade'&&cmd.branch)entry.branch=cmd.branch;
       if(cmd.type==='move'||cmd.type==='recruit')setPoint(entry,cmd.point);
@@ -492,7 +520,7 @@ function attach({state:s,spawn,teamLimit}) {
     }
     if(m.tick%WAVE===0)deploy();
   }
-  if(s.status==='preparation' && !leaders[1].slots.some(Boolean)){
+  if(beforeMarch(s)&&m.tick===0&&!leaders[1].slots.some(Boolean)){
     for(let i=1;i<6;i++){think(i);think(i);}
   }
   function onSummon(u,caster){
@@ -537,7 +565,8 @@ function ownsUnit(s,team,faction,commander){
 const rules={factions:FACTION,units:UNIT_MAP,setup,ownsUnit,attach,validate,limitX:KEEP_X+5,field:FIELD,
   layout:s=>s.muster?.version===2?null:layout(s.muster?.version<5,s.muster?.version<8?7:TOWER_Z)};
 function wrap(game){
-  const {state,command,update,serialize,togglePause,setSpeed,drainAudioEvents}=game;
+  const {state,command,update,serialize,setSpeed,drainAudioEvents}=game;
+  const togglePause=()=>opening(state)?no('The first wave is on a fixed timer.'):game.togglePause();
   return {state,command,update,serialize,togglePause,setSpeed,drainAudioEvents};
 }
 export function teams({faction='alliance',difficulty='normal',seed=42,allies=[],frontier=false}={}){
