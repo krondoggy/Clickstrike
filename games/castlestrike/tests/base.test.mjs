@@ -48,7 +48,7 @@ test('Each faction buys two keep tiers, opening the Armory then Academy only for
   for(const faction of FACTION){
     const g=funded(faction),s=g.state,[l,...others]=s.muster.leaders,before=structuredClone(others);
     const byTier=tier=>TROOPS[faction].filter(d=>unlock(d)===tier);
-    assert.deepEqual([1,2,3].map(n=>byTier(n).length),[4,3,2]);
+    assert.deepEqual([1,2,3].map(n=>byTier(n).length),[4,4,2]);
     const id=byTier(1)[0].id;
     assert.ok(order(g,'recruit',{slot:47,id}));
     const tech={tech:'power'};
@@ -62,7 +62,7 @@ test('Each faction buys two keep tiers, opening the Armory then Academy only for
     const gold=s.gold;
     assert.ok(order(g,'keep'));assert.equal(s.gold,gold-540);assert.equal(l.keep,3);
     assert.ok(!order(g,'keep'));assert.ok(order(g,'skill',{id}));
-    for(const [j,d] of byTier(3).entries())assert.ok(order(g,'recruit',{id:d.id,slot:j+3}));
+    for(const [j,d] of byTier(3).entries())assert.ok(order(g,'recruit',{id:d.id,slot:j+byTier(2).length}));
     assert.deepEqual(others,before);
     assert.equal(resume(g.serialize()).serialize(),g.serialize());
     const replay=funded(faction);

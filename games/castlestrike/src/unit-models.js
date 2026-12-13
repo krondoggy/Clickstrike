@@ -1,3 +1,5 @@
+import { EXPANSION } from './recruits.js';
+import { livery, sculpt } from './recruit-models.js';
 import * as THREE from '../vendor/three.module.js';
 import { part as put, bake } from './model-parts.js';
 import { addMount, addFlyer, addCrawler, addSiege } from './unit-beasts.js';
@@ -271,18 +273,25 @@ function infantry(id,add,c) {
 }
 
 function buildTemplate(model,team) {
-  const chunks=[],colors=palette(model,team);
+  const recruit=EXPANSION[model];
+  const rig=recruit?.rig||model;
+  const chunks=[],colors=palette(rig,team);
+  if(recruit)livery(recruit,colors);
   function add(name,parent,x=0,y=0,z=0){
     const parts=[];
     chunks.push({name,parent,parts,offset:[x,y,z]});
     return parts;
   }
   let spec;
-  if(['gryphon','frostwyrm','wyvern'].includes(model))spec=addFlyer(model,add,colors);
-  else if(['ballista','demolisher','graveengine','catapult'].includes(model))spec=addSiege(model,add,colors);
-  else if(model==='cryptfiend')spec=addCrawler(add,colors);
-  else spec=infantry(model,add,colors);
-  return {...spec,chunks:chunks.map(({parts,...chunk})=>({...chunk,geometry:bake(parts)}))};
+  if(model==='nightcat'||model==='briarhide'){
+    addMount(rig,add,colors);
+    spec={type:'beast',scale:model==='nightcat'?.96:1.22,height:2.75};
+  }else if(['gryphon','frostwyrm','wyvern'].includes(rig))spec=addFlyer(rig,add,colors);
+  else if(['ballista','demolisher','graveengine','catapult'].includes(rig))spec=addSiege(rig,add,colors);
+  else if(rig==='cryptfiend')spec=addCrawler(add,colors);
+  else spec=infantry(rig,add,colors);
+  if(recruit)sculpt(recruit,chunks,colors,spec);
+  return {...spec,rig,chunks:chunks.map(({parts,...chunk})=>({...chunk,geometry:bake(parts)}))};
 }
 
 export function createUnitModel(model,team='player'){

@@ -1,3 +1,4 @@
+import { EXPANSION } from '../src/recruits.js';
 // Original one-shots. Bake each whole phrase into one voice so a volley of
 // overlapping spells still leaves room for impact and casualty recordings.
 const tracks={
@@ -62,7 +63,26 @@ export function signatureBuffer(context,id){
     const start=at+rand()**1.65*len,pitch=f*(.31+.78*rand());
     sound(start,.019+rand()*.09,pitch,pitch*.47,.18+rand()*.32,i%3?'wind':'tone');
   }};
-  tracks[id]({wind,growl,hit,metal,pluck,bell,spray});
+  const d=EXPANSION[id];
+  if(d){
+    const n=d.index, pitch=196*2**((n%13)/12), beat=.055+(n%5)*.011;
+    if(d.faction==='grove'){
+      wind(0,.49,490,2460);pluck(.024,pitch);bell(beat*2,pitch*1.5,.6);
+    }else if(d.faction==='storm'){
+      spray(0,32,.26,4800);wind(.027,.45,5700,124);hit(.1,pitch*.32);
+    }else if(d.faction==='oath'){
+      bell(0,pitch);bell(beat,pitch*1.5);metal(beat*2,pitch*2,.5);
+    }else if(id==='engineer'){metal(0,751);spray(.05,19,.17,5160);pluck(.23,466);}
+    else if(id==='drummer'){for(let i=0;i<5;i++)hit(i*.09,i%3?110:78);}
+    else{growl(0,.63,215,65);wind(.14,.22,470,3910);metal(.28,935);}
+    if(d.role==='siege'){hit(0,63);hit(.19,90);wind(.08,.61,1950,103);}
+    else if(d.role==='cavalry'||id==='briarhide')growl(.07,.39,pitch*.8,pitch*.33);
+    else if(d.role==='frontline')hit(beat,pitch*.47);
+    else if(d.role==='ranged')pluck(beat*3,pitch*2.1);
+    else if(d.hero)for(let j=0;j<4;j++)bell(.12+j*beat,pitch*(1+j*.5));
+    else if(d.role==='flying')wind(.09,.41,3510,720);
+    else bell(.26,pitch*2.5);
+  }else tracks[id]({wind,growl,hit,metal,pluck,bell,spray});
   // Two quiet early reflections, normalized with the direct sound.
   for(let j=out.length-1;j>=0;j--)out[j]+=(out[j-853]||0)*.15+(out[j-2139]||0)*.087;
   let peak=.001;

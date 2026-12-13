@@ -1,3 +1,4 @@
+import { EXPANSION } from '../src/recruits.js';
 // In seconds relative to the release tick. The pose sits on the existing
 // articulated rig, so walking, recoil and turns keep their simulation clock.
 const { PI, sin, max, min }=Math;
@@ -8,7 +9,32 @@ export function specialPose(model,t){
   const w=ease((t+.4)/.29)*(1-ease((t+.11)/.14)); // gather
   const k=ease((t+.11)/.14)*(1-ease((t-.07)/.49)); // contact and recoil
   const a=sin(PI*(t+.4)/1.04),spin=ease((t+.22)/.56);
-  const b=l.body;
+  const b=l.body||l.horse;
+  const d=EXPANSION[id];
+  if(d){
+    const power=d.hero?1.38:1, swing=(d.index%5-2)*.14, lift=.18+.016*d.index;
+    b.rotation.z+=swing*a;
+    if(l.wingL){
+      const beat=sin(PI*spin);
+      l.wingL.rotation.z-=beat*.86;l.wingR.rotation.z+=beat*.86;
+      b.position.y+=power*w-k*lift;b.rotation.x+=k*.62;
+    }else if(l.weapon){
+      l.weapon.position.y+=w*lift;l.weapon.rotation.x-=k*(id==='belfry'?.51:.93);
+      b.position.z-=k*lift;
+    }else if(l.horse&&!l.armR){
+      l.horse.rotation.x-=w*lift;l.horse.position.y+=a*lift;
+      l.beast.position.z+=k*.59;l.beast.rotation.x+=k*.44;
+    }else if(d.role==='support'||d.role==='magic'){
+      l.armL.rotation.x-=a*(1+lift);l.armR.rotation.x-=w*1.85+k;
+      b.position.y+=w*lift;b.rotation.y+=k*lift;
+      if(l.head)l.head.rotation.x+=.28*(k-w);
+    }else{
+      b.rotation.y+=power*(w*.64-k*.71);b.position.z+=power*k*lift;
+      l.armR.rotation.x+=w*.68-k*(1+lift);l.armL.rotation.x-=a*lift;
+      if(l.horse)l.horse.rotation.x-=.37*w;
+    }
+    return;
+  }
   if(l.spark){l.spark.visible=true;l.spark.scale.setScalar(1+w*.8+k);}
   switch(id){
     case 'footman': // Brace, then lead with the shield shoulder.

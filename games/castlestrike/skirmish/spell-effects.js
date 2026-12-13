@@ -1,3 +1,4 @@
+import { EXPANSION } from '../src/recruits.js';
 import { SPECIALS } from './specials.js';
 
 const tau=Math.PI*2;
@@ -73,6 +74,27 @@ export function paintCast(c,spell,age,scale,project,reduced=false){
   }
   if(reduced){arc(q,.91,.55);c.restore();return;}
   flare(q,1.14*(1-u)+.32);
+  const unit=EXPANSION[id];
+  if(unit){
+    const n=unit.index, size=unit.hero?1.45:1;
+    for(const a of foes){
+      if(unit.faction==='storm'){
+        bolt(at(a,.56*side,-3.2),a);bolt(p,a);burst(a,5+n%5,1.43,t);
+      }else if(unit.faction==='grove'){
+        beam(p,a,1,1);dots(a,6+n%4,1.32);arc(a,1.2*t,.42);
+        for(let j=-1;j<=1;j++)path([at(a,j*.77,.33),at(a,j*.43,-.52*t),at(a,j*.87,-1.38*t)]);
+      }else if(unit.faction==='oath'){
+        beam(at(a,0,-3.4),a,2);burst(a,8+n%3,1.86,t);arc(a,size*t,.49);
+      }else if(id==='engineer'){beam(p,a,2,.8);burst(a,11,1.4);}
+      else{slash(a,-1.22);arc(a,1.31,.84,t*5,4.4);}
+    }
+    for(const a of friends){
+      if(unit.faction==='oath')ward(a);
+      if(unit.faction==='grove')dots(a,8,1.31);
+      beam(p,a,1,1.33);arc(a,t*1.21,.58,u*6,4.8);
+    }
+    if(id==='drummer'||unit.role==='siege'||unit.hero)for(let j=1;j<=3;j++)arc(p,size*t*j,.5);
+  }
   switch(id){
     case 'footman':arc(q,.28+1.1*t);burst(q,8,1.7);break;
     case 'archer':foes.forEach(a=>beam(p,a,foes.length===1?3:1,.54));break;

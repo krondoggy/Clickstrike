@@ -4,21 +4,21 @@
 
 ## Formations and bases
 
-Your board sits behind the shared castle. Arrange up to 48 units in eight files, six ranks deep. The gold edge on the right marches first. Drag or tap two squares to move or swap units. Open **My base** to focus on the buildings behind your board. Select **Formation** to return.
+Your board sits behind the shared castle. Arrange up to 48 units in eight files, six ranks deep. The gold edge on the right marches first. All troops in a wave share a marching pace. They break ranks to fight, then survivors regroup when their path clears. Drag or tap two squares to move or swap units. Open **My base** to focus on the buildings behind your board. Select **Formation** to return.
 
 Each commander buys their own mines and keep tiers. Select the keep or press **K** to preview the next tier and its recruits. Selecting a locked card also opens that preview. A keep purchase immediately opens its building. Only the team's shared castle counts toward victory.
 
 | Tier | Cost | New recruits | Training |
 | --- | ---: | --- | --- |
 | Keep I | Starting tier | Four core units | Base specials and individual promotions |
-| Keep II | 320 gold | Three advanced units | Armory for damage, health and attack speed |
+| Keep II | 320 gold | Four advanced units | Armory for damage, health and attack speed |
 | Keep III | 540 gold | Flyer and hero | Academy for special upgrades |
 
 ## Reading the battle
 
 The camera follows the opening march and frames both front lines when they meet. Tap or drag along the narrow lane map to jump to a fight. The small towers show which defenses still stand. Select **Follow** to return to automatic tracking. The bronze bridge emblem fills blue or red as control shifts. Only owning the crossing earns the existing four-gold bonus. Fire and smoke mark heavily damaged defenses.
 
-In formation view, choose a recruit to preview placement bonuses. A shield marks Sunwall protection and orange chevrons show Pack Hunt. Purple hearts mark units that would start within Soul Harvest range. Battle movement can change that distance. **Repeat** or holding Shift leaves the same troop selected after purchase while you can afford more. Card badges show how many copies you have in formation.
+In formation view, choose a recruit to preview placement bonuses. A shield marks Sunwall protection and orange chevrons show Pack Hunt. Purple hearts show Soul Harvest range at launch. Green hearts indicate Wild Bloom range and gold shields indicate Last Vow range. Battle movement can change that distance. **Repeat** or holding Shift leaves the same troop selected after purchase while you can afford more. Card badges show how many copies you have in formation.
 
 During combat, open **Scout** to review an enemy commander's last wave. Select a troop for its abilities and counters. The suggested response uses your own faction and unlocked units. Selecting it takes you to the board. You spend gold when you place the troop. Existing saves collect reports starting with the next deployment.
 
@@ -28,19 +28,24 @@ Turn off **Combat text** in Battle effects to hide damage, healing and special n
 
 Every recruited troop has a special in addition to its normal attacks and faction traits. It casts automatically after the first attack, then again when its cooldown ends and it has a target in range. Siege specials can hit buildings. Summoned guards cannot cast.
 
-At Keep III, select a deployed square in camp and press **G** to train that unit. You can also open the **Academy** to browse all nine specialties. **Preview** opens the model and plays the cast. Closing the guide returns you to the Academy.
+At Keep III, select a deployed square in camp and press **G** to train that unit. You can also open the **Academy** to browse all ten specialties. **Preview** opens the model and plays the cast. Closing the guide returns you to the Academy.
 
 A unit begins with its base skill. Three upgrades increase its power, with a higher gold cost each time. Training belongs to your commander for this match, follows the unit type even if you dismiss it, and applies to every copy you deploy from your next wave onward. For example, 100 gold raises every future Sun Guard's Shieldbreaker from 29 to 43 base damage. Troops already fighting keep their original stats. Each AI commander trains independently. The **Armory** offers six levels each of health, damage and attack speed.
 
 ## Choose an army
 
-**Auto** fills the two allied slots with the other factions. You can choose Rowan’s and Vale’s factions yourself, including duplicates. The enemy rotates through all three factions. **Unit guide** shows all 27 cards before play. During a match, tap **Units** to browse them without spending gold. **View counter** takes you to a unit that can exploit the selected troop’s weakness.
+**Auto** puts all six factions in play, one for each commander. You can choose either or both allies yourself, including duplicates. Automatic picks draw from the remaining armies. **Unit guide** shows all 60 cards before play. During a match, tap **Units** to browse them without spending gold. **View counter** takes you to a unit that can exploit the selected troop’s weakness.
 
 | Faction | What changes in battle | Opening formation for 300 gold |
 | --- | --- | --- |
 | Sunward | Sunwall shields ranged, magic, support and siege troops behind infantry in the same row. Each shield absorbs up to 70 damage in 41 seconds. | Put a Sun Guard in front of a Skylark and a Pikeguard in the next row. |
 | Cinderclan | Pack Hunt grants 15% faster attacks to every member of a top or bottom row with at least two troops. | Put two Ashfangs ahead of a Dartling in one outer row. |
 | Veilbound | Soul Harvest heals allies within 6 meters for 32 HP on a permanent death. Summons and the first Boneguard revival do not trigger a heal. | Place a Boneguard ahead of a Soulbinder. The summons buy time for the next wave. |
+| Briarwild | Wild Bloom heals the most wounded ally within 6 meters for 30 HP after each special. | Place an Oakheart in front of a Druid. The Druid can clear poison while the Oakheart holds enemies in place. |
+| Stormkin | Conduction arcs offensive specials to one additional enemy within 4 meters of the target for 22 magic damage. | Put a Shaman behind a Crag guard. Aim for the busiest row to hit clustered enemies. |
+| Oathbound | Last Vow gives the two most wounded allies within 5 meters of a fallen troop a 50 HP shield for 5 seconds. | Place a Vigil beside a Paladin to keep the front rank alive. |
+
+At Keep II, the tenth card gives every faction a specialist. Sunward gets the Engineer, Cinderclan the Drummer and Veilbound the Reaper. Briarwild gets the Sporecap, Stormkin the Raincaller and Oathbound the Inquisitor.
 
 ## Inspect a 3D unit
 
@@ -93,7 +98,7 @@ You earn 40 gold every ten seconds and another four when you control the crossin
 - Run `npm run build:castle` to create `dist/Castle-Strike.html` and `dist/Castle-Strike-Duel.html`. Each is independently playable offline. Keep both in one folder to use the mode links. Art, fonts, sound effects, game code and credits are embedded.
 - Continue in the same browser at the same location. The game saves after orders, during battle and on leaving the page. Existing 3v3 saves retain their troops, funds and purchases. Each captain inherits the old team mines. The game assigns the keep tier needed for previously recruited units and paid research. Older teams keep their previous faction for all three commanders. Start a fresh game to mix factions. Finishing a match clears only that mode's save.
 - `npm test` runs the simulation suite. `npm run test:skirmish` builds and checks both offline games in Chrome. Install Playwright with `npm install --no-save playwright` or point `PLAYWRIGHT_MODULE` to its entry module. Set `BROWSER_EXECUTABLE` for a specific Chromium executable.
-- In 3v3, `armies.js` defines faction traits and troop profiles. `cards.js` renders the recruitment cards and unit guide. `lineup.js` handles the rules, AI and recorded commands. `war.js`, `theatre.js` and `score.js` handle input, rendering and audio. The shared engine advances in 100 ms steps. The 3v3 save key is `castle-strike-teams-v1`. Games run locally with one human player.
+- In 3v3, `armies.js` defines faction traits and troop profiles. The additional troops share data in `src/recruits.js` with the renderer. `cards.js` renders the recruitment cards and unit guide. `lineup.js` handles the rules, AI and recorded commands. `war.js`, `theatre.js` and `score.js` handle input, rendering and audio. The shared engine advances in 100 ms steps. The 3v3 save key is `castle-strike-teams-v1`. Games run locally with one human player.
 
 ## 1v1 Manual March
 

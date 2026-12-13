@@ -33,7 +33,7 @@ export function createDisplay(dialog,canvas,buttons,listen){
     if(flying)figure.position.y-=2.64;
     // Leave room for the whole cast, including a raised staff or wingtip.
     const pitch=flying?.218:siege||type==='spider'?.354:.205;
-    const {caster,model}=figure.userData;
+    const {caster,rig:model}=figure.userData;
     const tall=action==='attack'||special;
     const framing=flying?6.57:riding?5.07:siege?(model==='ballista'?3.91:5.55):
       type==='spider'?3.97:type==='ghost'?4.489:caster?(tall?4.997:4.121):
@@ -54,7 +54,7 @@ export function createDisplay(dialog,canvas,buttons,listen){
     if(special&&phase>=0&&phase<.86){
       const source={x:width*.5,y:canvas.height*.55},d=Math.sin(angle)<0?-1:1;
       const target={x:source.x+d*width*.28,y:source.y+canvas.height*.09};
-      const aid=['priest','shaman','paladin'].includes(card.id);
+      const aid=['priest','shaman','paladin','rain','druid','abbess','seraph','drummer','vigil'].includes(card.id);
       paintCast(canvas.getContext('2d'),{unitId:card.id,tier:1,source,
         targets:aid?[]:[target],allies:[source]},phase,Math.min(width*.098,canvas.height*.14),p=>p);
     }

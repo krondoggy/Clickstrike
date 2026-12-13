@@ -1,12 +1,12 @@
 import { canvasFigures } from './figure-view.js';
 import * as THREE from '../vendor/three.module.js';
-import { UNITS, SPELLS } from './data.js';
+import { UNIT_MAP, SPELLS } from './data.js';
 import { createUnitModel, animateUnit, geometry } from './unit-models.js';
 import { createWorld, makeCastle, animateFlags } from './world-model.js';
 import { BattleMotion, ease, bridgeHeight } from './render-motion.js';
 import { createCombatEffect, updateCombatEffect, disposeCombatEffect, StatusMarkers, drawFallbackStatuses, effectKind } from './combat-effects.js';
 
-const UNIT = new Map(UNITS.map(unit => [unit.id, unit]));
+const UNIT = new Map(Object.entries(UNIT_MAP));
 const TEAM = { player: '#62bfe2', enemy: '#e76759' };
 const MAX_VISIBLE = 512;
 const clamp = (v, min, max) => Math.max(min, Math.min(max, v));

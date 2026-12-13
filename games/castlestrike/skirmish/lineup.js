@@ -3,7 +3,7 @@ import { SPECIALS, MAX_SKILL, costOf, castSpecial } from './specials.js';
 import { createGame, restoreGame } from '../src/engine.js';
 import { COSTS, TECH, newForge, forgeLevel, nextResearch } from './forge.js';
 import { UNIT_MAP } from '../src/data.js';
-import { FACTION, TROOPS, SHIELD_SECONDS, front, price, unlock, covered, pack, profile, HARVEST } from './armies.js';
+import { FACTION, TROOPS, SHIELD_SECONDS, front, price, unlock, covered, pack, profile, HARVEST, VOW } from './armies.js';
 export { FACTION, TROOPS, SHIELD_SECONDS, front, price, unlock, covered } from './armies.js';
 
 export const KEY = 'castle-strike-teams-v1';
@@ -45,13 +45,18 @@ const success = message => ({ok:true,message});
 const no = message => ({ok:false,message});
 
 export function factionsFor(faction,seed,allies=[]){
-  const index=FACTION.indexOf(faction);
-  const offset=seed%2?2:1;
-  const pick=n=>FACTION[(index+n)%3];
-  // Auto picks complete the trio. Explicit picks can repeat a faction.
-  const remaining=[pick(1),pick(2)].filter(f=>!allies.slice(0,2).includes(f));
-  const friendly=[0,1].map(i=>FACTION.includes(allies[i])?allies[i]:remaining.shift());
-  return [faction,...friendly,pick(offset),pick(offset+1),pick(offset+2)];
+  // A seeded draw without replacement for all auto slots. A manual ally
+  // may duplicate another commander. Preserve captain order on rematches.
+  const pool=FACTION.filter(f=>f!==faction&&!allies.slice(0,2).includes(f));
+  let roll=seed>>>0;
+  const pick=()=>{
+    const index=roll%pool.length;
+    // Use the next digit in the shrinking pool, so all 5! orders are possible.
+    roll=Math.floor(roll/pool.length);
+    return pool.splice(index,1)[0];
+  };
+  const friendly=[0,1].map(i=>FACTION.includes(allies[i])?allies[i]:pick());
+  return [faction,...friendly,pick(),pick(),pick()];
 }
 function setup(s,allies=[]) {
   if(!FACTION.includes(s.faction)) throw Error('Choose a team faction.');
@@ -302,15 +307,22 @@ function attach({state:s,spawn,teamLimit}) {
       if(promote()){l.plan++;return;}
       if(full)return;
     }
-    const plan=f==='alliance'?
-      [0,1,north?2:3,4,6,0,5,shift===1?7:1,2,6,8,3,0,4,1]:
-      f==='horde'?[0,1,north?4:2,3,5,0,4,shift===1?7:1,6,5,8,2,0,3,1]:
-      [1,2,0,3,6,4,5,shift===1?7:2,1,6,8,0,3,2,4];
+    // Preserve a slot for the Keep II specialist before buying flyers
+    // and heroes. Even the last commander reaches Keep III by troop 11.
+    const plans={
+      alliance:[0,1,north?2:3,4,6,0,9,5,2,6,8,7,0,4,3],
+      horde:[0,1,north?4:2,3,5,0,4,9,6,5,8,7,0,3,2],
+      undead:[1,2,0,3,6,4,9,5,1,6,8,7,3,2,0],
+      grove:[0,1,3,2,4,5,6,9,4,3,8,7,2,5,1],
+      storm:[0,1,3,2,5,4,6,9,0,3,8,7,1,5,2],
+      oath:[0,1,3,2,4,5,9,6,0,3,8,7,1,4,2],
+    };
+    const plan=plans[f];
     let def=troops[plan[count%plan.length]];
-    if(!easy&&count>=2&&count%3===2){
+    if(!easy&&count>=2&&count%3===2&&def.role!=='flying'){
       if(opposing.some(u=>UNIT_MAP[u.unitId].role==='flying'))def=troops[f==='undead'?2:1];
-      else if(opposing.some(u=>UNIT_MAP[u.unitId].role==='cavalry'))def=troops[f==='alliance'?2:f==='horde'?4:1];
-      else if(opposing.filter(u=>u.range>4).length>=2)def=troops[f==='alliance'?3:f==='horde'?2:5];
+      else if(opposing.some(u=>UNIT_MAP[u.unitId].role==='cavalry'))def=troops[f==='alliance'?2:f==='horde'?4:f==='grove'?0:f==='storm'?3:f==='oath'?3:1];
+      else if(opposing.filter(u=>u.range>4).length>=2)def=troops[f==='alliance'?3:f==='horde'||f==='grove'||f==='storm'?2:5];
     }
     if(unlock(def)>l.keep||(def.hero&&l.slots.some(p=>p&&UNIT_MAP[p.id].hero)))def=troops[count%2];
     const rows=f==='horde'?[0,FILES-1,1,FILES-2,2,5,3,4]:[3,4,2,5,1,6,0,7];
@@ -387,6 +399,14 @@ function attach({state:s,spawn,teamLimit}) {
     Object.assign(u,{commander,slot,rankZ,formed:false,rank:1,specialLevel:0,specialReady:0,castAt:0});
   }
   function onDeath(u,nearby,healGroup){
+    if(UNIT_MAP[u.unitId].faction==='oath'){
+      const allies=nearby(u,u.team,VOW.radius).sort((a,b)=>a.hp/a.maxHp-b.hp/b.maxHp||a.id.localeCompare(b.id));
+      for(const ally of allies.slice(0,2)){
+        if(ally.shield>VOW.shield)continue;
+        ally.shield=VOW.shield;ally.escortUntil=s.time+VOW.seconds;
+        ally.shieldSource={id:u.id,team:u.team};
+      }
+    }
     if(UNIT_MAP[u.unitId].faction==='undead'){
       healGroup(u,nearby(u,u.team,HARVEST.radius),HARVEST.heal);
     }
@@ -406,7 +426,7 @@ function ownsUnit(s,team,faction,commander){
   if(commander===undefined)return leaders.some((l,i)=>side(i)===team&&l?.faction===faction);
   return side(commander)===team&&leaders[commander]?.faction===faction;
 }
-const rules={setup,ownsUnit,attach,validate,limitX:KEEP_X+5,layout:s=>s.muster?.version===2?null:layout(s.muster?.version<5)};
+const rules={factions:FACTION,units:UNIT_MAP,setup,ownsUnit,attach,validate,limitX:KEEP_X+5,layout:s=>s.muster?.version===2?null:layout(s.muster?.version<5)};
 function wrap(game){
   const {state,command,update,serialize,togglePause,setSpeed,drainAudioEvents}=game;
   return {state,command,update,serialize,togglePause,setSpeed,drainAudioEvents};

@@ -55,8 +55,8 @@ function encounter(id,level){
 }
 
 test('Every recruit casts its own automatic special and training improves the actual result',()=>{
-  assert.equal(Object.keys(SPECIALS).length,27);
-  assert.equal(new Set(ids.map(id=>SPECIALS[id].name)).size,27);
+  assert.equal(Object.keys(SPECIALS).length,60);
+  assert.equal(new Set(ids.map(id=>SPECIALS[id].name)).size,60);
   for(const id of ids){
     assert.equal(new Set([0,1,2,3].map(n=>skillText(id,n))).size,4);
     const base=encounter(id,0),trained=encounter(id,3);
@@ -108,7 +108,7 @@ test('Army forge saves migrate with purchases intact and malformed skill data is
   }
 });
 
-test('27 unique sound phrases and individual articulated special poses',()=>{
+test('60 unique sound phrases and individual articulated special poses',()=>{
   const pcm=new Set(),poses=new Set();
   const ctx={createBuffer:(_,n)=>{const a=new Float32Array(n);return {getChannelData:()=>a};}};
   for(const id of ids){
@@ -128,6 +128,6 @@ test('27 unique sound phrases and individual articulated special poses',()=>{
     assert.ok(data.flat().some(v=>v!==0),id);
     poses.add(JSON.stringify(data));
   }
-  assert.equal(pcm.size,27);
-  assert.equal(poses.size,27);
+  assert.equal(pcm.size,60);
+  assert.equal(poses.size,60);
 });

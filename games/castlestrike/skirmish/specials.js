@@ -1,9 +1,114 @@
-import { CARDS } from './armies.js';
+import { BLOOM, CARDS } from './armies.js';
 
 // Each entry describes a SECOND ability. The original traits, attacks,
 // summons and control immunity continue to use the engine's normal rules.
 const skill=(name,color,seconds,base,step,describe,cast)=>({name,color,seconds,base,step,describe,cast});
 export const SPECIALS={
+  oak:skill('Root prison','#93de62',9,34,15,
+    n=>'Root up to 3 nearby ground foes for 1.4s and deal '+n+' damage.',
+    ({circle,hit},n)=>circle(3.6,3).forEach(t=>hit(t,n,'magic',1.4,'root'))),
+  dryad:skill('Briar dart','#d4f581',7,39,18,
+    n=>'Strike for '+n+' and slow by 45% for 3s. Double damage against flyers.',
+    ({target:t,hit,status},n)=>{hit(t,air(t)?2*n:n,'piercing');status(t,'slows',.45,3);}),
+  nightcat:skill('Night pounce','#77ffcf',7,53,24,
+    n=>'Rake a foe for '+n+' damage, doubled against support troops.',
+    ({target:t,hit},n)=>hit(t,CARDS[t.unitId].role==='support'?2*n:n,'normal')),
+  druid:skill('Spring rain','#7effab',9,57,25,
+    n=>'Heal up to 4 allies within 9m for '+n+' and wash away poison.',
+    ({allies,mend},n)=>allies(9).slice(0,4).forEach(t=>{t.poisons=[];t.poison=t.poisonTime=0;t.poisonTeam=null;mend(t,n);})),
+  briarhide:skill('Bear hug','#fcbf65',9,71,32,
+    n=>'Stun one enemy for 1.1s and hit for '+n+' damage. Gain a 45 HP shield for 3s.',
+    ({u,target,hit,shield},n)=>{hit(target,n,'normal',1.1);shield(u,45,3);}),
+  moth:skill('Dusk pollen','#efa3ff',8,42,21,
+    n=>'Cover up to 3 foes in dust for '+n+' magic damage and strip 2 armor for 6s.',
+    ({area,hit,status},n)=>area(4,3).forEach(t=>{hit(t,n);status(t,'armorBreaks',2,6);})),
+  briarshot:skill('Bramble field','#edaa44',10,55,25,
+    n=>'Hit 4 targets for '+n+' siege damage and root ground troops for 1s.',
+    ({area,hit},n)=>area(3,4).forEach(t=>hit(t,n,'siege',t.kind?0:1,'root'))),
+  owl:skill('Moon dive','#e6ffcc',8,64,29,
+    n=>'Sweep a line of 3 foes for '+n+' damage, doubled against siege.',
+    ({line,hit},n)=>line(11,1.4,3).forEach(t=>hit(t,n*(CARDS[t.unitId].role==='siege'?2:1),'piercing'))),
+  sylva:skill('Crown of thorns','#fec852',11,76,34,
+    n=>'Strike 5 foes for '+n+' and shield the weakest nearby ally for 100 HP for 5s.',
+    ({area,allies,shield,hit},n)=>{area(5,5).forEach(t=>hit(t,n));shield(allies(9)[0],100,5);}),
+  spore:skill('Fever puff','#ff9452',8,10,5,
+    n=>'Poison 4 nearby ground foes for '+n+'/s for 3s and cut their damage for 3s.',
+    ({circle,status},n)=>circle(4,4).forEach(t=>{status(t,'poisons',n,3);t.curseTime=Math.max(t.curseTime,3);})),
+
+  crag:skill('Stone fist','#85dcff',8,47,21,
+    n=>'Hit a foe for '+n+' and strip 4 armor for 4s.',
+    ({target,hit,status},n)=>{hit(target,n,'normal');status(target,'armorBreaks',4,4);}),
+  harpoon:skill('Sky hook','#77fafd',8,46,21,
+    n=>'Pin two enemies for 1s and deal '+n+' damage. Flyers take 50% more.',
+    ({line,hit},n)=>line(11,1.3,2).forEach(t=>hit(t,n*(air(t)?1.5:1),'piercing',1,'root'))),
+  ram:skill('Avalanche','#c6efff',9,49,22,
+    n=>'Slam 3 ground troops in a cone for '+n+' and stun for 0.6s.',
+    ({cone,hit},n)=>cone(4,3).forEach(t=>hit(t,n,'normal',.6))),
+  stormseer:skill('Forked lightning','#57f4ff',8,45,21,
+    n=>'Fork a bolt across 3 enemies for '+n+' damage. Rooted targets take 50% more.',
+    ({area,hit},n)=>area(5,3).forEach(t=>hit(t,n*(t.rootTime?1.5:1)))),
+  golem:skill('Granite mantle','#9ec9ff',10,105,50,
+    n=>'Gain a '+n+' HP ward for 6s and shock nearby enemies for 35 damage.',
+    ({u,circle,shield,hit},n)=>{shield(u,n,6);circle(3.5,4).forEach(t=>hit(t,35));}),
+  rune:skill('Rune collapse','#938bff',9,58,28,
+    n=>'Mark 3 enemies for '+n+' damage and reduce their damage for 5s.',
+    ({area,hit},n)=>area(3.8,3).forEach(t=>{hit(t,n);t.curseTime=Math.max(5,t.curseTime);})),
+  coil:skill('Rail burst','#57dfff',11,78,37,
+    n=>'Pierce 4 targets in a line for '+n+' siege damage. Buildings take 50% more.',
+    ({line,hit},n)=>line(18,1.5,4).forEach(t=>hit(t,n*(t.kind?1.5:1),'siege'))),
+  roc:skill('Eye of the storm','#d7ffff',9,47,23,
+    n=>'Hit 4 foes for '+n+' and slow by 55% for 2s.',
+    ({area,hit,status},n)=>area(4,4).forEach(t=>{hit(t,n);status(t,'slows',.55,2);})),
+  tor:skill('Sky split','#6df2ff',11,88,43,
+    n=>'Call lightning on up to 4 nearby enemies for '+n+' each and stun for 0.8s.',
+    ({circle,hit},n)=>circle(6,4).forEach(t=>hit(t,n,'magic',.8))),
+  rain:skill('Cleansing tide','#5abcff',9,49,25,
+    n=>'Restore '+n+' HP to 4 allies, removing slows and armor breaks.',
+    ({allies,mend},n)=>allies(10).slice(0,4).forEach(t=>{
+      t.slows=[];t.armorBreaks=[];t.armorBreak=t.slowTime=t.slowAmount=0;mend(t,n);
+    })),
+
+  vigil:skill('Hold fast','#ffdfac',8,60,28,
+    n=>'Raise a '+n+' HP ward for 4s on yourself and one wounded ally.',
+    ({u,allies,shield},n)=>{shield(u,n,4);const other=allies(5).find(t=>t!==u);if(other)shield(other,n,4);}),
+  quarrel:skill('Searing bolt','#ffb960',7,49,23,
+    n=>'Pierce 2 enemies for '+n+' and burn them for 5/s for 3s.',
+    ({line,hit,status},n)=>line(13,1.1,2).forEach(t=>{hit(t,n,'piercing');status(t,'poisons',5,3);})),
+  monk:skill('Palm strike','#ff9b83',7,38,17,
+    n=>'Hit for '+n+' damage and interrupt with a 0.5s stun.',
+    ({target,hit},n)=>hit(target,n,'normal',.5)),
+  templar:skill('Consecration','#ffdf73',9,48,23,
+    n=>'Smite up to 3 nearby foes for '+n+' and heal 2 allies for '+n+'.',
+    ({circle,hit,allies,mend},n)=>{circle(3.5,3).forEach(t=>hit(t,n));allies(5).slice(0,2).forEach(t=>mend(t,n));}),
+  abbess:skill('Vesper prayer','#fff1c0',10,64,31,
+    n=>'Ward the 3 most wounded allies within 9m for '+n+' HP for 6s.',
+    ({allies,shield},n)=>allies(9).slice(0,3).forEach(t=>shield(t,n,6))),
+  crusader:skill('Sacred charge','#ffc077',9,68,30,
+    n=>'Pierce 3 foes in front for '+n+'. Gain 12 HP for each enemy struck.',
+    ({u,line,hit,mend},n)=>line(6,1.25,3).forEach(t=>{hit(t,n,'normal');mend(u,12);})),
+  belfry:skill('Doom chime','#f89773',10,60,29,
+    n=>'Ring for '+n+' siege damage on 3 targets. Stun troops for 0.9s.',
+    ({area,hit},n)=>area(4,3).forEach(t=>hit(t,n,'siege',t.kind?0:.9))),
+  seraph:skill('Mercy flight','#fff7b5',10,68,31,
+    n=>'Heal 3 allies for '+n+' and rally the weakest for 3s.',
+    ({allies,mend},n)=>{const group=allies(10).slice(0,3);group.forEach(t=>mend(t,n));group[0].rallyTime=Math.max(group[0].rallyTime,3);}),
+  iselle:skill('Royal edict','#ffd265',11,84,39,
+    n=>'Smite 4 foes in a cone for '+n+' and rally 4 allies for 3s.',
+    ({cone,hit,allies},n)=>{cone(6,4).forEach(t=>hit(t,n));allies(7).slice(0,4).forEach(t=>t.rallyTime=Math.max(t.rallyTime,3));}),
+  censor:skill('Ash sentence','#ff8461',8,56,25,
+    n=>'Hit 2 enemies for '+n+' damage. Double against cursed targets.',
+    ({area,hit},n)=>area(3,2).forEach(t=>hit(t,t.curseTime?2*n:n))),
+
+  engineer:skill('Sabotage','#ffc364',9,59,27,
+    n=>'Hit 2 targets for '+n+' and cut troop armor by 3 for 5s. Double against siege.',
+    ({area,hit,status},n)=>area(3,2).forEach(t=>{hit(t,CARDS[t.unitId].role==='siege'?2*n:n);status(t,'armorBreaks',3,5);})),
+  drummer:skill('Battle rhythm','#ff8d58',9,43,21,
+    n=>'Shield 4 allies for '+n+' HP for 4s and rally them for 2s.',
+    ({allies,shield},n)=>allies(9).slice(0,4).forEach(t=>{shield(t,n,4);t.rallyTime=Math.max(t.rallyTime,2);})),
+  reaper:skill('Final cut','#c384ff',8,63,29,
+    n=>'Slash for '+n+' damage, doubled below 35% target HP. Heal 35 HP.',
+    ({u,target:t,hit,mend},n)=>{hit(t,t.hp<t.maxHp*.35?2*n:n,'normal');mend(u,35);}),
+
   footman:skill('Shieldbreaker','#ffbf5f',8,29,14,
     n=>'Bash for '+n+' damage and stun for 0.7s.',
     ({hit,target},n)=>hit(target,n,'normal',.7)),
@@ -167,6 +272,14 @@ export function castSpecial(s,u,target,tools){
       t.shieldSource={id:u.id,team:u.team};
     },
   },skillValue(id,u.specialLevel));
+  if(card.faction==='grove'){
+    const ally=nearby(u,u.team,BLOOM.radius).filter(t=>t.hp<t.maxHp).sort((a,b)=>a.hp/a.maxHp-b.hp/b.maxHp||a.id.localeCompare(b.id))[0];
+    if(ally){friends.add(ally);heal(ally,BLOOM.heal,u);}
+  }
+  if(card.faction==='storm'&&victims.size){
+    const next=foes(target,4).find(t=>!victims.has(t));
+    if(next){victims.add(next);abilityHits.push({target:next,damage:22,type:'magic',source:u});}
+  }
   u.specialReady=s.time+d.seconds;
   const queue=cues.get(s)||[];
   if(queue.length>=96)queue.shift();

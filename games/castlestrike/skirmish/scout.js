@@ -20,17 +20,18 @@ export function sightings(s,i){
 // Prefer an unlocked, faction-specific response to a noteworthy threat.
 export function responseTo(report,leader){
   if(!report?.total)return null;
-  const a=leader.faction==='alliance',h=leader.faction==='horde';
-  const options=[
-    [d=>d.role==='flying',a?'archer':h?'headhunter':'cryptfiend'],
-    [d=>d.role==='cavalry',a?'spearman':h?'raider':'skeleton'],
-    [d=>d.role==='siege',a?'gryphon':h?'wyvern':'frostwyrm'],
-    [d=>d.role==='support'||d.role==='magic',a?'knight':h?'raider':'ghoul'],
-    [d=>d.armorType==='heavy',a?'mage':h?'shaman':'banshee'],
-    [d=>d.range>4,a?'footman':h?'raider':'skeleton'],
-    [()=>true,a?'priest':h?'shaman':'necromancer'],
-  ];
-  for(const [test,id] of options){
+  const answers={
+    alliance:['archer','spearman','gryphon','knight','mage','footman','priest'],
+    horde:['headhunter','raider','wyvern','raider','shaman','raider','shaman'],
+    undead:['cryptfiend','skeleton','frostwyrm','ghoul','banshee','skeleton','necromancer'],
+    grove:['dryad','oak','owl','nightcat','moth','nightcat','druid'],
+    storm:['harpoon','golem','roc','ram','stormseer','crag','stormseer'],
+    oath:['quarrel','iselle','seraph','crusader','censor','vigil','templar'],
+  };
+  const needs=[d=>d.role==='flying',d=>d.role==='cavalry',d=>d.role==='siege',
+    d=>d.role==='support'||d.role==='magic',d=>d.armorType==='heavy',d=>d.range>4,()=>true];
+  for(const [i,id] of answers[leader.faction].entries()){
+    const test=needs[i];
     if(unlock(CARDS[id])>leader.keep)continue;
     const threat=report.groups.find(g=>test(CARDS[g.id]));
     if(threat)return {id,against:threat.id};

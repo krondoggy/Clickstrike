@@ -74,7 +74,9 @@
 #arena #board .square.hint.pack{--light:#ffae63;background:#8439239e}
 #arena #board .square.hint.harvest{--light:#d3b6ff;background:#592a8278}
 #arena #board .square.hint svg{stroke:var(--light);fill:#13242e;position:absolute;inset:50% auto auto 50%;transform:translate(-50%,-50%);width:32%;height:48%}
-#arena #board .square.hint.harvest svg{fill:var(--light)}
+#arena #board .square.hint.bloom{--light:#8dffb9;background:#235d3878}
+#arena #board .square.hint.vow{--light:#ffe197;background:#922f3d78}
+#arena #board .square.hint.harvest svg,#arena #board .square.hint.bloom svg{fill:var(--light)}
 #arena #mini{gap:1px;max-width:155px}
 #arena #mini .square{border:0;background:#293442;box-shadow:inset 0 1px #445362}
 #arena #mini .front{border-right:2px solid #e9ac47}

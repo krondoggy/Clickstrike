@@ -11,10 +11,10 @@ const act = (g,type,args={}) => {
   assert.equal(result.ok,true,result.message);
 };
 const line = g => g.state.muster.leaders[0].slots;
-test('All three armies have nine distinct profiles, silhouettes and named abilities',()=>{
-  assert.equal(FACTION.length,3);
+test('All six armies have ten distinct profiles, silhouettes and named abilities',()=>{
+  assert.equal(FACTION.length,6);
   for(const f of FACTION){
-    assert.equal(TROOPS[f].length,9);
+    assert.equal(TROOPS[f].length,10);
     assert.ok(TROOPS[f].every(d=>d.faction===f&&d.text&&d.counter&&d.cost>0));
     assert.equal(TROOPS[f].filter(d=>d.hero).length,1);
     assert.ok(TROOPS[f].some(d=>d.canHitAir&&d.cost<=150));
@@ -24,13 +24,13 @@ test('All three armies have nine distinct profiles, silhouettes and named abilit
       assert.ok(m.children.every(c=>c.geometry.attributes.position.array.every(Number.isFinite)));
     }
   }
-  for(const key of ['id','name','model','ability'])assert.equal(new Set(Object.values(CARDS).map(d=>d[key])).size,27);
+  for(const key of ['id','name','model','ability'])assert.equal(new Set(Object.values(CARDS).map(d=>d[key])).size,60);
 });
 test('Each mixed commander fields their own faction, including custom picks and duplicate allies',()=>{
   for(const faction of FACTION){
     const g=teams({faction,seed:103}),s=g.state;
     const fs=s.muster.leaders.map(l=>l.faction);
-    for(const start of [0,3])assert.deepEqual(new Set(fs.slice(start,start+3)),new Set(FACTION));
+    assert.deepEqual(new Set(fs),new Set(FACTION));
     assert.equal(g.command({type:'recruit',slot:4,id:TROOPS[fs[1]][0].id}).ok,false);
     act(g,'recruit',{id:TROOPS[faction][0].id,slot:4});act(g,'start');
     for(const step of [0,35,35]){

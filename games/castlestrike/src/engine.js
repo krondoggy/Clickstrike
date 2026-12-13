@@ -1,6 +1,8 @@
 import { FACTIONS, UNITS, UNIT_MAP, RESEARCH, SPELLS, WAVE_INTERVAL, DAMAGE_MULTIPLIERS, INCOME_INTERVAL, BASE_INCOME, MINE_INCOME, SHRINE_INCOME, MINE_COOLDOWN, ABILITY_RULES, counterScore } from './data.js';
 import { buildTacticalContext, chooseTacticalTarget, moveTactically, resolveBodies, getAttackReach, hasEngagementSlot } from './tactics.js';
 
+const CLASSIC_UNITS = Object.assign(Object.create(null), Object.fromEntries(UNITS.map(u=>[u.id,u])));
+const validFaction = (rules, id) => rules?.factions ? rules.factions.includes(id) : FACTIONS.some(f=>f.id===id);
 const STEP = 0.1;
 const MAX_UNITS = 180;
 const MAX_GOLD = 99999;
@@ -92,7 +94,7 @@ export function counterNeed(candidate, opponentUnits, ownedUnits) {
 }
 
 export function createGame({ faction = 'alliance', difficulty = 'normal', seed = 42 } = {}, rules = null) {
-  if (!FACTIONS.some(f => f.id === faction)) throw new Error('Choose a valid faction.');
+  if (!validFaction(rules, faction)) throw new Error('Choose a valid faction.');
   if (!['easy', 'normal', 'hard'].includes(difficulty)) difficulty = 'normal';
   seed = Number.isFinite(seed) ? Math.trunc(seed) : 42;
   const enemyFaction = FACTIONS[(FACTIONS.findIndex(f => f.id === faction) + 1 + (Math.abs(Math.trunc(seed)) % 2)) % 3].id;
@@ -120,6 +122,7 @@ export function createGame({ faction = 'alliance', difficulty = 'normal', seed =
 }
 
 function makeEngine(state, rules) {
+  const UNIT_MAP = rules?.units || CLASSIC_UNITS;
   // Audio is a one-shot presentation stream, never part of a saved campaign.
   // Retain casualties between display frames even when accelerated play runs
   // several simulation ticks and removes their units before the next render.
@@ -820,10 +823,11 @@ function makeEngine(state, rules) {
 }
 
 export function restoreGame(json, rules = null) {
+  const UNIT_MAP = rules?.units || CLASSIC_UNITS;
   let s;
   try { s = typeof json === 'string' ? JSON.parse(json) : structuredClone(json); } catch { throw new Error('This save is not valid JSON.'); }
   const reject = () => { throw new Error('This save is incompatible or damaged. Start a new campaign.'); };
-  if (!s || ![2, 3].includes(s.version) || !FACTIONS.some(f => f.id === s.faction) || !FACTIONS.some(f => f.id === s.enemyFaction) || s.faction === s.enemyFaction) reject();
+  if (!s || ![2, 3].includes(s.version) || !validFaction(rules, s.faction) || !validFaction(rules, s.enemyFaction) || s.faction === s.enemyFaction) reject();
   const legacyCombat = s.version === 2;
   if (!legacyCombat && s.telemetry?.events?.format === 'packed-v1') {
     try { s.telemetry.events = unpackTelemetry(s.telemetry.events); } catch { reject(); }

@@ -14,7 +14,7 @@ function checkSpacing(troops, tolerance) {
 
 test('Full mixed waves keep their shape past both friendly towers and across a clear bridge in both directions', () => {
   for (const commander of [0, 3]) {
-    const g = teams(), s = g.state;
+    const g = teams({seed:103}), s = g.state;
     for (const i of [0, 3]) {
       const l = s.muster.leaders[i];
       l.keep = 3;
@@ -43,7 +43,7 @@ test('Full mixed waves keep their shape past both friendly towers and across a c
 
 test('Survivors pass one another and re-form after fighting, even on a resumed crossing', () => {
   for (const slots of [[23,22],[23,29]]) {
-    const g = teams(), s = g.state;
+    const g = teams({seed:103}), s = g.state;
     for (const slot of slots) assert.ok(g.command({type:'recruit',slot,id:'footman'}).ok);
     g.command({type:'start'});
     s.units = s.units.filter(u => !u.commander);
@@ -65,7 +65,7 @@ test('Survivors pass one another and re-form after fighting, even on a resumed c
 });
 
 test('Opposite flanks actually engage and the survivors rally when the lane clears', () => {
-  const g = teams(), s = g.state;
+  const g = teams({seed:103}), s = g.state;
   g.command({type:'recruit',slot:5,id:'footman'});
   g.command({type:'recruit',slot:2,id:'archer'});
   const foe = s.muster.leaders[3];

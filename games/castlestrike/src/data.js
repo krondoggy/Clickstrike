@@ -1,3 +1,4 @@
+import { EXPANSION } from './recruits.js';
 export const WAVE_INTERVAL = 25;
 // Warcraft III Direct Strike's economy: discrete shared paydays, modest mine income.
 export const INCOME_INTERVAL = 20;
@@ -137,7 +138,7 @@ const abilityCopy = {
 };
 for (const u of UNITS) if (abilityCopy[u.id]) u.abilityDescription = abilityCopy[u.id];
 
-export const UNIT_MAP = Object.freeze(Object.assign(Object.create(null), Object.fromEntries(UNITS.map(u => [u.id, u]))));
+export const UNIT_MAP = Object.freeze(Object.assign(Object.create(null), EXPANSION, Object.fromEntries(UNITS.map(u => [u.id, u]))));
 
 // A counter score counts declared matchup strengths; it is not a win probability.
 // Keep inspection, scouting and opponent recruitment on the same threat vocabulary.

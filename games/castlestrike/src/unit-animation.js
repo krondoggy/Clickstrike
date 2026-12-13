@@ -35,6 +35,7 @@ function mount(l,t,gait,walk,idle,w,k,down,wolf) {
       const p=gait+(wolf?(d*.66+f*1.62):(d===f?0:PI));
       stepLeg(l['hoof'+key],l['hock'+key],p,walk,bounce,.897,.309,down*.476+(f>0?w*.154:0));
     }
+    if(!l['leg'+side(d)])continue;
     l['leg'+side(d)].rotation.set(-.634,0,d*.512);
     l['shin'+side(d)].rotation.set(.927,0,-d*.26);
   }
@@ -116,7 +117,7 @@ function gesture(l,id,at) {
 }
 
 function fighter(data,u,t,gait,walk,idle,pose,hit,down,bob) {
-  const {limbs:l,type,model:id,heavy,caster}=data;
+  const {limbs:l,type,rig:id,heavy,caster}=data;
   const {windup:w,strike:k,strength:a}=pose;
   const ghoul=id==='ghoul',mounted=type==='mounted',ghost=type==='ghost';
   const stride=sin(gait)*walk;
@@ -205,7 +206,7 @@ function fighter(data,u,t,gait,walk,idle,pose,hit,down,bob) {
 // The simulation owns the attack clock. Both the guide and the battlefield
 // evaluate this pose at contact (.44), even at accelerated playback speeds.
 export function animateUnit(root,unit,time,reduced=false) {
-  const data=root.userData,{limbs:l,type,model:id,phase,baseScale}=data;
+  const data=root.userData,{limbs:l,type,rig:id,phase,baseScale}=data;
   const m=unit.motion||{delta:0,walk:unit.action==='walk'?1:0,speed:unit.speed||2,attack:Infinity,hit:0,death:unit.action==='dead'?1:0,spawn:1};
   const t=reduced?0:time,dt=reduced?0:m.delta;
   const desired=unit.stunTime>0||m.death?0:m.walk;
@@ -223,6 +224,11 @@ export function animateUnit(root,unit,time,reduced=false) {
   }
   let y=bob;
   if(type==='flying')y=flyer(l,id,t,gait,walk,w,k,down,phase);
+  else if(type==='beast'){
+    mount(l,t,gait,walk,idle,w,k,down,true);
+    l.horse.position.z+=k*(data.model==='nightcat'?.57:.32);
+    l.horse.rotation.x-=w*(data.model==='nightcat'?.25:.45);
+  }
   else if(type==='spider')crawler(l,gait,walk,idle,w,k,down);
   else if(type==='siege')siege(l,id,t,walk,data.wheelAngle,m.attack,w,k,down);
   else{
@@ -230,7 +236,7 @@ export function animateUnit(root,unit,time,reduced=false) {
     if(type==='ghost')y=.495+idle*.17+.285*w;
     if(type==='mounted')y=0;
   }
-  if(!reduced&&m.ability>=0&&m.ability<1&&!down)gesture(l,id,m.ability);
+  if(l.armL&&!reduced&&m.ability>=0&&m.ability<1&&!down)gesture(l,id,m.ability);
   root.rotation.order='YXZ';
   root.rotation.x=-hit*.09;
   root.rotation.z=down*(type==='siege'?-.355:type==='spider'?-.171:-1.249);

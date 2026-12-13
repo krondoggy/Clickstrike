@@ -3,10 +3,15 @@ import { SPECIALS, skillText } from './specials.js';
 import { createDisplay } from './display.js';
 import { ARMIES, FACTION, TROOPS, CARDS, COUNTERS, unlock, profile } from './armies.js';
 
-const art = Object.fromEntries(FACTION.flatMap(f=>TROOPS[f].map(({id},i)=>
-  [id,'<i aria-hidden="true" class="art '+f+'" style="background-position:'+i%3*50+'% '+Math.floor(i/3)*50+'%"></i>'])));
+const art = Object.fromEntries(FACTION.flatMap((f,j)=>TROOPS[f].map(({id},i)=>{
+  const tile=i===9?j:i, sheet=i===9?'extras':f;
+  return [id,'<i aria-hidden="true" class="art '+sheet+'" style="background-position:'+tile%3*50+'% '+Math.floor(tile/3)*50+'%"></i>'];
+})));
 export const portrait = id=>art[id];
 const motifs={
+  grove:'M3 35Q1 1 34 3Q12 8 8 22L7 31Z M12 21Q10 10 25 10Q22 20 12 21Z',
+  storm:'M2 35V3H30L9 8Z M10 26L16 11L26 10L19 17H26L12 33L16 23Z',
+  oath:'M3 34V3H32L12 8L8 13Z M10 23L17 10L24 15L18 25Z M12 28L17 31L11 36Z',
   alliance:'M3 28V3H28L20 8H10L8 20Z M11 11L19 12L12 19Z M4 35L6 27L8 35L6 40Z',
   horde:'M2 33V2H31L17 8L21 13L8 10L12 18Z M5 38L16 21L10 36Z',
   undead:'M3 34V3H33Q12 7 10 19L12 22L7 30Z M11 9L15 4L19 9L15 14Z M15 21L22 13L18 25Z',
@@ -26,7 +31,7 @@ export function factionButton(f){
 export function card(d,i){
   return '<button class="troop '+(d.hero?'champion':d.role)+'" data-unit="'+d.id+'" '+
     'aria-label="Recruit '+d.name+' for '+d.cost+' gold. '+d.job+'. '+d.ability+'. '+d.text+' Special: '+SPECIALS[d.id].name+'.">'+
-    '<div class="portrait">'+portrait(d.id)+frame(d.faction)+'<kbd>'+(i+1)+'</kbd><i class="copies" hidden aria-hidden="true"></i><i class="skill-pips" aria-hidden="true"></i><span>'+d.job+'</span></div>'+
+    '<div class="portrait">'+portrait(d.id)+frame(d.faction)+'<kbd>'+((i+1)%10)+'</kbd><i class="copies" hidden aria-hidden="true"></i><i class="skill-pips" aria-hidden="true"></i><span>'+d.job+'</span></div>'+
     '<b>'+d.name+'</b><div class="stats"></div><div class="purchase"></div></button>';
 }
 export function description(id,wave,rank=1,paired=false,forge,tier=0){

@@ -54,7 +54,7 @@ try {
   const page=await launch(1440,900);
   const click=s=>page.locator(s).click();
   await page.evaluate(key=>localStorage.setItem(key,'duel-save'),DUEL);
-  assert.equal(await page.locator('[data-faction]').count(),3);
+  assert.equal(await page.locator('[data-faction]').count(),6);
   await screenshot(page,'teams-factions');
   await click('#menu .preferences');
   assert.ok(await page.isChecked('#blood'));
@@ -64,15 +64,16 @@ try {
   await click('#effects-panel .gold');
   await page.waitForFunction(()=>castleStrike.audio.combatEvents.size===0);
   await click('#menu .codex');
-  for(const f of ['alliance','horde','undead']){
+  for(const f of ['alliance','horde','grove','storm','oath','undead']){
     await click('[data-tab="'+f+'"]');
-    assert.equal(await page.locator('#book-units button').count(),9);
+    assert.equal(await page.locator('#book-units button').count(),10);
     for(const button of await page.locator('#book-units button').all()){
       await button.click();
       assert.equal(await page.locator('#book-entry strong').textContent(),await button.innerText());
       assert.match(await page.locator('#book-entry').innerText(),/Weak to/);
     }
   }
+  await click('[data-entry=deathknight]');
   const imageSignature=()=>page.locator('#figure').evaluate(c=>{
     const bytes=c.getContext('2d').getImageData(0,0,c.width,c.height).data;
     let hash=0;
@@ -111,8 +112,8 @@ try {
   await click('#guide .gold');
   await click('#new');
   await checkField(page);
-  assert.deepEqual(await page.evaluate(()=>castleStrike.state.muster.leaders.slice(0,3).map(l=>l.faction)),['alliance','horde','undead']);
-  assert.equal(await page.locator('#roster .troop').count(),9);
+  assert.deepEqual(await page.evaluate(()=>castleStrike.state.muster.leaders.map(l=>l.faction).sort()),['alliance','grove','horde','oath','storm','undead']);
+  assert.equal(await page.locator('#roster .troop').count(),10);
   assert.equal(await page.locator('#board button').count(),48);
   assert.ok(await page.locator('#march').isDisabled());
   await click('[data-site="0"]');
@@ -254,7 +255,7 @@ try {
   await checkField(page);
   await click('#forge');
   assert.equal(await page.locator('#skill-tab').getAttribute('aria-pressed'),'true');
-  assert.equal(await page.locator('[data-student]').count(),9);
+  assert.equal(await page.locator('[data-student]').count(),10);
   assert.equal(await page.locator('#skill-name').textContent(),'Shieldbreaker');
   await click('[data-student=archer]');
   assert.ok(await page.isDisabled('#train-skill'));

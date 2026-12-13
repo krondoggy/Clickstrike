@@ -359,7 +359,7 @@ document.addEventListener('keydown',e=>{
   if(e.code==='KeyG')$('forge').click();
   if(e.code==='KeyF')toggleView();
   if(e.code==='KeyR'&&game.state.status==='playing')$('scout').click();
-  if(/^Digit[1-9]$/.test(e.code))pickCard(TROOPS[game.state.faction][Number(e.key)-1]?.id||TROOPS[game.state.faction][Number(e.code.slice(-1))-1].id);
+  if(/^Digit[0-9]$/.test(e.code))pickCard(TROOPS[game.state.faction][(Number(e.code.slice(-1))+9)%10].id);
 });
 
 let drag=null;
@@ -458,7 +458,8 @@ function formation(s){
   changeText('map-view',edit||!field.overview?'Full map':prep?'My camp':'Bridge view');
   changeText('preview-label',field.baseOnly?'Your base  ·  Select a building':recruit&&field.viewWidth<=960?def.ability+' · Tap a square':prep?'Your formation   ·   '+total+' / '+CAPACITY:(s.paused?'Paused':'Battle in progress')+'   ·   You march in '+clock(Math.ceil(timeToTurn(s))));
   $('board').classList.toggle('placing',!!recruit||!!p);
-  const hints={guard:'Sunwall · +70 shield',pack:'Pack hunt · +15% speed',harvest:'In Soul Harvest range at launch'};
+  const hints={guard:'Sunwall · +70 shield',pack:'Pack hunt · +15% speed',harvest:'In Soul Harvest range at launch',
+    bloom:'In Wild Bloom range at launch',vow:'In Last Vow range at launch'};
   let bonus='';
   slots.forEach((unit,j)=>{
     const cell=$('board').children[j],mini=$('mini').children[j];
@@ -473,7 +474,7 @@ function formation(s){
       const title=label+(hint?' · '+hints[hint]:'')+(shield?' · 70 shield':hasPack?' · +15% attack speed':'');
       if(b.title!==title){b.title=title;b.setAttribute('aria-label',title);}
     }
-    setHTML(cell,unit?(shield?glyph('shield'):hasPack?glyph('rank'):'')+(unit.rank>1?'<b>'+('★'.repeat(unit.rank))+'</b>':''):(hint?glyph(hint==='guard'?'shield':hint==='pack'?'rank':'hp'):'<span>+</span>')+(recruit?portrait(recruit):''));
+    setHTML(cell,unit?(shield?glyph('shield'):hasPack?glyph('rank'):'')+(unit.rank>1?'<b>'+('★'.repeat(unit.rank))+'</b>':''):(hint?glyph(hint==='guard'||hint==='vow'?'shield':hint==='pack'?'rank':'hp'):'<span>+</span>')+(recruit?portrait(recruit):''));
     setHTML(mini,unit?portrait(unit.id):'');
   });
   if(recruit){

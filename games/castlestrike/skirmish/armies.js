@@ -2,7 +2,8 @@ import { RANKS, FILES, fileOf, rankOf, position, isSlot } from './board.js';
 // Stable unit IDs also identify saved formations, combat abilities and portraits.
 // These profiles belong to the rotating 3v3 ruleset. Classic and Duel set their own stats.
 import { multiplier } from './forge.js';
-import { UNITS, UNIT_MAP } from '../src/data.js';
+import { RECRUITS } from '../src/recruits.js';
+import { UNIT_MAP } from '../src/data.js';
 
 export const ARMIES = {
   alliance: {
@@ -23,17 +24,39 @@ export const ARMIES = {
     tip:'Keep troops together to heal allies when they fall.',
     counter:'Spread out and use area damage to clear summons.',
   },
+  grove: {
+    name:'Briarwild', style:'Roots & healing', trait:'Wild bloom',
+    effect:'Each special heals the most wounded ally within 6m for 30 HP.',
+    tip:'Keep beasts close to druids and dryads for healing.',
+    counter:'Burst down their healers or pin the beasts away from them.',
+  },
+  storm: {
+    name:'Stormkin', style:'Chain lightning', trait:'Conduction',
+    effect:'Offensive specials arc for 22 magic damage to one extra enemy within 4m.',
+    tip:'Use shamans to punish tightly packed formations.',
+    counter:'Spread your troops out to deny lightning arcs.',
+  },
+  oath: {
+    name:'Oathbound', style:'Sacred wards', trait:'Last vow',
+    effect:'Fallen troops give the two most wounded allies within 5m a 50 HP shield for 5s.',
+    tip:'Keep paladins near the front to protect the next rank.',
+    counter:'Separate the ranks or outlast their short shields.',
+  },
 };
 export const FACTION = Object.keys(ARMIES);
 export const SHIELD_SECONDS = 41;
 export const PACK_SPEED = 1.15;
 export const HARVEST = {radius:6,heal:32};
+export const BLOOM = {radius:6,heal:30};
+export const VOW = {radius:5,shield:50,seconds:5};
+const proximity = {undead:['harvest',HARVEST.radius],grove:['bloom',BLOOM.radius],oath:['vow',VOW.radius]};
 
 // HP, hit damage, armor, attack interval and reach are applied at deployment.
 // The same calculation drives the cards, including late-game hero growth.
 const unit = (id,name,job,cost,hp,damage,armor,attackSpeed,range,ability,text,counter) =>
   ({...UNIT_MAP[id],name,job,cost,hp,damage,armor,attackSpeed,range,ability,text,counter});
 const profiles = [
+  ...RECRUITS,
   unit('footman','Sun Guard','Guardian',95,430,21,6,1.2,1.65,'Gilded guard','Takes 22% less damage from ranged attacks.','Magic'),
   unit('archer','Skylark','Anti-air',115,205,34,1,1.2,11,'High aim','Deals 35% extra damage to flyers.','Riders'),
   unit('spearman','Pikeguard','Pikeman',90,310,26,3,1.25,2.7,'Brace','Cancels charges while braced and hits cavalry 55% harder.','Archers'),
@@ -66,6 +89,7 @@ const profiles = [
 ];
 // One concrete counter per unit. The guide can jump straight to its card.
 export const COUNTERS = {
+  ...Object.fromEntries(RECRUITS.map(d=>[d.id,d.answer])),
   footman:'banshee', archer:'raider', spearman:'headhunter', knight:'skeleton',
   priest:'raider', mage:'raider', ballista:'wyvern', gryphon:'cryptfiend', paladin:'banshee',
   grunt:'knight', headhunter:'priest', raider:'spearman', shaman:'knight',
@@ -74,10 +98,10 @@ export const COUNTERS = {
   banshee:'ghoul', abomination:'gryphon', graveengine:'wyvern', frostwyrm:'archer', deathknight:'mage',
 };
 export const CARDS = Object.fromEntries(profiles.map(d=>[d.id,d]));
-export const TROOPS = Object.fromEntries(FACTION.map(f=>[f,UNITS.filter(u=>u.faction===f).map(u=>CARDS[u.id])]));
+export const TROOPS = Object.fromEntries(FACTION.map(f=>[f,profiles.filter(u=>u.faction===f).sort((a,b)=>Number(!!a.rig)-Number(!!b.rig))]));
 export const price = id => CARDS[id].cost;
 const advanced=new Set(['knight','mage','ballista','ironmaw','tauren','demolisher','banshee','abomination','graveengine']);
-export const unlock=def=>def.hero||def.role==='flying'?3:advanced.has(def.id)?2:1;
+export const unlock=def=>def.rig?def.tier:def.hero||def.role==='flying'?3:advanced.has(def.id)?2:1;
 export const front = def => def.role==='frontline';
 
 export function covered(slots,slot) {
@@ -95,13 +119,13 @@ export function pack(slots,slot){
 export function placementHint(slots,slot,id){
   const d=CARDS[id];
   if(!d||!isSlot(slot)||slots[slot])return '';
-  if(d.faction==='undead'){
-    const a=position(0,slot);
+  if(proximity[d.faction]){
+    const [hint,radius]=proximity[d.faction],a=position(0,slot);
     return slots.some((u,j)=>{
       if(!u)return false;
       const b=position(0,j);
-      return Math.hypot(a.x-b.x,a.z-b.z)<=HARVEST.radius;
-    })?'harvest':'';
+      return Math.hypot(a.x-b.x,a.z-b.z)<=radius;
+    })?hint:'';
   }
   const plan=slots.slice();plan[slot]={id};
   if(pack(plan,slot))return 'pack';
