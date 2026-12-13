@@ -7,11 +7,11 @@ const buildings=[
   {key:'academy',tier:3,name:'Academy',detail:'Train each unit’s special up to three times.'},
 ];
 
-export function initBase({show,order,match,openForge}){
+export function initBase({show,order,match,openForge,workforce}){
   const panel=$('keep-panel'),buy=$('upgrade-keep');
   const leader=()=>match().muster.leaders[0];
   const site=key=>document.querySelector('[data-work="'+key+'"]');
-  function openKeep(reason){
+  function renderKeep(reason){
     const {keep,gold,faction}=leader(),cost=KEEP_COST[keep];
     $('keep-title').textContent=keepName(keep);
     $('keep-gold').textContent=gold;
@@ -26,8 +26,13 @@ export function initBase({show,order,match,openForge}){
     }).join('');
     buy.disabled=!cost||gold<cost;
     buy.textContent=cost?'Upgrade to '+keepName(keep+1)+' · '+cost+'g'+(gold<cost?' · Need '+(cost-gold)+'g':''):'Keep fully upgraded';
+    workforce?.refreshKeep();
+  }
+  function openKeep(reason){
+    renderKeep(reason);
     show(panel);panel.scrollTop=0;
   }
+  if(workforce)workforce.onChange=()=>renderKeep();
   buy.onclick=()=>{if(order('keep'))panel.close();};
   $('keep-levels').onclick=e=>{
     const key=e.target.dataset.open;
@@ -48,6 +53,7 @@ export function initBase({show,order,match,openForge}){
     $('keep').title=cost?'Upgrade to '+keepName(keep+1)+' for '+cost+' gold (K)':'Keep fully upgraded (K)';
     const hall=site('hall');
     hall.innerHTML='<span>'+keepName(keep)+'<small>'+(cost?'Upgrade · '+cost+'g':'Fully built')+'</small></span>';
+    if(workforce)hall.querySelector('small').textContent='Hire peasants';
     hall.classList.toggle('ready',canBuy);
     for(const b of buildings){
       const active=keep>=b.tier,node=site(b.key);

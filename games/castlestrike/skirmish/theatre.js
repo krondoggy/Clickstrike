@@ -17,8 +17,9 @@ import { ease, lerp } from '../src/render-motion.js';
 import { part, bakedMesh } from '../src/unit-models.js';
 import { COLORS, MINES, CAMPS, KEEP_X, previewPosition, covered, bridgeState } from './lineup.js';
 
-import { FIELD,RANKS,FILES,YARD_WIDTH,YARD_DEPTH,works } from './board.js';
+import { FIELD,RANKS,FILES,YARD_WIDTH,YARD_DEPTH,works,estate,estates,ESTATE_X,ESTATE_WIDTH,ESTATE_DEPTH } from './board.js';
 import { settlement } from './settlement.js';
+import { homesteads, paintHomesteads } from './homestead.js';
 
 const {bridgeZ,battlefieldZ}=FIELD;
 const lamps=[-bridgeZ-.22,bridgeZ+.22];
@@ -115,7 +116,7 @@ function weatherBridge(scene){
   wear.rotation.x=-Math.PI/2;wear.position.y=.292;wear.renderOrder=-3;scene.add(wear);
 }
 
-function landscape(world,scene,table){
+function landscape(world,scene,table,frontier){
   weatherBridge(scene);
   // Weathered pavers, wildflower banks and banners are batched into one mesh.
   const p=[];
@@ -152,9 +153,9 @@ function landscape(world,scene,table){
       part(p,'taper','#d5a056',x,1.98,(bridgeZ+.22)*sign,.92,.65,.92,Math.PI);
     }
   }
-  const fires=fortifications(p);
+  const fires=fortifications(p,frontier);
   const details=bakedMesh(p);scene.add(details);
-  paintRoad(world);
+  paintRoad(world,frontier);
   return fires;
 }
 
@@ -162,9 +163,16 @@ function landscape(world,scene,table){
 export class WarField extends Battlefield {
   constructor(container,handlers){
     super(container,{...handlers,bridgeZ,reserveGround:(x,z,r)=>
-      (x<-100+r&&Math.abs(z)<51+r)||
+      ((handlers.frontier?Math.abs(x):-x)>100-r&&Math.abs(z)<(handlers.frontier?90:51)+r)||
       Math.abs(x)<KEEP_X+7&&Math.abs(z)<battlefieldZ+1+r});
     this.minWidth=20;this.maxWidth=410;this.panLimit=154;this.panDepth=52;
+    this.frontier=!!handlers.frontier;
+    this.sites=this.frontier?estate:works;
+    if(this.frontier){
+      this.panLimit=Math.abs(ESTATE_X)+ESTATE_WIDTH/2;
+      this.panDepth=ESTATE_DEPTH*1.5;
+      this.maxWidth=610;
+    }
     this.combatText=new CombatText();
     this.clock=0;this.dust=[];this.cameraTarget=null;
     this.table=warTable();
@@ -177,13 +185,18 @@ export class WarField extends Battlefield {
     this.sun.color.set('#ffcf93'); this.sun.intensity=2.42;
     this.sun.position.set(-122,136,76);this.sun.shadow.radius=3;
     Object.assign(this.sun.shadow.camera,{left:-136,right:136,top:151,bottom:-151,far:326});
+    if(this.frontier)Object.assign(this.sun.shadow.camera,{left:-205,right:205,top:198,bottom:-198,far:400});
     this.sun.shadow.camera.updateProjectionMatrix();
     this.renderer.toneMappingExposure=1.05;
     this.scene.children.find(x=>x.isHemisphereLight)?.color.set('#a7bfeb');
     const rim = new THREE.DirectionalLight('#8fc8ff',.98);rim.position.set(10,15,-33);this.scene.add(rim);
-    this.fires=landscape(this.world,this.scene,this.table);
+    this.fires=landscape(this.world,this.scene,this.table,this.frontier);
     this.seal=crossing(this.scene,this.world);
-    this.bases=CAMPS.map((camp,i)=>settlement(this.scene,camp,COLORS[i]));
+    this.bases=(this.frontier?estates:CAMPS).map((camp,i)=>settlement(this.scene,camp,COLORS[i],this.sites));
+    if(this.frontier){
+      this.harvest=homesteads(this.scene,shaft,COLORS);
+      return;
+    }
     this.shafts=CAMPS.flatMap(camp=>MINES.map(site=>{
       const model=shaft();model.group.position.set(site.x,0,camp.z+site.z);
       model.group.scale.setScalar(1.14);this.scene.add(model.group);return model;
@@ -214,20 +227,21 @@ export class WarField extends Battlefield {
     const narrow=this.viewWidth<700;
     const ratio=this.viewWidth/Math.max(this.viewHeight,1);
     this.baseOnly=editing&&baseOnly;
-    this.split=this.viewWidth<=960||ratio<1.85;
-    const wide=Math.min(this.maxWidth,Math.max(270,ratio*85));
+    this.split=this.frontier||this.viewWidth<=960||ratio<1.85;
+    const wide=Math.min(this.maxWidth,this.frontier?Math.max(478,ratio*148):Math.max(270,ratio*85));
     if(editing){
       const single=baseOnly||this.split;
       // Reserve a rail above and below the yard for the title and tools.
       const rails=this.viewWidth<560?Math.min(140,Math.max(112,this.viewHeight*.4)):this.viewHeight<270?86:106;
       const height=baseOnly?27:Math.max(22.6,YARD_DEPTH*.77*this.viewHeight/Math.max(96,this.viewHeight-rails));
       const width=Math.max(single?baseOnly?29:26:58,ratio*height);
-      this.cameraTarget={x:baseOnly?works.hall.x:this.split?CAMPS[0].x:-128.6,z:0,width};
+      this.cameraTarget={x:baseOnly?this.sites.hall.x:this.split?CAMPS[0].x:-128.6,z:0,width};
+      if(this.frontier&&baseOnly)this.cameraTarget={x:ESTATE_X,z:0,width:Math.max(ESTATE_WIDTH,ratio*42)};
     }else{
       // Fit both wings plus headroom for health bars even on wide screens.
       const height=2*bridgeZ*.76+7;
       const width=overview?wide:Math.max(narrow?32:40,ratio*height);
-      this.cameraTarget={x:overview?-28:x,z:overview?0:-.8,width};
+      this.cameraTarget={x:overview&&!this.frontier?-28:x,z:overview?0:-.8,width};
     }
     if(immediate||this.reducedMotion)this.fly(1);
   }
@@ -293,13 +307,14 @@ export class WarField extends Battlefield {
     super._renderFallback({...state,units:state.units.filter(u=>u.rosterId!=='plan')});
     this.fallbackUnits=state.units;
     const c=this.ctx,k=this.viewWidth/this.width;
+    if(this.frontier)paintHomesteads(this,state,COLORS);
     for(const [i,camp] of CAMPS.entries()){
       const l=state.muster.leaders[i],p=this.project(camp.x,camp.z);
       c.save();c.translate(p.x,p.y);c.scale(k,.75*k);
       c.drawImage(this.table,-YARD_WIDTH/2,-YARD_DEPTH/2,YARD_WIDTH,YARD_DEPTH);
       c.lineWidth=.15;c.strokeStyle=COLORS[i];
       c.strokeRect(-YARD_WIDTH/2,-YARD_DEPTH/2,YARD_WIDTH,YARD_DEPTH);
-      for(const [name,site] of Object.entries(works)){
+      if(!this.frontier)for(const [name,site] of Object.entries(works)){
         const mine=name.startsWith('mine'),active=mine?l.mines[Number(name.at(-1))]:l.keep>=({hall:1,armory:2,academy:3})[name];
         c.save();c.translate(site.x-camp.x,site.z);
         c.fillStyle='#413633';c.fillRect(-2.6,-2.1,5.2,4.2);
@@ -388,6 +403,7 @@ export class WarField extends Battlefield {
     // Track interpolated fighters on the same frame as their rings and bars.
     if(this.following)this.track(frame,this.viewDelta);
     this.fly(this.viewDelta);
+    this.harvest?.(this,this.renderedState);
     const cues=this.contacts.read(frame,frame.time,this.audioEvents);
     this.audioEvents=[];
     this.cues=cues.sounds;
@@ -413,7 +429,8 @@ export class WarField extends Battlefield {
     // Fade into the shadow of the forest beyond its outermost trees. On a
     // tall phone a full view of the valley exposes land past the camera.
     for(const sign of [-1,1]){
-      const start=this.project(0,51*sign).y,end=this.project(0,86*sign).y;
+      const edge=this.frontier?ESTATE_DEPTH*1.5:51;
+      const start=this.project(0,edge*sign).y,end=this.project(0,(edge+35)*sign).y;
       if(sign<0?start<=0:start>=h)continue;
       const mist=c.createLinearGradient(0,start,0,end);
       mist.addColorStop(0,'#0b212600');mist.addColorStop(.5,'#0b2126b3');mist.addColorStop(1,'#0a1b22');
@@ -439,9 +456,9 @@ export class WarField extends Battlefield {
     }
     for(const x of [-5.5,5.5])for(const z of lamps)this.glow(x,z,2.45,'#ff832d',scale*1.35,.52+Math.sin(t*11+x+z)*.1);
     this.glow(0,-bridgeZ-3.6,2.3,owner<0?'#ff4b44':owner>0?'#4acafc':'#e1bc75',scale*1.7,.48);
-    for(const [i,camp] of CAMPS.entries()){
+    for(const [i,camp] of (this.frontier?estates:CAMPS).entries()){
       const {keep,mines}=s.muster.leaders[i];
-      for(const [j,site] of MINES.entries()){
+      if(!this.frontier)for(const [j,site] of MINES.entries()){
         const level=mines[j],x=site.x,z=camp.z+site.z;
         this.glow(x,z+1.15,.85,gold,scale*(level?1.6:.95),.42+.1*Math.sin(t*3));
         if(level)for(let k=0;k<4;k++){
@@ -449,8 +466,10 @@ export class WarField extends Battlefield {
           this.glow(x+Math.sin(k*13+a)*.86,z,1.5+a*2.1,gold,4,Math.sin(a*Math.PI));
         }
       }
-      if(keep>=2)this.glow(works.armory.x,camp.z+works.armory.z+2.4,1.52,'#ff7414',scale*1.8,.55+.13*Math.sin(t*9));
-      if(keep>=3)this.glow(works.academy.x,camp.z+works.academy.z,5,'#68afff',scale*2,.45+.18*Math.sin(t*3));
+      const {armory,academy}=this.sites;
+      const sign=camp.x>0?-1:1;
+      if(keep>=2)this.glow(sign*armory.x,camp.z+armory.z+2.4,1.52,'#ff7414',scale*1.8,.55+.13*Math.sin(t*9));
+      if(keep>=3)this.glow(sign*academy.x,camp.z+academy.z,this.frontier?6.4:5,'#68afff',scale*2,.45+.18*Math.sin(t*3));
     }
     // A light puff at toe-off, using the articulated foot after rendering.
     // Keep it at the contact point as the formation moves on.
@@ -501,6 +520,7 @@ export class WarField extends Battlefield {
     this.seal?.(s.control,this.clock,bridge.contested);
     this.bases?.forEach((draw,i)=>{
       const l=s.muster.leaders[i];draw(l.keep,this.clock);
+      if(this.frontier)return;
       l.mines.forEach((lv,j)=>{
         const {mine,rotor}=this.shafts[i*2+j];
         mine.visible=rotor.visible=!!lv;

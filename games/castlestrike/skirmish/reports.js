@@ -86,12 +86,12 @@ export function scoreboard(s,final){
         '<span><b>'+NAMES[i]+'</b><small>'+(a?ARMIES[l.faction].name+' · '+keepName(a.keep):'Unrevealed')+'</small></span></span>'+
         cell('K / L',r.kills+' / '+r.losses)+cell('Damage','<b>'+fmt(r.damage)+'</b><i class="damage-strip" style="width:'+100*r.damage/max+'%"></i>')+
         cell('Healed',fmt(r.healing))+cell('Absorbed',fmt(r.blocked+r.taken))+
-        cell('Army',a?fmt(a.value)+'g':'—')+cell('Income',a?'+'+a.income+'g':'—')+cell('Upgrades',upgrades)+
+        cell('Army',a?fmt(a.value)+'g':'-')+cell('Income',a?'+'+a.income+'g'+(s.muster.frontier?'<br>+'+a.lumber+'L':''):'-')+cell('Upgrades',upgrades)+
         (final?cell('Dmg / 100g',r.spent?fmt(100*r.damage/r.spent):'—'):'')+'</div>';
     }).join('');
     return '<section class="host"><h3>'+name+' castle <small>'+fmt(reduced(side,'damage'))+' damage · '+reduced(side,'kills')+(reduced(side,'kills')===1?' kill':' kills')+'</small></h3>'+members+'</section>';
   }).join('');
-  const notes='<p class="ledger-key">K / L counts troop kills and losses. Absorbed includes shield hits. Army value includes promotions. Income pays every 10s. Upgrades show Armory / Academy / veterans.'+
+  const notes='<p class="ledger-key">K / L counts troop kills and losses. Absorbed includes shield hits. Army value includes promotions. '+(s.muster.frontier?'Income estimates average gold and lumber per 10s for assigned workers and bridge control.':'Income pays every 10s.')+' Upgrades show Armory / Academy / veterans.'+
     (final?' Efficiency uses net gold spent, including buildings.':' Enemy economy and upgrades reflect the last march.')+
     (since?' Records start at '+stamp(since)+' in this older save.':'')+'</p>';
   return (final?honors(s):'')+'<div class="score-labels">'+headings.map(h=>'<span>'+h+'</span>').join('')+'</div>'+groups+notes+

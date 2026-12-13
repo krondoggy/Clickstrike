@@ -1,6 +1,6 @@
 import * as THREE from '../vendor/three.module.js';
 import { part, bakedMesh } from '../src/model-parts.js';
-import { FIELD, TOWER_Z, KEEP_X, INNER_X, OUTER_X, CAMPS, works } from './board.js';
+import { FIELD, TOWER_Z, KEEP_X, INNER_X, OUTER_X, CAMPS, works, estate, estates, ESTATE_DEPTH } from './board.js';
 
 const {bridgeZ,battlefieldZ}=FIELD;
 const TAU=Math.PI*2;
@@ -12,10 +12,10 @@ function seed(){
 
 // Bake all tracks, paths, patches of scrub and fort foundations once. Texture
 // coordinates here are world metres so changing the keep spacing moves the art.
-export function paintRoad(world){
+export function paintRoad(world,frontier=false){
   const r=seed(),map=world.ground.material.map,c=map.image.getContext('2d');
-  const w=356,h=148;
-  c.canvas.width=4096;c.canvas.height=1536;
+  const w=frontier?500:356,h=frontier?216:148;
+  c.canvas.width=4096;c.canvas.height=frontier?2048:1536;
   c.scale(c.canvas.width/w,c.canvas.height/h);c.translate(w/2,h/2);
   const band=c.createLinearGradient(0,-h/2,0,h/2);
   for(const [stop,color] of [[0,'#1b3730'],[.21,'#365337'],[.36,'#707740'],[.48,'#8a733e'],[.62,'#717d40'],[.8,'#3f603c'],[1,'#1c382e']])band.addColorStop(stop,color);
@@ -29,20 +29,48 @@ export function paintRoad(world){
     c.lineCap='round';c.strokeStyle=color;c.lineWidth=width;
     c.beginPath();c.moveTo(x,z);c.lineTo(x2,z2);c.stroke();
   }
-  c.fillStyle='#204c3870';c.fillRect(-178,-74,76,148);
-  for(const width of [5.6,4.3,3.5]){
-    path(-103,-34,-103,34,width,'#b6926248');
-    for(const {z} of CAMPS){
-      path(-151,z,z===0?-90:-103,z,width,'#c3926259');
-      for(const a of Object.values(works)){
-        path(a.x,z,a.x,z+a.z,width,'#af835d47');
-        mark(a.x,z+a.z,4.3,4,'#987a5050');
+  const homes=frontier?estates.slice(0,3):CAMPS,sites=frontier?estate:works;
+  for(const sign of frontier?[1,-1]:[1]){
+    c.save();c.scale(sign,1);
+    c.fillStyle='#204c3870';c.fillRect(-w/2,-h/2,w/2-102,h);
+    if(frontier)for(const {z} of homes){
+      for(let j=0;j<840;j++)mark(-229+r()*99,z+ESTATE_DEPTH*(r()-.5),.6+r()*4,.6+r()*1.6,
+        ['#28452022','#acb64320','#224e4228','#7cab5c22'][j%4],r()*TAU);
+      for(let k=0;k<4;k++){
+        mark(estate.mine1.x,z+estate.mine1.z,20-k,14-k,'#123a2c60');
+        mark(estate.mine0.x,z+estate.mine0.z,15-k,11-k,'#392c235a');
       }
     }
-  }
-  for(let k=0;k<2100;k++){
-    const x=-158+57*r(),z=98*r()-49;
-    mark(x,z,.12+r()*.84,.04+r()*.37,k%3?'#ffdf9e22':'#1f292843',r()*TAU);
+    for(const width of [5.6,4.3,3.5]){
+      path(-103,-34,-103,34,width,'#b6926248');
+      for(const [i,{z}] of homes.entries()){
+        if(frontier&&i){
+          path(estate.hall.x,z,-119,z,width,'#c3926259');
+          path(-119,z,-119,CAMPS[i].z,width,'#c3926259');
+        }
+        path(frontier?(i?-119:estate.hall.x):-151,CAMPS[i].z,i?-103:-90,CAMPS[i].z,width,'#c3926259');
+        for(const a of Object.values(sites)){
+          if(frontier&&a.x<sites.hall.x){
+            const d=Math.sign(a.z);
+            path(sites.hall.x-3,z+2*d,a.x,z+a.z-d*(d<0?4:0),width*1.32,'#d4a9765c');
+          }
+          else path(a.x,z,a.x,z+a.z,width,'#af835d47');
+          mark(a.x,z+a.z,frontier?7:4.3,frontier?6:4,'#987a5050');
+        }
+      }
+    }
+    for(let k=0;k<(frontier?8700:2100);k++){
+      const x=-101-(frontier?127:57)*(1-r()),z=(frontier?180:98)*(r()-.5);
+      mark(x,z,.12+r()*.84,.04+r()*.37,k%3?'#ffdf9e22':'#1f292843',r()*TAU);
+    }
+    if(frontier)for(const {z} of homes){
+      for(const a of Object.values(sites))mark(a.x-1,z+a.z,6.4,5.7,'#0e171544');
+      for(const d of [-1,1])for(const dz of [-1.5,1.5]){
+        path(-164,z+3*d+dz,-207,z+(d<0?-10:13)+dz,.21,'#754e3360');
+        path(-164,z+3*d+dz+.24,-207,z+(d<0?-10:13)+dz+.24,.17,'#ffda9b60');
+      }
+    }
+    c.restore();
   }
   for(let j=0;j<9;j++)path(-KEEP_X,0,KEEP_X,0,2*bridgeZ+1.4-j*.88,j<4?'#623f2952':'#b98f6046');
   // Damp wheel ruts, worn shale and moss at the road margins.
@@ -108,9 +136,9 @@ export function paintRoad(world){
   for(let j=0;j<27000;j++)mark((r()-.5)*w,(r()-.5)*68,.03+r()*.24,.02+r()*.081,j%4?'#301c1633':'#fdd9a239',r()*.85);
   world.ground.material.color.set('#dedbda');
   map.anisotropy=4;
-  world.ground.scale.set(1.7,2,1);
+  world.ground.scale.set(frontier?2.6:1.7,2,1);
   map.wrapS=map.wrapT=THREE.ClampToEdgeWrapping;
-  map.repeat.set(240*1.7/w,480/h);map.offset.set((1-map.repeat.x)*.5,(1-map.repeat.y)*.5);
+  map.repeat.set(240*world.ground.scale.x/w,480/h);map.offset.set((1-map.repeat.x)*.5,(1-map.repeat.y)*.5);
   map.needsUpdate=true;
   world.water.scale.set(1.78,2,1);
   world.foam.scale.x=1.7;
@@ -151,7 +179,7 @@ function tent(p,x,z,color){
 
 // The banks frame the lane. Place tall props outside the playable road and
 // leave the six tower approaches and all of the formation squares unobstructed.
-export function fortifications(p){
+export function fortifications(p,frontier=false){
   const r=seed(),fires=[];
   function brazier(x,z){
     part(p,'taper','#483c32',x,.78,z,.95,1.6,.95);
@@ -213,6 +241,7 @@ export function fortifications(p){
     for(const z of [-battlefieldZ-1,battlefieldZ+1])brazier(sign*(KEEP_X-6.7),z);
     tent(p,sign*56,battlefieldZ+4,flag);
   }
+  if(frontier)return fires;
   for(const [i,camp] of CAMPS.entries()){
     const {x,z}=camp;
     for(const d of [-1,1]){

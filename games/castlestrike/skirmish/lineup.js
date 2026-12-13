@@ -1,4 +1,5 @@
 import { veteran, validPath, veteranStats, modifyHits } from './veterans.js';
+import { foundKeep, migrateCrew, validKeep, lumberPrice, lumberRefund, manageCrew, gather, output, crewOrder } from './frontier.js';
 import { createLedger, validateLedger, fighterRecord, armyInfo, valueOf } from './ledger.js';
 import { planMarch } from './march.js';
 import { SPECIALS, MAX_SKILL, costOf, castSpecial } from './specials.js';
@@ -57,8 +58,9 @@ export function bridgeState(s) {
   return {contested:false,pressure,owner:!side||side===held?held:0};
 }
 export function earnings(s,i,owner=bridgeState(s).owner) {
-  const mines=s.muster.leaders[i].mines;
-  return 40+(owner===direction(i)?4:0)+mines.reduce((n,lv,j)=>n+lv*MINES[j].bonus,0);
+  const l=s.muster.leaders[i];
+  const base=s.muster.frontier?output(l,'gold'):40+l.mines.reduce((n,lv,j)=>n+lv*MINES[j].bonus,0);
+  return base+(owner===direction(i)?4:0);
 }
 export const minePrice=(s,i,site)=>MINES[site].cost+s.muster.leaders[i].mines[site]*65;
 const success = message => ({ok:true,message});
@@ -78,7 +80,7 @@ export function factionsFor(faction,seed,allies=[]){
   const friendly=[0,1].map(i=>FACTION.includes(allies[i])?allies[i]:pick());
   return [faction,...friendly,pick(),pick(),pick()];
 }
-function setup(s,allies=[]) {
+function setup(s,allies=[],frontier=false) {
   if(!FACTION.includes(s.faction)) throw Error('Choose a team faction.');
   const picks=[0,1].map(i=>FACTION.includes(allies[i])?allies[i]:'');
   const factions=factionsFor(s.faction,s.seed,picks);
@@ -87,6 +89,10 @@ function setup(s,allies=[]) {
   s.gold=s.enemy.gold=300;
   s.muster={version:8,picks,seed:s.seed,tick:0,log:[],
     leaders:factions.map(faction=>({faction,gold:300,keep:1,mines:[0,0],forge:newForge(),skills:{},slots:Array(CAPACITY).fill(null),sent:0,plan:0,aiAt:0}))};
+  if(frontier){
+    s.muster.frontier=true;
+    s.muster.leaders.forEach(foundKeep);
+  }
   s.structures=layout();
 }
 
@@ -186,6 +192,7 @@ function validate(s) {
     m.version=8;
   }
   check(m?.version===8 && int(m.seed,0xffffffff) && int(m.tick,1000000) && m.tick/10===s.time);
+  check(m.frontier===undefined||m.frontier===true);
   check(FACTION.includes(s.faction)&&FACTION.includes(s.enemyFaction)&&!s.roster.length&&!s.enemyRoster.length);
   check(s.wave===(s.status==='preparation'?0:Math.floor(m.tick/WAVE)+1));
   check(Array.isArray(m.leaders)&&m.leaders.length===6&&Array.isArray(m.log)&&m.log.length<=25000);
@@ -193,6 +200,8 @@ function validate(s) {
   for(const [i,l] of m.leaders.entries()){
     check(FACTION.includes(l.faction) && (i%3!==0||l.faction===(i===0?s.faction:s.enemyFaction)));
     check(int(l.keep,3)&&l.keep>=1&&Array.isArray(l.mines)&&l.mines.length===2&&l.mines.every(v=>int(v,2)));
+    if(m.frontier)migrateCrew(l,m.tick);
+    check(m.frontier?validKeep(l,m.tick):l.peasants===undefined&&l.lumber===undefined);
     check(l.skills && typeof l.skills==='object' && !Array.isArray(l.skills));
     for(const [id,tier] of Object.entries(l.skills))check(TROOPS[l.faction].some(t=>t.id===id)&&int(tier,MAX_SKILL));
     check(l.forge && !Array.isArray(l.forge) && TECH.every(t=>int(l.forge[t.id],COSTS.length)));
@@ -262,7 +271,11 @@ function attach({state:s,spawn,teamLimit}) {
       leader.forge[tech.id]++;
       return success(tech.name+' '+(tier+1)+' ready for your next wave');
     }
+    if(m.frontier&&['hire','assign','refundPeasant'].includes(type)){
+      return manageCrew(leader,cmd,s.status==='preparation',pay);
+    }
     if(type==='mine'){
+      if(m.frontier)return no('Assign a peasant to gather gold.');
       if(![0,1].includes(cmd.site))return no('Choose a mine site.');
       const level=leader.mines[cmd.site],cost=minePrice(s,i,cmd.site);
       if(s.status==='preparation'&&level){
@@ -283,7 +296,10 @@ function attach({state:s,spawn,teamLimit}) {
       if(def.hero&&slots.some(p=>p&&UNIT_MAP[p.id].hero))return no('One hero per commander.');
       const cost=price(def.id);
       if(cost>leader.gold)return no('Need '+(cost-leader.gold)+' more gold.');
+      const wood=m.frontier?lumberPrice(def.id):0;
+      if(wood>leader.lumber)return no('Need '+(wood-leader.lumber)+' more lumber.');
       if(!fits(slots,cmd.point===undefined?pointOf(slot):cmd.point,-1,def.id))return no('Troop footprints must not overlap.');
+      if(m.frontier)leader.lumber-=wood;
       pay(cost); slots[slot]={id:def.id,rank:1};
       setPoint(slots[slot],cmd.point);
       return success(def.name+' recruited');
@@ -307,7 +323,9 @@ function attach({state:s,spawn,teamLimit}) {
     }
     if(type==='sell'){
       const amount=refund(s,unit);ledger.dismiss(unit);slots[slot]=null;pay(-amount);
-      return success('Dismissed for '+amount+' gold');
+      const wood=lumberRefund(s,unit);
+      if(m.frontier)leader.lumber=Math.min(99999,leader.lumber+wood);
+      return success('Dismissed for '+amount+' gold'+(wood?' and '+wood+' lumber':''));
     }
     if(type==='upgrade'){
       if(unit.branch)return no('This veteran already chose a path.');
@@ -334,12 +352,16 @@ function attach({state:s,spawn,teamLimit}) {
     // Every commander builds on the same budget. Stagger investment so the
     // three armies do not skip recruitment on the same rotations.
     const first=3+i%3;
-    if(!easy&&count>=first&&l.mines[0]===0){act(i,{type:'mine',site:0});return;}
+    if(m.frontier){
+      const order=crewOrder(l,count,first,easy,hard);
+      if(order){act(i,order);return;}
+    }
+    if(!m.frontier&&!easy&&count>=first&&l.mines[0]===0){act(i,{type:'mine',site:0});return;}
     if(l.keep<2&&count>=first+1){act(i,{type:'keep'});return;}
-    if(count>=first+2&&l.mines[1]===0){act(i,{type:'mine',site:1});return;}
+    if(!m.frontier&&count>=first+2&&l.mines[1]===0){act(i,{type:'mine',site:1});return;}
     if(l.keep<3&&count>=first+5){act(i,{type:'keep'});return;}
-    if(count>=12&&!easy&&l.mines[1]<2){act(i,{type:'mine',site:1});return;}
-    if(count>=(hard?13:16)&&l.mines[0]<2){act(i,{type:'mine',site:0});return;}
+    if(!m.frontier&&count>=12&&!easy&&l.mines[1]<2){act(i,{type:'mine',site:1});return;}
+    if(!m.frontier&&count>=(hard?13:16)&&l.mines[0]<2){act(i,{type:'mine',site:0});return;}
     // Prioritize groups of veterans. Put some of the treasury aside
     // between recruits and promotions to train their specialties.
     const ranks=l.slots.reduce((n,p)=>n+(p?.rank||1)-1,0);
@@ -441,7 +463,7 @@ function attach({state:s,spawn,teamLimit}) {
     }else result=act(0,cmd);
     if(result.ok){
       const entry={tick:m.tick,type:cmd.type};
-      const fields={keep:[],skill:['id'],forge:['tech'],mine:['site'],move:['slot','to'],recruit:['slot','id'],sell:['slot'],upgrade:['slot'],start:[]};
+      const fields={keep:[],hire:['job'],assign:['job'],refundPeasant:[],skill:['id'],forge:['tech'],mine:['site'],move:['slot','to'],recruit:['slot','id'],sell:['slot'],upgrade:['slot'],start:[]};
       for(const key of fields[cmd.type])entry[key]=cmd[key];
       if(cmd.type==='upgrade'&&cmd.branch)entry.branch=cmd.branch;
       if(cmd.type==='move'||cmd.type==='recruit')setPoint(entry,cmd.point);
@@ -452,10 +474,12 @@ function attach({state:s,spawn,teamLimit}) {
   function tick(){
     m.tick++;
     if(m.tick%10===0)ledger.cleanup();
-    if(m.tick%100===0){
-      const {owner}=bridgeState(s);
+    const payday=m.tick%100===0;
+    if(m.frontier||payday){
+      const owner=payday?bridgeState(s).owner:0;
       for(let i=0;i<6;i++){
-        const gain=Math.min(99999-leaders[i].gold,earnings(s,i,owner));leaders[i].gold+=gain;
+        const income=m.frontier?gather(leaders[i],m.tick)+(owner===direction(i)?4:0):earnings(s,i,owner);
+        const gain=Math.min(99999-leaders[i].gold,income);leaders[i].gold+=gain;
         ledger.rows[i].earned+=gain;
         if(i===0)s.stats.goldEarned+=gain;
         if(i===3)s.enemy.goldEarned+=gain;
@@ -516,7 +540,7 @@ function wrap(game){
   const {state,command,update,serialize,togglePause,setSpeed,drainAudioEvents}=game;
   return {state,command,update,serialize,togglePause,setSpeed,drainAudioEvents};
 }
-export function teams({faction='alliance',difficulty='normal',seed=42,allies=[]}={}){
-  return wrap(createGame({faction,difficulty,seed},{...rules,setup:s=>setup(s,allies)}));
+export function teams({faction='alliance',difficulty='normal',seed=42,allies=[],frontier=false}={}){
+  return wrap(createGame({faction,difficulty,seed},{...rules,setup:s=>setup(s,allies,frontier)}));
 }
 export function resume(json){return wrap(restoreGame(json,rules));}

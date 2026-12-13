@@ -39,6 +39,10 @@ const page = (await readFile(path.join(app,html),'utf8'))
   .replace('<!-- licenses -->', () => credits+'<pre>'+notices.join('\n\n').replaceAll('&','&amp;').replaceAll('<','&lt;')+'</pre>');
 await mkdir(path.dirname(output), {recursive:true});
 await writeFile(output, page);
+if(js==='war.js'){
+  // Open straight into the experiment while retaining the mode switch offline.
+  await writeFile(path.join(root,'dist','Castle-Strike-Frontier.html'),page.replace('<body>','<body data-mode="frontier">'));
+}
 console.log('Built '+output+' ('+(Buffer.byteLength(page)/1048576).toFixed(1)+' MiB)');
 }
 await bundle('index.html','war.js','teams.css','Castle-Strike.html','duel.html','Castle-Strike-Duel.html');

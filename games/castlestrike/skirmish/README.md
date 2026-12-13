@@ -2,6 +2,23 @@
 
 [Play 3v3 on GitHub Pages](https://krondoggy.github.io/Clickstrike/games/castlestrike/skirmish/). Join Rowan and Vale against three enemy commanders. Each commander fields their own faction. Both teams fight along one wide road. Each side defends two forward towers, two inner towers and one shared castle. Each commander has a separate formation and treasury. **Full map** shows all three friendly camps. Enemy formations stay hidden until their troops march.
 
+## Frontier 3v3 playtest
+
+Choose **Frontier** in the Mode row, then **New 3v3 Frontier**. The local [Frontier menu](http://localhost:4173/games/castlestrike/skirmish/?mode=frontier) and the offline file `dist/Castle-Strike-Frontier.html` open it directly. Frontier has a separate save. Skirmish keeps its existing gold income and mine upgrades.
+
+Each of the six commanders has a 96 by 60 meter base behind the formation yard. Two mine entrances and a forest sit roughly 50 meters behind the keep. You start with 300 gold and 100 lumber. Three miners and one woodcutter start working when battle begins. Select your keep or press **K** to hire a peasant for 75 gold, up to ten total. You can refund extra hires before launch. Choose a troop card to open the formation, place it and select **Begin battle**.
+
+| Job | Delivery per peasant | Uses |
+| --- | --- | --- |
+| Miner | 26 gold per trip | Recruits, peasants, buildings, training and promotions |
+| Woodcutter | 24 lumber per trip | All recruits, especially ranged and siege units |
+
+Peasants walk out, gather for three seconds, then carry their load back to the keep. A round trip takes 19 to 23 seconds depending on the route. Resources become available only when the peasant reaches the keep. The bars under each resource track the next delivery. Holding the bridge still pays a separate 4 gold per 10 seconds.
+
+Tap a mine or the forest, or use the **+** beside either resource to change one peasant's next job. Anyone already on the road finishes their current delivery first. Press **B** to visit the base. **Formation** returns to your troops.
+
+Try hiring one miner and placing a Sun Guard and a Skylark. That leaves 15 gold and 35 lumber. All five AI commanders hire, reassign and recruit with the same rules. The usual 35-second rotation, formation bonuses and shared castle victory still apply. Each recruit costs gold and lumber once, then marches again for free. Dismissing a troop refunds both resources in full before launch and 75% rounded down during battle.
+
 ## Formations and bases
 
 Your formation table sits behind the shared castle. Drag a troop card onto the table, or choose a card and click or tap any open spot. Position up to 48 troops. The right edge faces the enemy. Each ring shows the space that troop needs on the march. Rings can touch, even in the same guide square. A red cross means the footprints overlap.

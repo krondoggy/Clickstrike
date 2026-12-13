@@ -1,5 +1,6 @@
 import { veteran, benefits, cooldownOf } from './veterans.js';
 import { keepName } from './lineup.js';
+import { lumberPrice } from './frontier.js';
 import { SPECIALS, skillText } from './specials.js';
 import { createDisplay } from './display.js';
 import { ARMIES, FACTION, TROOPS, CARDS, COUNTERS, unlock, profile } from './armies.js';
@@ -28,9 +29,9 @@ export function factionButton(f){
     '<i class="crest '+f+'" aria-hidden="true"></i><span>'+army.name+'</span></button>';
 }
 
-export function card(d,i){
+export function card(d,i,frontier=false){
   return '<button class="troop '+(d.hero?'champion':d.role)+'" data-unit="'+d.id+'" '+
-    'aria-label="Recruit '+d.name+' for '+d.cost+' gold. '+d.job+'. '+d.ability+'. '+d.text+' Special: '+SPECIALS[d.id].name+'.">'+
+    'aria-label="Recruit '+d.name+' for '+d.cost+' gold'+(frontier?' and '+lumberPrice(d.id)+' lumber':'')+'. '+d.job+'. '+d.ability+'. '+d.text+' Special: '+SPECIALS[d.id].name+'.">'+
     '<div class="portrait">'+portrait(d.id)+frame(d.faction)+'<kbd>'+((i+1)%10)+'</kbd><i class="copies" hidden aria-hidden="true"></i><i class="skill-pips" aria-hidden="true"></i><span>'+d.job+'</span></div>'+
     '<b>'+d.name+'</b><div class="stats"></div><div class="purchase"></div></button>';
 }
@@ -77,7 +78,7 @@ export function description(id,wave,rank=1,paired=false,forge,tier=0,inspection)
     '<div class="counter">Weak to '+d.counter.toLowerCase()+'</div></div>';
 }
 
-export function initBook(show,listen){
+export function initBook(show,listen,frontier=false){
   const $=id=>document.getElementById(id);
   const tabs=$('book-tabs'),units=$('book-units'),entry=$('book-entry');
   const display=createDisplay($('codex'),$('figure'),$('pose-controls'),listen);
@@ -92,7 +93,7 @@ export function initBook(show,listen){
     const focus=id===inspectedId?training?.inspection:null;
     const tier=focus?focus.tier:own?training.skills?.[id]:0;
     entry.innerHTML=description(id,wave,chosen?training.unit.rank:1,chosen&&training.paired,own?training.forge:null,tier,focus)+
-      '<div class="book-cost"><i class="coin"></i>'+d.cost+' · '+(keepName(unlock(d)))+'</div>'+
+      '<div class="book-cost"><i class="coin"></i>'+d.cost+(frontier?' gold · '+lumberPrice(id)+' lumber':'')+' · '+keepName(unlock(d))+'</div>'+
       '<button id="counter-link">View counter · '+counter.name+' →</button>';
     $('counter-link').onclick=()=>browse(counter.faction,counter.id);
   }

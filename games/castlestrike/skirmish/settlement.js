@@ -31,7 +31,7 @@ function turret(p,x,z,tint){
   part(p,'sphere',gold,x,6.08,z,.41,.41,.41);
   part(p,'box',iron,x,3.05,z+.6,.29,.88,.19);
 }
-function hall(p,level,trim){
+function hall(p,level,trim,roof=blue){
   foundation(p,6.8);
   part(p,'box',light,0,1.76,0,5.15,3.1,4.15);
   part(p,'box',rock,0,.69,0,5.5,.95,4.6);
@@ -41,12 +41,12 @@ function hall(p,level,trim){
     part(p,'box',iron,d*1.76,2,2.12,.72,1.11,.12);
     part(p,'box',gold,d*1.76,2,2.21,.47,.85,.12);
     for(let k=0;k<5;k++){
-      part(p,'box',k%2?blue:slate,0,4.84-k*.43,d*(.33+k*.6),6.43-k*.07,.27,.97,d*.62);
+      part(p,'box',k%2?roof:slate,0,4.84-k*.43,d*(.33+k*.6),6.43-k*.07,.27,.97,d*.62);
     }
     part(p,'box',gold,d*3,4,d*1.4,.19,.26,3.8,d*.62);
     part(p,'box',oak,d*.48,1.49,2.26,.9,2.44,.21);
     part(p,'box',trim,d*.48,2.83,2.56,1.32,.27,1.45,0,0,-d*.49);
-    if(level>=2)turret(p,2.97*d,-1.48,blue);
+    if(level>=2)turret(p,2.97*d,-1.48,roof);
     if(level>=3)turret(p,2.97*d,1.48,trim);
   }
   part(p,'box',gold,0,5,0,6.52,.26,.27);
@@ -87,13 +87,14 @@ function academy(p){
   part(p,'cylinder',gold,0,3.03,0,3.5,.21,3.5);
   part(p,'torus',crystal,0,3.27,0,3,3,3,Math.PI/2);
 }
-export function settlement(scene,camp,trim){
+export function settlement(scene,camp,trim,sites=works){
   const model=(key,build)=>{
-    const p=[],{x,z}=works[key];build(p);
-    const mesh=bakedMesh(p);mesh.position.set(x,0,camp.z+z);
+    const p=[],{x,z}=sites[key];build(p);
+    const mesh=bakedMesh(p);mesh.position.set(camp.x>0?-x:x,0,camp.z+z);
+    if(sites!==works)mesh.scale.setScalar(key==='hall'?1.5:1.28);
     scene.add(mesh);return mesh;
   };
-  const halls=[1,2,3].map(n=>model('hall',p=>hall(p,n,trim)));
+  const halls=[1,2,3].map(n=>model('hall',p=>hall(p,n,trim,camp.x>0?'#ae3525':blue)));
   const smith=model('armory',armory),school=model('academy',academy);
   const forgePlot=model('armory',site),schoolPlot=model('academy',site);
   const gem=model('academy',p=>{
@@ -104,6 +105,6 @@ export function settlement(scene,camp,trim){
     halls.forEach((h,i)=>h.visible=i+1===keep);
     forgePlot.visible=!(smith.visible=keep>=2);
     schoolPlot.visible=!(school.visible=gem.visible=keep>=3);
-    gem.position.y=5+.31*Math.sin(2*t);gem.rotation.y=t;
+    gem.position.y=5*gem.scale.y+.31*Math.sin(2*t);gem.rotation.y=t;
   };
 }

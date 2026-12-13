@@ -1,0 +1,90 @@
+#menu #modes a{
+  display:flex;align-items:center;justify-content:center;flex:1;gap:7px;
+  font:750 clamp(12px,1vw,15px) var(--serif);text-decoration:none;
+  min-height:32px;background:#0d1018ba;border:1px solid #8f774f;color:#ebd5ad
+}
+#menu #modes a[aria-current]{
+  background:linear-gradient(#2f5c99aa,#122449c4),var(--slate);
+  border-color:#ffcf6b;color:#ffefbd;box-shadow:inset 0 0 0 1px #362812
+}
+#modes small{font:750 9px Inter;color:#bbf3b6;text-transform:uppercase;letter-spacing:.08em}
+#menu #modes a:hover{filter:brightness(1.32)}
+#menu:has(#modes) .divider{height:17px;margin:2px auto -4px}
+@media(max-height:790px){
+  #menu:has(#modes) .divider{display:none}
+  #menu:has(#modes) .council-row{margin-top:6px}
+  #menu:has(#modes) .commission{margin-top:10px}
+}
+.frontier #arena #homeland,.frontier #arena #harvest button{
+  display:flex;align-items:center;justify-content:space-between;gap:4px;padding:5px 8px;
+  border:1px solid #937342;border-radius:1px;text-shadow:var(--chisel);
+  background:linear-gradient(125deg,#241715ad,#0b0a0de0),var(--timber) center/cover;
+  color:#ffdf97;box-shadow:var(--socket);font:700 clamp(11px,.95vw,15px) var(--serif)
+}
+#homeland small{font:600 clamp(10px,.77vw,13px) Inter;color:#efe4cc}
+#harvest{flex:1;display:grid;grid-template-rows:1fr 1fr;gap:5px}
+#harvest button{position:relative}
+#harvest button:after{
+  content:'';position:absolute;bottom:0;left:0;width:var(--progress,0);height:2px;
+  background:#ffcf68;box-shadow:0 0 4px #ffbf4266
+}
+#harvest [data-assign=lumber]:after{background:#96d988;box-shadow:0 0 4px #68cb4166}
+.frontier #arena #harvest button:disabled{filter:none}
+#harvest button:disabled strong{visibility:hidden}
+#harvest .stock,.frontier .purchase span{display:flex;align-items:center;justify-content:center;gap:3px}
+.frontier #arena #harvest .stock b{font:800 clamp(15px,1.44vw,25px)/1 var(--serif);color:#ffda72;font-variant-numeric:tabular-nums}
+.frontier #arena #harvest .stock #lumber,.frontier .purchase .wood{color:#bfe6a0}
+#harvest .coin,#harvest .timber{font-size:clamp(15px,1.4vw,23px)}
+.timber{
+  display:inline-block;flex:none;width:1.04em;height:.65em;position:relative;
+  border:1px solid #f0c182;background:linear-gradient(#e4ae6d,#88552b 42%,#a96e39 48%,#502f17);
+  border-radius:28%;transform:rotate(-32deg);box-shadow:0 1px 2px #130707
+}
+.timber:before{content:"";position:absolute;left:-2px;top:-1px;width:48%;height:100%;border:1px solid #764222;
+  border-radius:50%;background:radial-gradient(#a9683d 20%,#f7ce91 35% 58%,#b28051)}
+#harvest .production{font:600 clamp(10px,.79vw,14px)/1.3 Inter;color:#fff1dc;text-align:left;white-space:nowrap;margin-left:auto}
+#harvest .production small{display:block;font:inherit;color:#bdd9af}
+#harvest strong{font:600 17px Inter;color:#ffda87}
+.frontier #arena .troop .purchase{gap:6px;font-size:clamp(10px,.82vw,14px);min-height:21px}
+.frontier #arena .troop .purchase .short{color:#ff9b80}
+.frontier #arena .troop[aria-pressed=true] .purchase span{color:#ffe8aa}
+.frontier #arena #sites [data-assign]{min-width:102px}
+.frontier #arena #sites [data-assign=lumber]{color:#d3f9af;border-color:#abd277}
+.frontier #arena #sites [data-assign] small{color:#efdeb8}
+.frontier #arena #sites [data-work=hall]{border-color:#ffdf80}
+.frontier #keep-panel{width:min(490px,95vw)}
+#crew{padding:10px 12px;background:linear-gradient(135deg,#162f2e,#121d29);border:1px solid #9a875e}
+#crew header{display:flex;justify-content:space-between;align-items:center;color:#ffdc8c}
+#crew h3{margin:0;font-size:17px}
+.work-jobs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.work-jobs b{font:700 13px Inter;color:#ffe196}
+.work-jobs div+div b{color:#c2edad}
+.work-jobs small{display:block;font-size:11px;color:#e1d9c5;margin:4px 0}
+#crew button{margin:3px 0 0;font:700 12px Inter;padding:9px 2px;width:100%;white-space:normal}
+#crew #crew-note{font-size:12px;margin:7px 0 0}
+#crew #refund-worker{padding:5px;margin-top:7px}
+@media(max-width:1180px){
+  .frontier #arena #harvest button,.frontier #arena #homeland{padding:4px;gap:2px}
+  .frontier #arena .troop .purchase{gap:4px;font-size:10px}
+  .frontier .purchase span{gap:2px}
+}
+@media(max-width:960px){
+  #harvest{grid-template-columns:1fr 1fr;grid-template-rows:1fr;gap:4px}
+  .frontier #arena #harvest button{display:grid;grid-template-columns:1fr auto;padding:2px 5px}
+  #harvest strong{grid-area:1/2/3/3}
+  #harvest .production{margin:0;text-align:center;font-size:9px}
+  #harvest .production small{display:inline;padding-left:4px}
+  .frontier #arena #homeland{padding:2px 5px}
+}
+@media(max-width:560px),(max-height:590px){
+  #harvest .production small{display:block;padding:0}
+  .frontier #arena #sites [data-assign]{min-width:70px}
+  .frontier #arena #preview-label{white-space:normal;max-width:72%;width:max-content}
+  #crew button{font-size:11px}
+}
+@media(max-height:590px) and (min-width:650px){
+  #harvest{grid-template-columns:1fr;grid-template-rows:1fr 1fr;gap:1px}
+  .frontier #arena #harvest button{display:flex}
+  #homeland small,#harvest .production small{display:none}
+  .frontier #arena #homeland{justify-content:center}
+}

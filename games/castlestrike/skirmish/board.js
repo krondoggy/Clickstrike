@@ -81,6 +81,14 @@ export const works={
   mine0:{x:-151,z:-7},mine1:{x:-151,z:7},
   hall:{x:-143,z:0},armory:{x:-135.5,z:-7},academy:{x:-135.5,z:7},
 };
+// Frontier estates fill the land behind each drill yard. The east bank
+// mirrors X only, keeping both sides' mine entrances facing the camera.
+export const estate={
+  mine0:{x:-207,z:-14},mine1:{x:-211,z:13},
+  hall:{x:-159,z:0},armory:{x:-141,z:-13},academy:{x:-141,z:13},
+};
+export const ESTATE_WIDTH=96, ESTATE_DEPTH=60, ESTATE_X=-178;
+export const estates=[1,-1].flatMap(sign=>[0,-ESTATE_DEPTH,ESTATE_DEPTH].map(z=>({x:sign*ESTATE_X,z})));
 export const MINES=[
   {name:'Gold mine',cost:120,bonus:7,...works.mine0},
   {name:'Deep mine',cost:155,bonus:13,...works.mine1},

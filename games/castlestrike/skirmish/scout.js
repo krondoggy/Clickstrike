@@ -1,6 +1,7 @@
 import { ARMIES, CARDS, unlock } from './armies.js';
 import { NAMES, COLORS, timeToTurn } from './lineup.js';
 import { portrait } from './cards.js';
+import { lumberPrice } from './frontier.js';
 
 const $=id=>document.getElementById(id);
 
@@ -72,8 +73,9 @@ export function initScout({match,show,inspect,edit,choose}){
     const d=CARDS[choice.id];
     $('intel-tip').innerHTML='<b>Against '+CARDS[choice.against].name+', try '+d.name+'.</b> '+d.text;
     pick.hidden=false;
-    pick.textContent='Select '+d.name+' · '+d.cost+'g';
-    pick.disabled=s.gold<d.cost||!s.muster.leaders[0].slots.includes(null);
+    const wood=s.muster.frontier?lumberPrice(d.id):0,leader=s.muster.leaders[0];
+    pick.textContent='Select '+d.name+' · '+d.cost+'g'+(wood?' '+wood+' lumber':'');
+    pick.disabled=s.gold<d.cost||wood>leader.lumber||!leader.slots.includes(null);
     pick.onclick=()=>{panel.close();choose(choice.id);};
   }
   $('commanders').innerHTML=NAMES.slice(3).map((n,j)=>

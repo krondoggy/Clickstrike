@@ -1,12 +1,14 @@
 import { CARDS, TROOPS } from './armies.js';
 import { forgeLevel } from './forge.js';
 import { veteran } from './veterans.js';
+import { output } from './frontier.js';
 
 const stats=()=>({damage:0,healing:0,taken:0,blocked:0,kills:0,losses:0});
 export const impact=t=>t.damage+t.healing+(t.taken+t.blocked)*.5;
 export const valueOf=p=>CARDS[p.id].cost*(p.rank===3?2:1)+(p.rank>=2?Math.ceil(CARDS[p.id].cost*.7):0);
 export function armyInfo(l){
   return {value:l.slots.reduce((n,p)=>n+(p?valueOf(p):0),0),
+    ...(l.peasants?{lumber:output(l,'lumber')}:{}),
     keep:l.keep,armory:forgeLevel(l.forge),academy:Object.values(l.skills).reduce((n,v)=>n+v,0),
     veterans:l.slots.filter(p=>p?.branch).length};
 }
@@ -84,6 +86,7 @@ export function validateLedger(s,check){
     check(validStats(r)&&validNumber(r.earned)&&validNumber(r.spent)&&r.units&&typeof r.units==='object');
     for(const [id,v] of Object.entries(r.units))check(owns(i,id)&&validStats(v));
     check(r.march===null||r.march&&['keep','value','armory','academy','veterans','income'].every(k=>validNumber(r.march[k])));
+    if(s.muster.frontier&&r.march)check(validNumber(r.march.lumber));
     for(const p of leaders[i].slots)if(p?.service)check(validStats(p.service)&&typeof p.service.tag==='string'&&validNumber(p.service.marches));
   }
   check(ledger.sources&&typeof ledger.sources==='object'&&Object.keys(ledger.sources).length<5000);
