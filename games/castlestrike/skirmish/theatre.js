@@ -308,6 +308,37 @@ export class WarField extends Battlefield {
       this.paintFigure(c,UNIT_MAP[u.unitId],u,p,k*.66,this.time,this.reducedMotion);
     }
   }
+  _pickUnit(event){
+    // Keep precise model hits. On a tap between limbs or on a health bar,
+    // use the nearest figure at its rendered (interpolated) position.
+    if(!this.fallback){
+      const hit=super._pickUnit(event);
+      if(hit||event.type!=='pointerup')return hit;
+    }
+    const rect=this.canvas.getBoundingClientRect(),x=event.clientX-rect.left,y=event.clientY-rect.top;
+    const scale=this.viewWidth/this.width;
+    const radius=Math.max(event.pointerType==='touch'?16:9,scale*.72);
+    let best=radius,choice=null;
+    const consider=(u,foot,head)=>{
+      if(u.hp<=0||u.action==='dead')return;
+      const dy=y-(head.y+foot.y)/2;
+      const score=Math.hypot(x-foot.x,Math.max(0,Math.abs(dy)-(foot.y-head.y)/2))+.2*Math.abs(dy);
+      if(score<best){best=score;choice=u;}
+    };
+    if(this.fallback){
+      for(const u of this.fallbackUnits||[]){
+        const p=this.project(u.x,u.z);
+        consider(u,p,{y:p.y-Math.max(12,scale*1.6)});
+      }
+    }else{
+      for(const {position:p,userData} of this.units.values()){
+        const u=userData.unit;
+        const h=userData.height*(u.rosterId==='plan'?.65:1);
+        consider(u,this.project(p.x,p.z,p.y),this.project(p.x,p.z,p.y+h+.25));
+      }
+    }
+    return choice;
+  }
   _visibleUnits(s){
     const units=[...s.units];
     for(let i=0;i<3;i++){
@@ -438,6 +469,20 @@ export class WarField extends Battlefield {
     }
     c.restore();
   }
+  markSelection(){
+    const root=this.units?.get(this.selected);
+    const u=this.fallback?this.fallbackUnits?.find(unit=>unit.id===this.selected):root?.userData.unit;
+    if(!u||u.hp<=0||u.action==='dead')return;
+    const p=root?this.project(root.position.x,root.position.z,root.position.y+root.userData.height+.25)
+      :this.project(u.x,u.z,2.4);
+    const c=this.ink;
+    c.save();
+    c.translate(Math.round(p.x),Math.round(p.y)-6);
+    c.beginPath();
+    c.moveTo(-8,-11);c.lineTo(0,-8);c.lineTo(8,-11);c.lineTo(0,0);c.closePath();
+    c.fillStyle='#ffdf77';c.strokeStyle='#231610';c.lineWidth=2;
+    c.stroke();c.fill();c.restore();
+  }
   draw(s,dt,events=[]){
     if(this.lastState!==s){this.contacts=new Contacts();this.aftermath.clear();}
     if(this.lastState!==s){this.casts=[];this.combatText.reset();}
@@ -463,6 +508,7 @@ export class WarField extends Battlefield {
     const project=p=>this.project(p.x,p.z,p.y);
     for(const f of this.casts)paintCast(this.ink,f,this.time-f.at,this.viewWidth/this.width,project,this.reducedMotion);
     this.combatText.draw(this);
+    if(this.selected)this.markSelection();
     return this.cues;
   }
 }

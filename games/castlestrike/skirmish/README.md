@@ -16,6 +16,10 @@ Each commander buys their own mines and keep tiers. Select the keep or press **K
 
 ## Reading the battle
 
+Select an occupied formation square to see the troop's stats for its next march, including promotions, training and formation bonuses. Click a friendly or enemy fighter on the road to track its current health, shields, combat effects and special cooldown. You can also pause with **Space** and inspect the field. Attack and DPS reflect ordinary hits before target armor and matchup bonuses.
+
+Click the stats panel to open the unit guide for that fighter. Select **← Recruits** or press **Esc** to return to the cards. While placing a recruit, **View stats** opens its guide without spending gold.
+
 The camera follows the opening march and frames both front lines when they meet. Tap or drag along the narrow lane map to jump to a fight. The small towers show which defenses still stand. Select **Follow** to return to automatic tracking. The bronze bridge emblem fills blue or red as control shifts. Only owning the crossing earns the existing four-gold bonus. Fire and smoke mark heavily damaged defenses.
 
 In formation view, choose a recruit to preview placement bonuses. A shield marks Sunwall protection and orange chevrons show Pack Hunt. Purple hearts show Soul Harvest range at launch. Green hearts indicate Wild Bloom range and gold shields indicate Last Vow range. Battle movement can change that distance. **Repeat** or holding Shift leaves the same troop selected after purchase while you can afford more. Card badges show how many copies you have in formation.

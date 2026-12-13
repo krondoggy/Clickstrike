@@ -1,4 +1,4 @@
-import { SPECIALS,costOf } from './specials.js';
+import { costOf } from './specials.js';
 import { initSmithy } from './smithy.js';
 import { COSTS, TECH } from './forge.js';
 import { initRadar } from './radar.js';
@@ -9,8 +9,8 @@ import { WarField } from './theatre.js';
 import { locate } from './contacts.js';
 import { SkirmishAudio } from './score.js';
 import { ARMIES, CARDS as UNIT_MAP, FACTION, pack, profile, placementHint } from './armies.js';
-import { initBook, portrait, factionButton, card, description } from './cards.js';
-import { getUnitStats } from '../src/unit-stats.js';
+import { initBook, portrait, factionButton, card, description, inspectionCard } from './cards.js';
+import { inspectUnit, marchWave as nextTurnWave } from './inspection.js';
 import {
   KEY as SAVE_KEY, SIDES, NAMES, COLORS, MINES, TROOPS, WAVE, teams, resume, covered, price, unlock,
   KEEP_X, CAMPS, keepName, nextPair, timeToTurn, factionOf, upgrade, refund, minePrice, earnings, timeToWave, timeToPay,
@@ -133,17 +133,24 @@ initScout({show,match:()=>game.state,choose:id=>pickCard(id,false),edit:()=>setV
   book(factionOf(s,i),id,s.muster.leaders[i].lastMarch.wave,'enemy');
 }});
 const book=initBook(show,id=>audio.signature(id,{},true));
-all('.codex').forEach(b=>b.onclick=()=>{
-  if(menuOpen())book(faction);
-  else book(game.state.faction,recruit||me()[selected]?.id,nextTurnWave(game.state),undefined,{
-    faction:game.state.faction,skills:game.state.muster.leaders[0].skills,forge:game.state.muster.leaders[0].forge,unit:me()[selected],paired:pack(me(),selected),
-  });
-});
-$('inspection').onclick=()=>{
-  const live=game.state.units.find(u=>u.id===inspected);
-  if(live)book(UNIT_MAP[live.unitId].faction,live.unitId,game.state.wave,live.team,{liveTier:live.summonedBy?null:live.specialLevel});
-};
-const nextTurnWave=s=>s.wave+(3-s.wave%3)%3+1;
+function selectedUnit(){
+  return inspectUnit(game.state,selected===null?inspected:{commander:0,slot:selected});
+}
+function openGuide(){
+  if(menuOpen()){book(faction);return;}
+  const s=game.state,focus=selectedUnit();
+  // Only the inspected fighter's data is public for an enemy commander.
+  const training=focus?.live?{inspection:focus}:{...s.muster.leaders[focus?.commander??0],inspection:focus};
+  book(focus?UNIT_MAP[focus.id].faction:s.faction,focus?.id||recruit,focus?.wave??nextTurnWave(s),focus?.team,training);
+}
+all('.codex').forEach(b=>b.onclick=openGuide);
+$('inspection').onclick=openGuide;
+function clearSelection(){
+  selected=recruit=inspected=hover=null;
+  field.selected=null;
+  updateHud();
+}
+$('close-unit').onclick=clearSelection;
 const openForge=initSmithy({show,order,match:()=>game.state,selected:()=>selected,wave:nextTurnWave,
   preview(id){
     const s=game.state,leader=s.muster.leaders[0],j=leader.slots.findIndex(p=>p?.id===id);
@@ -212,19 +219,27 @@ function enter(match){
   if(!field){
     field=new WarField($('field'),{
       onSelect(u){
-        if(u?.rosterId==='plan'){
-          field.selected=null;
-          if(!u.commander&&!field.editing)setView(true);
+        if(!u){
+          if(inspected!==null)clearSelection();
           return;
         }
-        if(!field.editing){inspected=u?.id||null;updateHud();}
+        const plan=u.rosterId==='plan';
+        if(plan&&u.commander===0){
+          choose(u.slot);
+          return;
+        }
+        selected=recruit=hover=null;
+        inspected=plan?{commander:u.commander,slot:u.slot}:u.id;
+        field.selected=u.id;
+        audio.play('select');updateHud();
       },
       onGround(x,z){
+        if(inspected!==null)clearSelection();
         if(Math.abs(x-CAMPS[0].x)<YARD_WIDTH/2&&Math.abs(z-CAMPS[0].z)<YARD_DEPTH/2)setView(true);
         else if(Math.abs(x-works.hall.x)<12&&Math.abs(z)<13)setView(true,false,0,true);
       },
     });
-    field.canvas.setAttribute('aria-label','Battlefield. Select a fighter to see its current health. Drag to pan, scroll to zoom.');
+    field.canvas.setAttribute('aria-label','Battlefield. Select a fighter to inspect stats and abilities. Drag to pan, scroll to zoom.');
     window.addEventListener('resize',()=>requestAnimationFrame(()=>{field.resize();if(field.following)field.follow(game.state);else field.view(field.editing,true,field.overview,0,field.baseOnly);}));
     field.canvas.addEventListener('wheel',()=>{field.cameraTarget=null;},{passive:true});
   }
@@ -322,7 +337,7 @@ function pickCard(id,toggle=true){
   if(s.gold<price(id)){notify('Need '+(price(id)-s.gold)+' more gold for '+u.name+'.');audio.play('deny');return;}
   if(!field.editing||field.baseOnly)setView(true);
   if(u.hero&&me().some(p=>p&&UNIT_MAP[p.id].hero)){notify('You already have a hero.');return;}
-  recruit=toggle&&recruit===id?null:id;selected=null;hover=null;
+  recruit=toggle&&recruit===id?null:id;selected=hover=inspected=field.selected=null;
   audio.play('select');updateHud();
 }
 function choose(j,shift=false){
@@ -338,7 +353,7 @@ function choose(j,shift=false){
   }
   if(selected!==null && selected!==j){order('move',{slot:selected,to:j});return;}
   if(!me()[j]){notify('Select a troop card, then place it here.');return;}
-  recruit=null;selected=selected===j?null:j;hover=null;
+  recruit=inspected=field.selected=hover=null;selected=selected===j?null:j;
   audio.play('select');updateHud();
 }
 $('march').onclick=()=>game.state.status==='preparation'?order('start'):toggleView();
@@ -358,14 +373,14 @@ $('roster').onpointerleave=()=>{hover=null;details();};
 $('roster').onfocusin=e=>{if(e.target.matches(':focus-visible')){hover=e.target.dataset.unit;details();}};
 $('roster').onfocusout=()=>{hover=null;details();};
 function details(){
-  const box=$('details');box.hidden=!hover;
-  if(!hover)return;
+  const box=$('details');box.hidden=!hover||!$('inspection').hidden;
+  if(box.hidden)return;
   setHTML(box,'<div class="book-portrait">'+portrait(hover)+'</div>'+description(hover,nextTurnWave(game.state),1,false,game.state.muster.leaders[0].forge,game.state.muster.leaders[0].skills[hover]));
 }
 document.addEventListener('keydown',e=>{
   // A shortcut may arrive after the dialog closed but before its close event.
   if(e.repeat||e.ctrlKey||e.altKey||e.metaKey||menuOpen()||document.querySelector('dialog[open]')||finished)return;
-  if(e.code==='Escape'){recruit=selected=inspected=hover=null;field.selected=null;updateHud();}
+  if(e.code==='Escape')clearSelection();
   if(e.code==='Space'){e.preventDefault();$('pause').click();}
   if(e.code==='KeyK')$('keep').click();
   if(e.code==='KeyG')$('forge').click();
@@ -459,10 +474,32 @@ function formation(s){
   const count=slots.filter((_,i)=>covered(slots,i)).length;
   const paired=slots.filter((_,i)=>pack(slots,i)).length;
   const army=ARMIES[s.faction];
-  changeText('line-title',def?def.name:army.name);
-  changeText('line-tip',recruit?'Tap an open square to deploy':p?'Tap a square to move or swap · Rank '+p.rank:
-    !total?'Choose a card, then place the troop on the field':count?count+' protected · '+total+'/'+CAPACITY+' deployed':paired?paired+' in packs · +15% attack speed':army.tip);
-  $('repeat').hidden=!edit||field.baseOnly;
+  const focus=selectedUnit(),panel=$('inspection');
+  if(!focus&&inspected!==null)inspected=field.selected=null;
+  panel.hidden=$('close-unit').hidden=!focus;
+  $('repeat').hidden=!!focus||!edit||field.baseOnly;
+  const guide=$('line').querySelector('.codex');
+  guide.hidden=!!focus;
+  const label=recruit?'View stats':'Units';
+  if(guide.textContent!==label)guide.textContent=label;
+  if(focus){
+    const d=UNIT_MAP[focus.id];
+    const side=focus.team==='enemy'?'Enemy':focus.commander?'Ally':'You';
+    const owner=focus.commander?side+' · '+NAMES[focus.commander]:side;
+    changeText('line-title',d.name);
+    changeText('line-tip',p?'Next march · Tap a square to move or swap':
+      owner+' · '+name(d.faction)+(focus.live?'':' · Next march'));
+    if(panel.dataset.house!==d.faction)panel.dataset.house=d.faction;
+    if(panel.dataset.team!==focus.team)panel.dataset.team=focus.team;
+    if($('line-title').dataset.house!==d.faction)$('line-title').dataset.house=d.faction;
+    const title='Open '+d.name+' in the unit guide';
+    if(panel.title!==title)panel.title=title;
+    setHTML($('inspect-stats'),inspectionCard(focus));
+  }else{
+    if($('line-title').dataset.house)delete $('line-title').dataset.house;
+    changeText('line-title',def?def.name:army.name);
+    changeText('line-tip',!total?'Choose a card, then place the troop on the field':count?count+' protected · '+total+'/'+CAPACITY+' deployed':paired?paired+' in packs · +15% attack speed':army.tip);
+  }
   $('scout').hidden=prep;
   $('follow').hidden=prep||edit;
   $('follow').setAttribute('aria-pressed',String(!!field.following));
@@ -590,14 +627,6 @@ function updateHud(){
   $('crossing').querySelector('.track').hidden=prep;
   changeText('owner',prep?'3 vs 3  ·  King’s Crossing':'Wave '+s.wave+' · '+(s.control>.7?'Allies +4 gold':s.control<-.7?'Enemy +4 gold':'Bridge contested'));
   $('influence').style.cssText='background:'+(s.control>0?'#6acbfa':'#f48265')+';left:'+(50+Math.min(s.control,0)*50)+'%;width:'+Math.abs(s.control)*50+'%';
-  const live=s.units.find(u=>u.id===inspected);
-  $('inspection').hidden=!live||field.editing;
-  if(live){
-    const stats=getUnitStats(s,live.unitId,{team:live.team,live});
-    const remaining=Math.max(0,Math.ceil(live.specialReady-s.time));
-    const skill=live.summonedBy?'Summoned':SPECIALS[live.unitId].name+' · '+(live.castAt?'Casting':remaining?remaining+'s':'Ready');
-    setHTML($('inspection'),'<b>'+UNIT_MAP[live.unitId].name+'</b> · '+NAMES[live.commander]+' · '+name(factionOf(s,live.commander))+'<br>'+fmt(live.hp)+' / '+fmt(live.maxHp)+' HP · '+fmt(stats.damage)+' ATK'+(live.shield?' · '+fmt(live.shield)+' shield':'')+'<br>'+UNIT_MAP[live.unitId].ability+' · Weak to '+UNIT_MAP[live.unitId].counter.toLowerCase()+'<br>'+skill+'<em>View 3D model →</em>');
-  }
   formation(s);layout();radar(s,field);
 }
 function conclude() {

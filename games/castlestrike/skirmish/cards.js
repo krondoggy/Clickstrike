@@ -33,14 +33,42 @@ export function card(d,i){
     '<div class="portrait">'+portrait(d.id)+frame(d.faction)+'<kbd>'+((i+1)%10)+'</kbd><i class="copies" hidden aria-hidden="true"></i><i class="skill-pips" aria-hidden="true"></i><span>'+d.job+'</span></div>'+
     '<b>'+d.name+'</b><div class="stats"></div><div class="purchase"></div></button>';
 }
-export function description(id,wave,rank=1,paired=false,forge,tier=0){
+const decimal=n=>Number(n.toFixed(2));
+const life=p=>Math.ceil(p.health)+' / '+p.maxHp+' HP'+(p.shield?'  +'+Math.ceil(p.shield)+' shield':'');
+const skillRank=tier=>tier?'Lv '+tier:'Base';
+const stat=(label,value,detail)=>'<span><small>'+label+'</small><b>'+value+'</b><small>'+detail+'</small></span>';
+
+export function inspectionCard({id,rank,stats:p,live,tier,readiness}){
+  const d=CARDS[id],skill=SPECIALS[id],summon=tier===null;
+  const role=d.job+(d.hero?' Lv '+p.level:'')+(summon?' · Summoned':' · Rank '+rank);
+  const effects=p.statuses.length?p.statuses.join(' · '):'Weak to '+d.counter.toLowerCase();
+  const subtitle=summon?'Cannot cast':skillRank(tier)+' · '+(live?readiness:skill.seconds+'s cooldown');
+  return '<span class="likeness">'+portrait(id)+frame(d.faction)+'<em>Guide ↗</em></span>'+
+    '<span class="combat-sheet">'+
+      '<span class="standing"><b>'+role+'</b><span>'+effects+'</span></span>'+
+      '<span class="life" style="--health:'+100*Math.min(1,p.health/p.maxHp)+'%">'+life(p)+'</span>'+
+      '<span class="attributes">'+stat('Attack',decimal(p.damage),p.attackType)+stat('Armor',p.armor,p.armorType)+
+        stat('Range',p.range+'m',d.canHitAir?'Air & land':'Ground')+
+        stat('Interval',decimal(p.attackInterval)+'s',decimal(p.damage/p.attackInterval)+' DPS')+
+      '</span></span>'+
+    '<span class="techniques">'+
+      '<span><b>'+d.ability+'</b><small>'+d.text+'</small></span>'+
+      '<span><b>'+(summon?'Raised guard':skill.name)+'</b> <em>'+subtitle+'</em>'+
+      (summon?'':'<small>'+skillText(id,tier)+'</small>')+'</span>'+
+    '</span>';
+}
+
+export function description(id,wave,rank=1,paired=false,forge,tier=0,inspection){
   const skill=SPECIALS[id];
-  const d=CARDS[id], p=profile(id,rank,wave,paired,forge);
+  const d=CARDS[id], p=inspection?.stats||profile(id,rank,wave,paired,forge);
+  const health=inspection?life(p):p.maxHp+' HP';
+  const status=inspection?[inspection.live?'In battle':'Wave '+inspection.wave, 'Rank '+inspection.rank,...p.statuses].join(' · '):'';
   return '<div class="unit-info"><small>'+d.job+' · '+ARMIES[d.faction].name+'</small>'+
-    '<strong>'+d.name+'</strong><div class="vitals">'+p.maxHp+' HP · '+p.damage+' ATK · '+p.armor+' armor</div>'+
+    '<strong>'+d.name+'</strong><div class="vitals">'+health+' · '+decimal(p.damage)+' ATK · '+p.armor+' armor</div>'+
+    (status?'<small>'+status+'</small>':'')+
     '<span><b>'+d.ability+'</b> · '+d.text+'</span>'+
     '<div class="skill-copy" style="--spell:'+skill.color+'"><b>'+skill.name+'</b> · '+(tier==null?'Summons cannot cast':(tier?'Lv '+tier:'Base')+' · '+skill.seconds+'s cooldown<br>'+skillText(id,tier))+'</div>'+
-    '<small>'+d.attackType+' · '+(d.canHitAir?'Air & ground':'Ground only')+' · Range '+p.range+' · '+Number(p.attackSpeed.toFixed(2))+'s per hit</small>'+
+    '<small>'+d.attackType+' · '+(d.canHitAir?'Air & ground':'Ground only')+' · Range '+p.range+' · '+decimal(p.attackInterval??p.attackSpeed)+'s per hit</small>'+
     '<div class="counter">Weak to '+d.counter.toLowerCase()+'</div></div>';
 }
 
@@ -56,7 +84,9 @@ export function initBook(show,listen){
     display(d,id===inspectedId?inspectedTeam:undefined);
     const own=d.faction===training?.faction;
     const chosen=own&&training.unit?.id===id;
-    entry.innerHTML=description(id,wave,chosen?training.unit.rank:1,chosen&&training.paired,own?training.forge:null,own?training.skills?.[id]:id===inspectedId?training?.liveTier:0)+
+    const focus=id===inspectedId?training?.inspection:null;
+    const tier=focus?focus.tier:own?training.skills?.[id]:0;
+    entry.innerHTML=description(id,wave,chosen?training.unit.rank:1,chosen&&training.paired,own?training.forge:null,tier,focus)+
       '<div class="book-cost"><i class="coin"></i>'+d.cost+' · '+(keepName(unlock(d)))+'</div>'+
       '<button id="counter-link">View counter · '+counter.name+' →</button>';
     $('counter-link').onclick=()=>browse(counter.faction,counter.id);

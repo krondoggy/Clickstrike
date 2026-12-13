@@ -49,7 +49,6 @@
       </div>
       <div id="wave-flash" hidden></div>
       <div id="message" role="status" hidden></div>
-      <button id="inspection" hidden></button>
       <div class="tools">
         <button class="icon" data-camera="in" aria-label="Zoom in">+</button>
         <button class="icon" data-camera="out" aria-label="Zoom out">−</button>
@@ -68,8 +67,11 @@
         </div>
       </aside>
       <section id="line">
-        <header><h2 id="line-title">Recruit troops</h2><span id="line-tip"></span><button id="repeat" aria-pressed="false" title="Keep placing the same recruit (Shift)">Repeat</button><button id="scout" aria-haspopup="dialog" title="Scout enemy waves (R)" hidden>Scout</button><button class="codex" aria-label="Open unit guide">Units</button></header>
-        <div id="roster"></div>
+        <header><h2 id="line-title">Recruit troops</h2><span id="line-tip"></span><button id="close-unit" title="Clear selection (Esc)" hidden>← Recruits</button><button id="repeat" aria-pressed="false" title="Keep placing the same recruit (Shift)">Repeat</button><button id="scout" aria-haspopup="dialog" title="Scout enemy waves (R)" hidden>Scout</button><button class="codex" aria-label="Open unit guide">Units</button></header>
+        <div class="command-deck">
+          <button id="inspection" aria-haspopup="dialog" aria-labelledby="line-title" aria-describedby="inspect-stats" hidden><span id="inspect-stats"></span></button>
+          <div id="roster"></div>
+        </div>
         <div id="details" hidden></div>
       </section>
       <aside id="orders">
@@ -220,7 +222,8 @@
     <h3>Upgrade your army</h3>
     <p>Every recruited troop uses a special automatically after its first attack, with a separate cooldown. Open Units and choose Special to watch and hear it. Upgrade your own keep (K) for new recruits. Keep II opens the Armory automatically. Keep III adds the Academy, where you can upgrade each recruited unit’s special three times. Select a troop and press G to jump to its special at Keep III. Summoned skeletons use basic attacks.</p>
     <p>Use Army upgrades to improve attack damage, health or attack speed for your future waves. Each has six levels with rising gold costs. Your allies and opponents buy upgrades separately. Research purchases are permanent for the match.</p>
-    <p>Select a placed troop to promote or dismiss it. Each promotion adds 32% base health and damage. Dismissals refund the full cost in preparation and 75% during battle. Edits apply on your next turn. After launch, the battle continues while you edit.</p>
+    <p>Tap a fighter to see live stats, even while paused. Tap the stats to open the unit guide. Press Esc or choose Recruits to go back.</p>
+    <p>Select a placed troop to check its next march, promote or dismiss it. Each promotion adds 32% base health and damage. Dismissals refund the full cost in preparation and 75% during battle. Edits apply on your next turn. After launch, the battle continues while you edit.</p>
     <p class="tip">F for formation · Space to pause · 1–9 and 0 to recruit · Esc to cancel · Scroll to zoom · Right-drag or swipe to pan</p>
     <button class="gold">Understood</button></form>
   </dialog>
