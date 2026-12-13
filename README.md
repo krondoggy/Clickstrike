@@ -1,17 +1,17 @@
-# Castle Strike 3v3
+# Castle Strike 3v3 · Frontier
 
-[Play Castle Strike](https://krondoggy.github.io/Clickstrike/games/castlestrike/skirmish/) · [Play Frontier](https://krondoggy.github.io/Clickstrike/games/castlestrike/skirmish/?mode=frontier) · [Player guide](games/castlestrike/skirmish/README.md)
+[Play Frontier](https://krondoggy.github.io/Clickstrike/) · [Player guide](games/castlestrike/skirmish/README.md)
 
 Lead an army with two AI allies against three enemy commanders. Defend four towers and one shared castle. A pair of commanders marches every 35 seconds. Your turn comes around every 105 seconds.
 
-Skirmish funds troops with regular income and mine upgrades. Frontier starts with an empty workforce. Hire miners and woodcutters to fund your army and buildings. Each mode saves separately in the browser.
+Start with one house, 10 population spaces and no workers. Hire miners and woodcutters to fund your army. Build more houses to make room for peasants and troops. Frontier is the only public mode. Older links open Frontier and leave previous Skirmish saves untouched.
 
 ## Development
 
 Use Node 22 or newer. Run `npm install`, then `npm start`. The local game runs at [localhost:4173](http://localhost:4173/games/castlestrike/skirmish/).
 
 - `npm test` runs the simulation and rendering unit tests.
-- `npm run test:skirmish` and `npm run test:frontier` exercise the offline builds.
+- `npm run test:frontier` exercises the offline game on desktop and mobile. `npm run test:skirmish` checks the archived rules in a private test fixture and the offline duel.
 - `npm run test:site` builds the public site, checks the old URLs and verifies a Frontier save and resume. Browser tests use Chrome and Playwright. Install Playwright with `npm install --no-save playwright` or set `PLAYWRIGHT_MODULE` to its entry module.
 - `npm run build:castle` creates standalone HTML files in `dist/` for offline use.
 

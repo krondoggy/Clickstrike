@@ -40,8 +40,8 @@ const page = (await readFile(path.join(app,html),'utf8'))
 await mkdir(path.dirname(output), {recursive:true});
 await writeFile(output, page);
 if(js==='war.js'){
-  // Open straight into the experiment while retaining the mode switch offline.
-  await writeFile(path.join(root,'dist','Castle-Strike-Frontier.html'),page.replace('<body>','<body data-mode="frontier">'));
+  // Both existing offline shortcuts now open Frontier.
+  await writeFile(path.join(root,'dist','Castle-Strike-Frontier.html'),page);
 }
 console.log('Built '+output+' ('+(Buffer.byteLength(page)/1048576).toFixed(1)+' MiB)');
 }

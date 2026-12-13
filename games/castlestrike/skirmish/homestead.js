@@ -5,6 +5,9 @@ import { workerPose } from './frontier.js';
 
 const wood='#764024',bark='#553223',cut='#ecbb76',gold='#f5be45';
 const noise=i=>{const n=Math.sin(i*72.11+33)*21475;return n-Math.floor(n);};
+export const village={x:-173,z:-16};
+// Fill the roadside row first, then the three plots along the back fence.
+const plots=[[0,2.75,-.07],[-7,2.5,.15],[7,2.4,-.17],[.6,-3.1,.05],[-6.6,-3.4,.09],[7.5,-3.6,-.11]];
 
 // Bake the woodland edge, rock face, log stacks and fences once. All six
 // districts reuse the geometry, with their own banners and working crews.
@@ -36,7 +39,7 @@ function terrain(){
   }
   // The fork separates the mine and logging trails. Short trees and
   // boulders break up open ground without hiding workers or stockpiles.
-  for(const [x,z,n] of [[-217,0,12],[-196,0,8],[-176,-19,7],[-170,20,8],[-136,21,4]]){
+  for(const [x,z,n] of [[-217,0,12],[-196,0,8],[-170,20,8],[-136,21,4]]){
     for(let k=0;k<n;k++){
       const px=x+(noise(k+x)-.5)*10,pz=z+(noise(k+z)-.5)*5;
       if(k%3)pine(px,pz,3+noise(k+z)*3.5);
@@ -56,6 +59,7 @@ function terrain(){
     fence(-203,side*22.7,9);
     for(let j=0;j<35;j++){
       const x=-205+noise(j+7)*70,z=side*(21+noise(900+j)*3);
+      if(z<0&&Math.abs(x-village.x)<11)continue;
       // Leave the mill wheel clear of the boulders along the fence.
       if(z>0&&z<23&&Math.abs(x-(workshops[1].x-1.77))<3)continue;
       part(p,'rock',j%3?'#475637':'#6f7e3b',x,.48,z,2,1+noise(j),2,.11,j);
@@ -100,6 +104,49 @@ function terrain(){
     if(i%3===0)part(p,'rock',i%2?'#feda7d':'#dba5ca',x-.1,.7,z,.37,.36,.39);
   }
   return bakedMesh(p);
+}
+
+function cottage(){
+  const p=[],stone='#887769',plaster='#efd292';
+  part(p,'box',stone,0,.28,0,5,.62,4.1);
+  part(p,'box',plaster,0,1.58,0,4.63,2.16,3.86);
+  part(p,'box',bark,0,2.6,0,4.9,.26,4.12);
+  // Plaster gable, four courses of clay tiles, dark timber verge boards.
+  for(let j=0;j<6;j++)part(p,'box',plaster,0,2.84+j*.31,0,4.66-j*.8,.32,3.8);
+  for(const d of [-1,1]){
+    for(let j=0;j<4;j++){
+      part(p,'box',j%2?'#984128':'#bc5931',d*(.34+j*.69),4.62-j*.54,0,1.04,.22,4.72,0,0,-d*.66);
+    }
+    part(p,'box',bark,d*1.39,3.78,2.35,3.69,.25,.24,0,0,-d*.66);
+    for(const x of [.75,2.28])part(p,'box',wood,d*x,1.57,1.96,.24,2.26,.23);
+    part(p,'box',bark,d*1.51,1.68,1.97,1.02,1.25,.14);
+    part(p,'box','#ffcd4f',d*1.51,1.7,2.06,.75,.94,.1);
+    part(p,'box',wood,d*1.51,1.7,2.13,.12,.97,.1);
+    part(p,'box',wood,d*1.51,1.7,2.13,.81,.12,.1);
+  }
+  part(p,'box','#ea8847',0,4.9,0,.39,.32,4.95);
+  part(p,'box',bark,0,3.41,1.97,.96,.96,.19,0,0,.785);
+  part(p,'box',gold,0,3.41,2.08,.59,.59,.15,0,0,.785);
+  part(p,'arch',bark,0,1.35,2.04,1.24,2.06,.31);
+  part(p,'arch',wood,0,1.23,2.18,.93,1.74,.18);
+  part(p,'box',stone,0,.19,2.38,1.72,.4,.78);
+  part(p,'box',stone,1.39,4.14,-.9,.82,2.57,.83);
+  part(p,'box','#563e36',1.39,5.42,-.9,1.1,.37,1.1);
+  return bakedMesh(p);
+}
+
+// One draw per visible village. All estates share the same cottage geometry.
+function buildVillage(house){
+  const row=new THREE.InstancedMesh(house.geometry,house.material,plots.length);
+  row.position.set(village.x,0,village.z);
+  row.castShadow=row.receiveShadow=true;
+  plots.forEach(([x,z,angle],j)=>{
+    row.setMatrixAt(j,new THREE.Matrix4().makeRotationY(angle).setPosition(x,0,z));
+  });
+  // Bound all six plots before reducing the count for a new game.
+  row.computeBoundingSphere();
+  row.count=1;
+  return row;
 }
 
 // Outboard of the last worker track, between the lamps and the fence.
@@ -228,14 +275,15 @@ function pose(p,i,s,reduced){
 }
 
 export function homesteads(scene,shaft,colors){
-  const scenery=terrain(),mine=shaft();
+  const scenery=terrain(),mine=shaft(),house=cottage();
   // Bake a rank only on first sight. Each visible site draws its stationary
   // frame and a single moving assembly, sharing geometry across all camps.
   const variants={gold:[],lumber:[]};
   const districts=estates.map((camp,i)=>{
     const base=new THREE.Group();
     base.position.z=camp.z;base.scale.x=direction(i);scene.add(base);
-    base.add(scenery.clone());
+    const houses=buildVillage(house);
+    base.add(scenery.clone(),houses);
     const wheels=[];
     for(const dx of [-3.3,2.7]){
       const model=mine.group.clone();
@@ -249,17 +297,22 @@ export function homesteads(scene,shaft,colors){
       return {root,job,rank:0};
     });
     const crew=new THREE.Group();base.add(crew);
-    return {base,crew,wheels,sites,model:peasant(colors[i])};
+    return {base,houses,crew,wheels,sites,model:peasant(colors[i])};
   });
   return (field,s)=>{
     const scale=field.viewWidth/field.width;
-    for(const [i,{base,crew,wheels,sites,model}] of districts.entries()){
+    for(const [i,{base,houses,crew,wheels,sites,model}] of districts.entries()){
       const visible=Math.abs(field.center.x-direction(i)*ESTATE_X)<field.width*.53+66 &&
         Math.abs(field.center.z-base.position.z)<field.viewHeight/scale*.8+ESTATE_DEPTH/2+12;
       if(visible!==base.visible)field.sun.shadow.needsUpdate=true;
       base.visible=visible;
       if(!base.visible)continue;
       const l=s.muster.leaders[i];
+      const count=l.houses??1;
+      if(houses.count!==count){
+        houses.count=count;
+        field.sun.shadow.needsUpdate=true;
+      }
       const moving=!field.reducedMotion&&s.status!=='preparation'&&l.peasants.some(p=>p.site==='gold');
       for(const wheel of wheels)wheel.rotation.z=moving?s.time*1.4:0;
       for(const site of sites){
@@ -341,6 +394,14 @@ export function paintHomesteads(field,s,colors){
     for(const [j,site] of [estate.hall,estate.armory,estate.academy].entries()){
       c.fillStyle=l.keep>j?'#d3c19d':'#635445';c.fillRect(site.x-4,site.z-3,8,6.6);
       if(l.keep>j)triangle(site.x,site.z-1.5,5,colors[i]);
+    }
+    for(let j=(l.houses??1)-1;j>=0;j--){
+      const x=village.x+plots[j][0],z=village.z+plots[j][1];
+      c.fillStyle='#f2ce87';c.fillRect(x-2.3,z-1.7,4.6,3.8);
+      c.fillStyle=bark;c.fillRect(x-.54,z,1.08,2.1);c.fillRect(x+1,z-4,.73,3);
+      triangle(x,z-1.42,2.92,'#a64225');
+      c.fillStyle=gold;
+      for(const d of [-1,1])c.fillRect(x+d*1.52-.34,z-.48,.68,1.06);
     }
     l.peasants.forEach((p,j)=>{
       const {x,z,mining,returning}=pose(p,j,s,field.reducedMotion);

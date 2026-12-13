@@ -1,5 +1,6 @@
 import { veteran, validPath, veteranStats, modifyHits } from './veterans.js';
 import { foundKeep, migrateCrew, validKeep, lumberPrice, lumberRefund, manageCrew, gather, output, crewOrder, beforeMarch, opening, KEEP_WOOD, industryCost, spendableGold, PEASANT_COST } from './frontier.js';
+import { HOUSE_COST, MAX_HOUSES, population, populationLimit, populationMessage } from './frontier.js';
 import { createLedger, validateLedger, fighterRecord, armyInfo, valueOf } from './ledger.js';
 import { planMarch } from './march.js';
 import { SPECIALS, MAX_SKILL, costOf, castSpecial } from './specials.js';
@@ -219,8 +220,9 @@ function validate(s) {
   for(const [i,l] of m.leaders.entries()){
     check(FACTION.includes(l.faction) && (i%3!==0||l.faction===(i===0?s.faction:s.enemyFaction)));
     check(int(l.keep,3)&&l.keep>=1&&Array.isArray(l.mines)&&l.mines.length===2&&l.mines.every(v=>int(v,2)));
+    check(Array.isArray(l.slots)&&l.slots.length===CAPACITY);
     if(m.frontier)migrateCrew(l,m.tick);
-    check(m.frontier?validKeep(l,m.tick):l.peasants===undefined&&l.lumber===undefined&&l.industry===undefined);
+    check(m.frontier?validKeep(l,m.tick):l.peasants===undefined&&l.lumber===undefined&&l.industry===undefined&&l.houses===undefined);
     check(l.skills && typeof l.skills==='object' && !Array.isArray(l.skills));
     for(const [id,tier] of Object.entries(l.skills))check(TROOPS[l.faction].some(t=>t.id===id)&&int(tier,MAX_SKILL));
     check(l.forge && !Array.isArray(l.forge) && TECH.every(t=>int(l.forge[t.id],COSTS.length)));
@@ -232,7 +234,6 @@ function validate(s) {
       check(Array.isArray(report.troops)&&report.troops.length<=CAPACITY&&report.troops.length<=l.sent);
       for(const p of report.troops)check(p&&int(p.rank,3)&&p.rank>0&&TROOPS[l.faction].some(d=>d.id===p.id));
     }
-    check(Array.isArray(l.slots)&&l.slots.length===CAPACITY);
     check(l.slots.filter(p=>p&&UNIT_MAP[p.id]?.hero).length<=1);
     for(const p of l.slots)if(p!==null)check(p&&typeof p.id==='string'&&TROOPS[factionOf(s,i)].some(d=>d.id===p.id)&&int(p.rank,3)&&p.rank>0&&unlock(UNIT_MAP[p.id])<=l.keep&&validPath(p));
     if(l.slots.some(p=>p?.point!==undefined)){
@@ -265,6 +266,15 @@ function attach({state:s,spawn,teamLimit}) {
     const budget=spendableGold(leader);
     const shortfall=cost=>no(cost<=leader.gold?'Keep '+PEASANT_COST+' gold for your first peasant.':
       'Need '+(cost-budget)+' more gold.');
+    if(type==='house'&&m.frontier){
+      if(leader.houses>=MAX_HOUSES)return no('All houses built.');
+      if(HOUSE_COST.gold>budget)return shortfall(HOUSE_COST.gold);
+      if(HOUSE_COST.lumber>leader.lumber)return no('Need '+(HOUSE_COST.lumber-leader.lumber)+' more lumber.');
+      leader.lumber-=HOUSE_COST.lumber;
+      pay(HOUSE_COST.gold);
+      leader.houses++;
+      return success('House built. Population limit '+populationLimit(leader)+'.');
+    }
     if(type==='industry'&&m.frontier){
       const {job}=cmd,cost=industryCost(leader,job);
       if(!cost)return no('Choose a mine or sawmill with upgrades available.');
@@ -309,7 +319,7 @@ function attach({state:s,spawn,teamLimit}) {
       leader.forge[tech.id]++;
       return success(tech.name+' '+(tier+1)+' ready for your next wave');
     }
-    if(m.frontier&&['hire','assign','refundPeasant'].includes(type)){
+    if(m.frontier&&['hire','assign','refundPeasant','dismissPeasant'].includes(type)){
       return manageCrew(leader,cmd,opening(s),pay);
     }
     if(type==='mine'){
@@ -332,6 +342,7 @@ function attach({state:s,spawn,teamLimit}) {
       if(!def||unit)return no('Choose an open spot.');
       if(unlock(def)>leader.keep)return no('Requires '+keepName(unlock(def))+'.');
       if(def.hero&&slots.some(p=>p&&UNIT_MAP[p.id].hero))return no('One hero per commander.');
+      if(m.frontier&&population(leader)>=populationLimit(leader))return no(populationMessage(leader));
       const cost=price(def.id);
       if(cost>budget)return shortfall(cost);
       const wood=m.frontier?lumberPrice(def.id):0;
@@ -502,7 +513,7 @@ function attach({state:s,spawn,teamLimit}) {
     }else result=act(0,cmd);
     if(result.ok){
       const entry={tick:m.tick,type:cmd.type};
-      const fields={keep:[],industry:['job'],hire:['job'],assign:['job'],refundPeasant:[],skill:['id'],forge:['tech'],mine:['site'],move:['slot','to'],recruit:['slot','id'],sell:['slot'],upgrade:['slot'],start:[]};
+      const fields={keep:[],house:[],industry:['job'],hire:['job'],assign:['job'],refundPeasant:[],dismissPeasant:[],skill:['id'],forge:['tech'],mine:['site'],move:['slot','to'],recruit:['slot','id'],sell:['slot'],upgrade:['slot'],start:[]};
       for(const key of fields[cmd.type])entry[key]=cmd[key];
       if(cmd.type==='upgrade'&&cmd.branch)entry.branch=cmd.branch;
       if(cmd.type==='move'||cmd.type==='recruit')setPoint(entry,cmd.point);

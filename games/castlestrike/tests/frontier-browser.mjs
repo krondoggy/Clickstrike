@@ -41,7 +41,8 @@ async function check(width,height,touch){
   };
   await page.goto(url);
   await page.waitForFunction(()=>window.castleStrike);
-  assert.equal(await page.getAttribute('#modes [aria-current]','data-mode'),'frontier');
+  assert.equal(await page.locator('#modes').count(),0);
+  assert.equal(await page.getAttribute('body','data-mode'),'frontier');
   await page.evaluate(key=>localStorage.setItem(key,'untouched'),KEY);
   await click('#new');
   await ready();
@@ -54,12 +55,14 @@ async function check(width,height,touch){
   await shot('base');
   assert.equal(await page.evaluate(()=>castleStrike.battlefield.bases.length),6);
   assert.ok(await page.evaluate(()=>castleStrike.battlefield.baseOnly));
-  assert.equal(await page.locator('#sites button:visible').count(),5);
+  assert.equal(await page.locator('#sites button:visible').count(),6);
+  assert.equal(await page.textContent('#population'),'Pop. 0/10');
   assert.deepEqual(await crew(),[]);
   await click('#sites [data-assign=gold]');
   await live('#keep-panel');
   assert.match(await page.textContent('#keep-wave'),/First wave in 00:/);
-  assert.equal(await page.textContent('#staff'),'0 / 10');
+  assert.equal(await page.textContent('#used-places'),'0 / 10');
+  assert.equal(await page.textContent('#house-count'),'1 house');
   await click('#keep-page');
   assert.ok(await page.isVisible('#expansion'));
   await click('#crew-page');
@@ -79,7 +82,7 @@ async function check(width,height,touch){
   await fits();
   await click('[data-hire=lumber]');
   assert.equal(await page.textContent('#keep-gold'),'225');
-  assert.equal(await page.textContent('#staff'),'1 / 10');
+  assert.equal(await page.textContent('#used-places'),'1 / 10');
   assert.equal(await page.textContent('#lumber-rate'),'+19/min');
   await click('#refund-worker');
   assert.equal(await page.textContent('#keep-gold'),'300');
@@ -88,6 +91,7 @@ async function check(width,height,touch){
   const due=await minerDue();
   await live('#keep-panel');
   assert.equal(await page.textContent('#gold-rate'),'+24/min');
+  assert.match(await page.textContent('[data-resource=gold] .due'),/^Next \+8 gold in \d+s$/);
   assert.equal(await page.textContent('#gold-total'),due<35?'233':'225');
   assert.equal(await page.textContent('#lumber-total'),'100');
   assert.ok(await page.evaluate(()=>castleStrike.state.muster.leaders[0].peasants.at(-1).distance>0));
@@ -111,6 +115,7 @@ async function check(width,height,touch){
   if(touch)await page.touchscreen.tap(x,y);
   else await page.mouse.click(x,y);
   assert.equal(await page.textContent('#lumber'),'80');
+  assert.equal(await page.textContent('#population'),'Pop. 2/10');
   assert.equal(await page.evaluate(()=>castleStrike.state.gold-castleStrike.state.stats.goldEarned),130);
   await click('#undo');
   assert.equal(await page.textContent('#lumber'),'100');
@@ -159,7 +164,7 @@ async function check(width,height,touch){
   assert.equal(await page.textContent('#gold'),'300');
   await click('#harvest [data-assign=gold]');
   await live('#keep-panel');
-  assert.equal(await page.textContent('#staff'),'0 / 10');
+  assert.equal(await page.textContent('#used-places'),'0 / 10');
   await click('[data-hire=gold]');
   const firstLoad=await minerDue();
   assert.equal(await page.textContent('#keep-gold'),'225');
@@ -221,6 +226,7 @@ async function check(width,height,touch){
   await live('#smithy');
   await click('#return-keep');
   await live('#keep-panel');
+  await click('#crew-page');
   const buy=async job=>click('[data-industry='+job+']');
   await buy('gold');
   await buy('lumber');
@@ -237,12 +243,70 @@ async function check(width,height,touch){
   await click('#smithy .close');
   await shot('estate');
   await click('#home');
-  await page.evaluate(key=>localStorage.removeItem(key),KEY);
-  await click('#modes [data-mode=skirmish]');
-  await page.waitForFunction(()=>window.castleStrike&&document.querySelector('#modes [aria-current]').dataset.mode==='skirmish');
-  assert.equal(await page.isVisible('#continue'),false);
-  await click('#modes [data-mode=frontier]');
-  await page.waitForSelector('#continue');
+  assert.equal(await page.evaluate(key=>localStorage.getItem(key),KEY),'untouched');
+  // Both locked buildings stay in their own view through Keep upgrades.
+  await click('#new');
+  await click('#accept');
+  await ready();
+  for(const [building,tier] of [['Armory','II'],['Academy','III']]){
+    const key=building.toLowerCase();
+    await click('#sites [data-work='+key+']');
+    await live('#smithy');
+    assert.ok(await page.isHidden('#keep-panel'));
+    assert.equal(await page.textContent('#forge-title'),building);
+    assert.equal(await page.textContent('#forge-requirement'),building+' opens at Keep '+tier);
+    assert.ok(await page.isDisabled('#forge-upgrade-keep'));
+    assert.ok(await page.isDisabled(key==='armory'?'[data-tech=power]':'#train-skill'));
+    await fits();
+    await shot('locked-'+key);
+    if(key==='armory')await click('#smithy .close');
+  }
+  await fund(3000,2000);
+  await page.waitForSelector('#forge-upgrade-keep:enabled');
+  await click('#forge-upgrade-keep');
+  assert.equal(await page.textContent('#forge-title'),'Academy');
+  assert.ok(await page.isVisible('#forge-lock'));
+  assert.match(await page.textContent('#forge-upgrade-keep'),/Keep III/);
+  await click('#forge-upgrade-keep');
+  assert.ok(await page.isHidden('#forge-lock'));
+  assert.ok(await page.isVisible('#skill-shop'));
+  await click('#smithy .close');
+  // Fill the house, try to recruit, then build and hire above the old cap.
+  // The cottage itself and its caption both open the same housing controls.
+  const cottage=await page.locator('#sites [data-work=village]').boundingBox();
+  const center=cottage.x+cottage.width/2,roof=cottage.y-(touch?17:45);
+  if(touch)await page.touchscreen.tap(center,roof);
+  else await page.mouse.click(center,roof);
+  await live('#keep-panel');
+  await page.evaluate(()=>{
+    for(let i=0;i<10;i++)document.querySelector('[data-hire=gold]').click();
+  });
+  assert.equal(await page.textContent('#used-places'),'10 / 10');
+  assert.ok(await page.isDisabled('[data-hire=lumber]'));
+  assert.match(await page.textContent('#crew-note'),/Build a house/);
+  await shot('full');
+  await click('#keep-panel .close');
+  await click('[data-unit=footman]');
+  assert.ok(await page.isVisible('#housing'));
+  await click('#build-house');
+  assert.equal(await page.textContent('#house-count'),'2 houses');
+  await click('[data-hire=lumber]');
+  assert.equal(await page.textContent('#population'),'Pop. 11/20');
+  await click('#keep-panel .close');
+  await click('#sites [data-work=village]');
+  assert.ok(await page.isVisible('#housing'));
+  await page.evaluate(()=>{
+    for(let i=0;i<4;i++)document.getElementById('build-house').click();
+  });
+  assert.equal(await page.textContent('#used-places'),'11 / 60');
+  assert.ok(await page.isDisabled('#build-house'));
+  await fits();
+  await click('#keep-panel .close');
+  await shot('village');
+  await page.goto(url+'?mode=skirmish');
+  await page.waitForFunction(()=>window.castleStrike);
+  assert.equal(await page.locator('#modes').count(),0);
+  assert.match(await page.textContent('#new'),/Frontier/);
   await page.close();
   console.log('Frontier '+width+'x'+height+' passed');
 }

@@ -19,7 +19,7 @@ import { COLORS, MINES, CAMPS, KEEP_X, previewPosition, covered, bridgeState } f
 
 import { FIELD,RANKS,FILES,YARD_WIDTH,YARD_DEPTH,works,estate,estates,ESTATE_X,ESTATE_WIDTH,ESTATE_DEPTH } from './board.js';
 import { settlement } from './settlement.js';
-import { homesteads, paintHomesteads } from './homestead.js';
+import { homesteads, paintHomesteads, village } from './homestead.js';
 
 const {bridgeZ,battlefieldZ}=FIELD;
 const lamps=[-bridgeZ-.22,bridgeZ+.22];
@@ -173,7 +173,7 @@ export class WarField extends Battlefield {
       Math.abs(x)<KEEP_X+7&&Math.abs(z)<battlefieldZ+1+r});
     this.minWidth=20;this.maxWidth=410;this.panLimit=154;this.panDepth=52;
     this.frontier=!!handlers.frontier;
-    this.sites=this.frontier?estate:works;
+    this.sites=this.frontier?{...estate,village}:works;
     if(this.frontier){
       this.panLimit=Math.abs(ESTATE_X)+ESTATE_WIDTH/2;
       this.panDepth=ESTATE_DEPTH*1.5;

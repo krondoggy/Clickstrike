@@ -36,20 +36,24 @@ try{
     await page.goto(base+alias+'?mode=frontier#play',{waitUntil:'commit'});
     await page.waitForURL(base+game+'?mode=frontier#play');
     await page.waitForFunction(()=>!!window.castleStrike);
-    assert.equal(await page.getAttribute('#modes [aria-current]','data-mode'),'frontier');
+    assert.equal(await page.locator('#modes').count(),0);
+    assert.equal(await page.getAttribute('body','data-mode'),'frontier');
     assert.ok(await page.isVisible('#new'));
   }
-  await page.goto(base+game);
-  await page.waitForFunction(()=>!!window.castleStrike);
-  assert.equal(await page.getAttribute('#modes [aria-current]','data-mode'),'skirmish');
-  await page.click('#modes [data-mode=frontier]');
-  await page.waitForFunction(()=>!!window.castleStrike);
+  for(const suffix of ['','?mode=skirmish']){
+    await page.goto(base+game+suffix);
+    await page.waitForFunction(()=>!!window.castleStrike);
+    assert.equal(await page.locator('#modes').count(),0);
+    assert.equal(await page.textContent('#new'),'New 3v3 Frontier');
+  }
   await page.click('#new');
   await page.waitForFunction(()=>castleStrike.battlefield?.renderedState);
   assert.equal(await page.evaluate(()=>castleStrike.state.muster.leaders[0].peasants.length),0);
   await page.click('#keep');
   await page.click('[data-hire=gold]');
   assert.equal(await page.textContent('#gold-count'),'1');
+  await page.click('#build-house');
+  assert.equal(await page.textContent('#used-places'),'1 / 20');
   assert.ok(await page.evaluate(()=>getComputedStyle(document.querySelector('.work-yard'),'::before').backgroundImage.includes('keep-workers-')));
   await page.click('#keep-panel .close');
   await page.click('#home');
@@ -57,6 +61,7 @@ try{
   await page.click('#continue');
   await page.waitForFunction(()=>castleStrike.battlefield?.renderedState);
   assert.equal(await page.evaluate(()=>castleStrike.state.muster.leaders[0].peasants.length),1);
+  assert.equal(await page.evaluate(()=>castleStrike.state.muster.leaders[0].houses),2);
   // Reuse the same page and renderer. Compare identical opening views after
   // the assets have warmed up, and check that old match snapshots can die.
   const client=await page.context().newCDPSession(page);
@@ -86,7 +91,7 @@ try{
   console.log('Rematches',snapshots[0],snapshots.at(-1),'retained states',retained);
   assert.equal(retained,0,'old matches must be reclaimable');
   assert.deepEqual(errors,[]);
-  console.log('Pages redirects, both 3v3 modes, assets, hire and resume passed.');
+  console.log('Pages redirects, Frontier-only menu, assets, hire, houses and resume passed.');
 }finally{
   await browser.close();
 }

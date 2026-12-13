@@ -3,6 +3,9 @@ import { COSTS, TECH, forgeLevel } from './forge.js';
 import { CARDS, ARMIES, TROOPS, profile, pack } from './armies.js';
 import { portrait } from './cards.js';
 import { spendableGold } from './frontier.js';
+import { keepName } from './lineup.js';
+import { keepUpgrade } from './base.js';
+import { price } from './workforce.js';
 
 const $=id=>document.getElementById(id);
 const emblems={
@@ -13,12 +16,41 @@ const emblems={
 
 export function initSmithy({show,order,match,selected,wave,preview}){
   const panel=$('smithy'), shop=$('tech'),content=panel.querySelector('.building-content');
+  content.insertAdjacentHTML('afterbegin',
+    '<section id="forge-lock" hidden aria-labelledby="forge-requirement">'+
+      '<div><strong id="forge-requirement"></strong><small id="forge-shortfall"></small></div>'+
+      '<button id="forge-upgrade-keep" aria-describedby="forge-shortfall"></button>'+
+    '</section>');
+  const gate=$('forge-lock'),upgrade=$('forge-upgrade-keep');
   shop.innerHTML=TECH.map(t=>'<section class="tech '+t.id+'">'+
     '<svg aria-hidden="true" viewBox="0 0 40 40"><path d="'+emblems[t.id]+'"/></svg>'+
     '<div><b>'+t.name+'</b><small></small><div class="levels">'+
     COSTS.map(()=>'<i></i>').join('')+'</div></div>'+
     '<button data-tech="'+t.id+'"></button></section>').join('');
-  let skills=false,active,shownGold,shownWave;
+  let skills=false,active,shownGold,shownWood,shownWave,shownKeep;
+  const requiredTier=()=>skills?3:2;
+  function renderGate(l){
+    const tier=requiredTier();
+    gate.hidden=l.keep>=tier;
+    if(gate.hidden)return;
+    const name=skills?'Academy':'Armory';
+    const {cost,wood,available,need}=keepUpgrade(l);
+    $('forge-requirement').textContent=name+' opens at '+keepName(tier);
+    const reserve=l.gold-spendableGold(l);
+    const hint=l.keep+1<tier?keepName(l.keep+1)+' comes first.':'';
+    $('forge-shortfall').textContent=[hint,need?'Need '+need+'.':'',
+      reserve?reserve+' gold reserved for your first peasant.':''].filter(Boolean).join(' ');
+    const next='Upgrade to '+keepName(l.keep+1);
+    upgrade.disabled=!available;
+    upgrade.setAttribute('aria-label',next+' for '+cost+' gold'+(wood?' and '+wood+' lumber':''));
+    upgrade.innerHTML='<span>'+next+'</span>'+price(cost,wood);
+  }
+  upgrade.onclick=()=>{
+    const l=match().muster.leaders[0];
+    if(l.keep>=requiredTier()||!order('keep'))return;
+    render();
+    content.scrollTop=0;
+  };
   function training(leader){
     const roster=TROOPS[leader.faction];
     const count=id=>leader.slots.filter(p=>p?.id===id).length;
@@ -46,14 +78,16 @@ export function initSmithy({show,order,match,selected,wave,preview}){
   function skillPrice(leader){
     const train=$('train-skill'),cost=costOf(active,leader.skills[active]||0);
     const budget=spendableGold(leader),owned=leader.slots.some(p=>p?.id===active);
-    train.disabled=!cost||!owned||budget<cost;
-    train.innerHTML=!cost?'Max level':!owned?'Recruit first':
+    train.disabled=leader.keep<3||!cost||!owned||budget<cost;
+    train.innerHTML=leader.keep<3?'Requires Keep III':!cost?'Max level':!owned?'Recruit first':
       train.disabled?'Need '+(cost-budget)+'g':'Upgrade <i class="coin"></i> '+cost;
   }
   const render=()=>{
     const s=match(),l=s.muster.leaders[0],f=l.forge;
-    shownGold=s.gold;shownWave=wave(s);
-    $('forge-army').textContent=ARMIES[l.faction].name+' · Upgrades '+forgeLevel(f)+' / '+TECH.length*COSTS.length;
+    shownGold=s.gold;shownWood=l.lumber;shownKeep=l.keep;shownWave=wave(s);
+    renderGate(l);
+    $('forge-army').textContent=ARMIES[l.faction].name+' · '+(!gate.hidden?keepName(l.keep):
+      skills?'Unit skills':'Upgrades '+forgeLevel(f)+' / '+TECH.length*COSTS.length);
     $('forge-gold').textContent=s.gold.toLocaleString('en-US');
     if(!s.muster.frontier)$('forge-wave').textContent='Next deployment · Wave '+shownWave;
     panel.dataset.house=l.faction;
@@ -63,7 +97,6 @@ export function initSmithy({show,order,match,selected,wave,preview}){
     $('army-tab').setAttribute('aria-pressed',!skills);
     $('skill-tab').setAttribute('aria-pressed',skills);
     if(skills){
-      $('forge-army').textContent=ARMIES[l.faction].name+' · Unit skills';
       training(l);skillPrice(l);return;
     }
     TECH.forEach((t,i)=>{
@@ -84,15 +117,15 @@ export function initSmithy({show,order,match,selected,wave,preview}){
     const budget=spendableGold(leader);
     TECH.forEach((t,i)=>{
       const n=leader.forge[t.id],cost=COSTS[n],button=shop.children[i].querySelector('button');
-      button.disabled=!cost||budget<cost;
-      button.innerHTML=cost?'<span><i class="coin"></i>'+cost+'</span>'+(button.disabled?'<small>Need '+(cost-budget)+'g</small>':'<small>Level '+(n+1)+'</small>'):'Max level';
+      button.disabled=leader.keep<2||!cost||budget<cost;
+      button.innerHTML=cost?'<span><i class="coin"></i>'+cost+'</span>'+(leader.keep>=2&&budget<cost?'<small>Need '+(cost-budget)+'g</small>':'<small>Level '+(n+1)+'</small>'):'Max level';
     });
   }
   function openForge(tab){
-    const leader=match().muster.leaders[0];
-    skills=leader.keep>=3&&(tab==='academy'||(!tab&&!!leader.slots[selected()]));
-    $('skill-tab').disabled=leader.keep<3;
-    $('skill-tab').textContent=leader.keep<3?'Academy (III)':'Academy';
+    const {muster}=match(),leader=muster.leaders[0];
+    skills=tab==='academy'||(!tab&&leader.keep>=3&&!!leader.slots[selected()]);
+    $('skill-tab').disabled=!muster.frontier&&leader.keep<3;
+    $('skill-tab').textContent=$('skill-tab').disabled?'Academy (III)':'Academy';
     $('army-tab').textContent='Armory';
     active=(leader.slots[selected()]||leader.slots.find(Boolean)||TROOPS[leader.faction][0]).id;
     $('forge-note').textContent='';
@@ -101,13 +134,14 @@ export function initSmithy({show,order,match,selected,wave,preview}){
   openForge.refresh=()=>{
     if(!panel.open)return;
     const s=match(),l=s.muster.leaders[0];
-    if(shownWave===wave(s)&&shownGold===s.gold)return;
+    if(shownWave===wave(s)&&shownGold===s.gold&&shownWood===l.lumber&&shownKeep===l.keep)return;
     const top=content.scrollTop;
-    if(shownWave!==wave(s))render();
+    if(shownWave!==wave(s)||shownKeep!==l.keep)render();
     else{
       // A deposit only changes affordability. Leave the selected student
       // and preview intact while a player reads an upgrade.
-      shownGold=s.gold;
+      shownGold=s.gold;shownWood=l.lumber;
+      renderGate(l);
       $('forge-gold').textContent=shownGold.toLocaleString('en-US');
       if(skills)skillPrice(l);else techPrices(l);
     }

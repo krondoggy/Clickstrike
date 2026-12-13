@@ -10,6 +10,15 @@ const buildings=[
   {key:'academy',tier:3,name:'Academy',detail:'Train each unit’s special ability up to three times.'},
 ];
 
+// Both the Keep and a locked building offer the same next keep tier.
+export function keepUpgrade(leader){
+  const {keep,lumber}=leader;
+  const cost=KEEP_COST[keep],wood=leader.peasants?KEEP_WOOD[keep]:0;
+  const budget=spendableGold(leader);
+  const need=[budget<cost&&(cost-budget)+' gold',lumber<wood&&(wood-lumber)+' lumber'].filter(Boolean);
+  return {cost,wood,available:!!cost&&!need.length,need:need.join(' and ')};
+}
+
 export function initBase({show,order,match,openForge,workforce}){
   const panel=$('keep-panel'),buy=$('upgrade-keep');
   const leader=()=>match().muster.leaders[0];
@@ -25,8 +34,10 @@ export function initBase({show,order,match,openForge,workforce}){
     $('keep-levels').innerHTML=buildings.map(({tier,name,key,detail})=>{
       const available=keep>=tier;
       const recruits=TROOPS[faction].filter(d=>unlock(d)===tier);
+      const title=available||!workforce?'<strong>'+name+'</strong>':
+        '<button class="inspect-building" data-open="'+key+'" aria-label="Preview '+name+'">'+name+' ›</button>';
       return '<section class="'+(available?'built':tier===keep+1?'next':'locked')+'" data-building="'+key+'">'+
-        '<header><strong>'+name+'</strong>'+
+        '<header>'+title+
         (available?'<button data-open="'+key+'">Open</button>':'<span>'+keepName(tier)+' · '+price(KEEP_COST[tier-1],lumberCost(tier-1))+'</span>')+'</header>'+
         '<p>'+detail+'</p><div class="unlocks">'+recruits.map(d=>'<span>'+portrait(d.id)+d.name+'</span>').join('')+'</div></section>';
     }).join('');
@@ -34,12 +45,10 @@ export function initBase({show,order,match,openForge,workforce}){
     workforce?.refreshKeep();
   }
   function refreshWallet(){
-    const {keep,gold,lumber}=leader(),cost=KEEP_COST[keep],wood=lumberCost(keep);
+    const {keep,gold}=leader(),{cost,wood,available,need}=keepUpgrade(leader());
     $('keep-gold').textContent=gold.toLocaleString('en-US');
-    const budget=spendableGold(leader());
-    buy.disabled=!cost||budget<cost||lumber<wood;
-    const need=[budget<cost&&(cost-budget)+' gold',lumber<wood&&(wood-lumber)+' lumber'].filter(Boolean);
-    buy.innerHTML=cost?'Upgrade to '+keepName(keep+1)+(need.length?'<small>Need '+need.join(' and ')+'</small>':price(cost,wood)):'Keep fully upgraded';
+    buy.disabled=!available;
+    buy.innerHTML=cost?'Upgrade to '+keepName(keep+1)+(need?'<small>Need '+need+'</small>':price(cost,wood)):'Keep fully upgraded';
   }
   function openKeep(reason,upgrades=!!reason){
     renderKeep(reason);
@@ -51,10 +60,10 @@ export function initBase({show,order,match,openForge,workforce}){
     const key=e.target.dataset.open;
     if(key){panel.close();openForge(key);}
   };
-  $('return-keep').onclick=()=>{$('smithy').close();openKeep();};
+  $('return-keep').onclick=()=>{$('smithy').close();openKeep('',true);};
   $('keep').onclick=site('hall').onclick=()=>openKeep();
-  $('forge').onclick=()=>leader().keep<2?openKeep('',true):openForge();
-  for(const b of buildings)site(b.key).onclick=()=>leader().keep>=b.tier?openForge(b.key):
+  $('forge').onclick=()=>!workforce&&leader().keep<2?openKeep('',true):openForge();
+  for(const b of buildings)site(b.key).onclick=()=>workforce||leader().keep>=b.tier?openForge(b.key):
     openKeep('The '+b.name+' opens automatically at '+keepName(b.tier)+'.');
   let last='',wallet='';
   function refresh(){

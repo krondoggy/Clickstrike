@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 58">
+  <defs>
+    <linearGradient id="tiles" x2="0" y2="1"><stop stop-color="#f2b765"/><stop offset=".5" stop-color="#b85622"/><stop offset="1" stop-color="#51230e"/></linearGradient>
+    <linearGradient id="lime" x2="0" y2="1"><stop stop-color="#ffdf98"/><stop offset="1" stop-color="#bd7b3c"/></linearGradient>
+  </defs>
+  <g stroke="#23150d" stroke-width="2" stroke-linejoin="round">
+    <path fill="#86502e" d="M40 21V5h8v16M38 4h12v5H38z"/>
+    <path fill="#96522b" d="M6 30h51v19l-23 6H6z"/>
+    <path fill="url(#lime)" d="M7 30 21 9l15 21v25H7z"/>
+    <path fill="url(#tiles)" d="M1 33 19 4l26 6 17 21-25 4-16-23L6 35z"/>
+    <path fill="none" stroke="#fdd589" d="M2 32 19 5l26 6M21 7l17 25 22-3"/>
+    <path stroke="#693119" d="m29 15 17 2m-13 4 19 1m-16 5 20-1"/>
+    <path stroke="#4e2b13" stroke-width="3" d="M7 32h28l22-3M10 29v24m23-24v24M21 14v18"/>
+    <path fill="#512813" d="M16 55V42a6 6 0 0 1 12 0v13z"/>
+    <path fill="#ffcd5c" d="M42 37l10-2v9l-10 2z"/>
+    <path d="M47 36v9m-5-4 10-2M4 55h33l22-6"/>
+  </g>
+</svg>

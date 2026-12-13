@@ -8,7 +8,7 @@ import { COSTS, TECH } from './forge.js';
 import { initRadar } from './radar.js';
 import { initScout } from './scout.js';
 import { initBase } from './base.js';
-import { FRONTIER_KEY, PEASANT_COST, spendableGold, lumberPrice, lumberRefund, opening, beforeMarch } from './frontier.js';
+import { FRONTIER_KEY, PEASANT_COST, HOUSE_SIZE, population, populationLimit, spendableGold, lumberPrice, lumberRefund, opening, beforeMarch } from './frontier.js';
 import { initWorkforce, purchase } from './workforce.js';
 import { CAPACITY, RANKS, FILES, rankOf, fileOf, pointOf, gridSlot, fits, pointAt, YARD_WIDTH, YARD_DEPTH, ESTATE_X, ESTATE_WIDTH, ESTATE_DEPTH } from './board.js';
 import { WarField } from './theatre.js';
@@ -25,18 +25,16 @@ import {
 const $ = id => document.getElementById(id);
 const all = selector => document.querySelectorAll(selector);
 const params=new URLSearchParams(location.search);
-const frontier=(params.get('mode')||document.body.dataset.mode)==='frontier';
+// The entry page owns the ruleset. Bookmarked mode parameters cannot
+// switch the public game or change which match is resumed.
+const frontier=document.body.dataset.mode==='frontier';
+const full=leader=>frontier&&population(leader)>=populationLimit(leader);
 const SAVE_KEY=frontier?FRONTIER_KEY:KEY;
 const costLabel=id=>price(id)+'g'+(frontier?' '+lumberPrice(id)+'L':'');
 document.body.classList.toggle('frontier',frontier);
-document.querySelector('#modes [data-mode="'+(frontier?'frontier':'skirmish')+'"]').setAttribute('aria-current','page');
 if(frontier){
-  document.title='Castle Strike • Frontier';
-  document.querySelector('.crossing-title').textContent='Frontier';
-  $('new').lastChild.textContent='New 3v3 Frontier';
-  $('tip').textContent='Start with no peasants. Hire at the keep for '+PEASANT_COST+' gold each. First wave in '+WAVE/10+'s.';
+  $('tip').textContent='One house holds '+HOUSE_SIZE+'. Hire your first peasant for '+PEASANT_COST+' gold. First wave in '+WAVE/10+'s.';
   $('turn-guide').textContent='Your first wave marches after '+WAVE/10+' seconds, even with an empty formation. Rowan and Vale follow at 35-second intervals. Your formation marches every 105 seconds. The timer runs while you hire, upgrade, scout or edit. You can pause with Space after the first wave.';
-  $('menu').setAttribute('aria-label','Frontier setup');
 }
 const embers=document.querySelector('#menu .embers');
 for(let j=0;j<34;j++){
@@ -182,21 +180,12 @@ const openForge=initSmithy({show,order,match:()=>game.state,selected:()=>selecte
     document.querySelector('[data-pose=special]').click();
   },
 });
-const workforce=frontier?initWorkforce({order,match:()=>game.state,visit:()=>setView(true,false,0,true)}):null;
+const workforce=frontier?initWorkforce({order,confirmAction,match:()=>game.state,visit:()=>setView(true,false,0,true)}):null;
 const base=initBase({show,order,match:()=>game.state,openForge,workforce});
 $('menu').querySelector('.standards').innerHTML=FACTION.map(factionButton).join('');
 $('guide-factions').innerHTML=Object.values(ARMIES).map(a=>'<p><b>'+a.name+'</b> · '+a.effect+'</p>').join('');
 const allyInputs=[$('ally1'),$('ally2')];
 for(const select of allyInputs)select.innerHTML='<option value="">Auto</option>'+FACTION.map(f=>'<option value="'+f+'">'+name(f)+'</option>').join('');
-// Changing modes loads a separate save. Carry the current choices across
-// for a new match without changing either saved match.
-$('modes').onclick=e=>{
-  const link=e.target.closest('a');
-  if(!link)return;
-  if(link.hasAttribute('aria-current')){e.preventDefault();return;}
-  link.search=new URLSearchParams({mode:link.dataset.mode,faction,difficulty,
-    ally1:allyInputs[0].value,ally2:allyInputs[1].value}).toString();
-};
 const oaths={
   alliance:'They may have the east bank. They will have to earn the west.',
   horde:'My father crossed this bridge in chains. I brought the whole clan back.',
@@ -370,7 +359,7 @@ function order(type,params={},reversing=false){
   if(type==='start')watch();
   if(type==='recruit'||type==='sell'||type==='move')selected=recruit=null;
   hover=null;
-  if(type!=='start')audio.play(({keep:'upgrade',skill:'upgrade',forge:'upgrade',industry:'upgrade',mine:'mine',hire:'recruit',assign:'select',refundPeasant:'pay',upgrade:'upgrade',move:'swap',recruit:'place',sell:'pay'})[type]);
+  if(type!=='start')audio.play(({house:'upgrade',dismissPeasant:'select',keep:'upgrade',skill:'upgrade',forge:'upgrade',industry:'upgrade',mine:'mine',hire:'recruit',assign:'select',refundPeasant:'pay',upgrade:'upgrade',move:'swap',recruit:'place',sell:'pay'})[type]);
   if(['mine','sell','upgrade','keep','assign'].includes(type))notify(res.message);
   updateHud();save();return true;
 }
@@ -382,6 +371,9 @@ function pickCard(id,toggle=true){
     hover=null;details();base.openKeep(u.name+' requires '+keepName(unlock(u))+'.');return;
   }
   if(!me().includes(null)){notify('Formation full. Select a troop to move, promote or dismiss.');return;}
+  if(full(s.muster.leaders[0])){
+    hover=recruit=null;details();workforce.openHousing();return;
+  }
   if(s.gold<price(id)){notify('Need '+(price(id)-s.gold)+' more gold for '+u.name+'.');audio.play('deny');return;}
   if(spendableGold(s.muster.leaders[0])<price(id)){
     base.openKeep('You have '+PEASANT_COST+' gold set aside for your first peasant.',false);return;
@@ -400,7 +392,7 @@ function choose(j,shift=false,point){
   if(recruit&&!me()[j]){
     const id=recruit;
     if(order('recruit',{id,slot:j,point})){
-      if((repeat||shift)&&!UNIT_MAP[id].hero&&spendableGold(game.state.muster.leaders[0])>=price(id)&&me().includes(null)&&
+      if((repeat||shift)&&!UNIT_MAP[id].hero&&!full(game.state.muster.leaders[0])&&spendableGold(game.state.muster.leaders[0])>=price(id)&&me().includes(null)&&
         (!frontier||game.state.muster.leaders[0].lumber>=lumberPrice(id))){
         recruit=id;updateHud();
       }
@@ -594,7 +586,7 @@ function layout(){
   }
   for(const b of $('sites').children){
     const site=field.sites[b.dataset.work||'mine'+b.dataset.site],p=project(site.x,site.z);
-    const offset=frontier?(b.dataset.work==='hall'?6.1:b.dataset.assign==='gold'?5.5:4.5):3.65;
+    const offset=frontier?(b.dataset.work==='village'?7:b.dataset.work==='hall'?6.1:b.dataset.assign==='gold'?5.5:4.5):3.65;
     const y=project(site.x,site.z+offset).y+(frontier?14:0);
     at(b,p.x,y);
     b.style.setProperty('--model',Math.max(28,scale*(frontier?offset+3.2:4.4))+'px');
@@ -686,12 +678,13 @@ function formation(s){
   const trim=$('formation-trim');
   const cue=hoverHint==='blocked'?'Overlap':hoverHint==='swap'?'Swap':bonus?bonus.split(' ·')[0].split(' range')[0]:'';
   if(trim.dataset.cue!==hoverHint)trim.dataset.cue=hoverHint;
-  changeText('formation-caption',cue||(recruit?def.name+'  ·  '+costLabel(recruit):p?def.name:('Formation  '+total+'/'+CAPACITY)));
+  changeText('formation-caption',cue||(recruit?def.name+'  ·  '+costLabel(recruit):p?def.name:('Formation  '+total+(frontier?(total===1?' troop':' troops'):'/'+CAPACITY))));
   if(bonus)changeText('line-tip',bonus);
   if(recruit){
     changeText('line-tip',bonus||((repeat?'Repeat · ':'')+'Place '+def.name+' · '+costLabel(recruit)));
   }
   if(frontier&&field.baseOnly)changeText('line-tip',prep?'Choose a recruit to open your formation':'Select a troop to edit your next wave');
+  const atLimit=full(s.muster.leaders[0]);
   for(const card of $('roster').children){
     const u=UNIT_MAP[card.dataset.unit],lock=unlock(u)>s.muster.leaders[0].keep,max=u.hero&&units.some(p=>p.id===u.id);
     const stats=profile(u.id,1,nextTurnWave(s),false,s.muster.leaders[0].forge);
@@ -699,7 +692,7 @@ function formation(s){
     const tier=s.muster.leaders[0].skills[u.id]||0;
     setHTML(card.querySelector('.skill-pips'),'<i></i>'.repeat(tier));
     card.classList.toggle('locked',lock||!!max);
-    card.classList.toggle('poor',spendableGold(s.muster.leaders[0])<price(u.id)||frontier&&s.muster.leaders[0].lumber<lumberPrice(u.id)||lock||!!max);
+    card.classList.toggle('poor',atLimit||spendableGold(s.muster.leaders[0])<price(u.id)||frontier&&s.muster.leaders[0].lumber<lumberPrice(u.id)||lock||!!max);
     const pressed=String(recruit===u.id);
     if(card.getAttribute('aria-pressed')!==pressed)card.setAttribute('aria-pressed',pressed);
     const copies=units.filter(p=>p.id===u.id).length;
@@ -891,7 +884,7 @@ if (saved) {
     if(!!match.state.muster.frontier!==frontier)throw Error('Wrong game mode.');
     game=match;
   }
-  catch { $('tip').textContent='The saved skirmish could not be loaded. Start a new one.'; }
+  catch { $('tip').textContent='The saved match could not be loaded. Start a new one.'; }
 }
 menu();
 if(FACTION.includes(params.get('faction'))){

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { teams, resume, KEY, FACTION, TROOPS, earnings, bridgeState, timeToWave, timeToTurn } from '../skirmish/lineup.js';
-import { FRONTIER_KEY, workers, lumberPrice, MAX_CREW, output, workerPose, remaining, loaded, tripTicks, gather, YIELD, foundKeep } from '../skirmish/frontier.js';
+import { FRONTIER_KEY, workers, lumberPrice, MAX_CREW, output, workerPose, remaining, loaded, tripTicks, gather, YIELD, foundKeep, populationLimit } from '../skirmish/frontier.js';
 import { estate, estates, ESTATE_WIDTH, ESTATE_DEPTH } from '../skirmish/board.js';
 
 const create=()=>teams({frontier:true});
@@ -311,18 +311,20 @@ test('Saves from the original timed harvest retain progress without granting an 
 test('Worker caps, single-resource crews and malformed saves',()=>{
   const g=create(),l=captain(g);
   g.state.gold=l.gold=1000;
-  while(l.peasants.length<MAX_CREW)order(g,'hire',{job:'lumber'});
+  while(l.peasants.length<populationLimit(l))order(g,'hire',{job:'lumber'});
   assert.equal(g.command({type:'hire',job:'gold'}).ok,false);
   while(workers(l,'gold'))order(g,'assign',{job:'lumber'});
   assert.equal(g.command({type:'assign',job:'lumber'}).ok,false);
+  assert.equal(g.command({type:'recruit',id:'footman',slot:0}).ok,false);
+  order(g,'house');
   placeGuard(g);const gold=l.gold;
   g.update(10);
-  assert.deepEqual(purse(g),[gold,80]);
+  assert.deepEqual(purse(g),[gold,30]);
   g.update(11.6);
-  assert.deepEqual(purse(g),[gold,150]);
+  assert.deepEqual(purse(g),[gold,100]);
   order(g,'assign',{job:'gold'});
   assert.equal(earnings(g.state,0),4);
-  for(const change of [l=>l.startingCrew=-1,l=>l.lumber=-1,l=>l.peasants.push(l.peasants[0]),l=>l.peasants[0].job='mine',
+  for(const change of [l=>l.startingCrew=-1,l=>l.lumber=-1,l=>l.peasants.push(...l.peasants),l=>l.peasants[0].job='mine',
     l=>l.peasants[0].distance=-1,l=>l.peasants[0].distance=50000,l=>l.peasants[0].work=30,
     l=>l.peasants[0].site='ore',l=>l.peasants[4].delivered='yes',l=>l.delivery.tick=999,
     l=>l.peasants[0].since=101,l=>l.mines[0]=1]){

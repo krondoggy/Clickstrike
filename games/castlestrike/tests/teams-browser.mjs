@@ -1,5 +1,6 @@
 // Run after npm run build:castle. Exercise the real offline bundles with no network.
 import assert from 'node:assert/strict';
+import { readFile, writeFile, unlink } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import { YARD_WIDTH,YARD_DEPTH } from '../skirmish/board.js';
 import { KEY } from '../skirmish/lineup.js';
@@ -12,7 +13,11 @@ const browser=await chromium.launch({
   ...(process.env.BROWSER_EXECUTABLE?{executablePath:process.env.BROWSER_EXECUTABLE}:{channel:'chrome'}),
   args:['--enable-webgl','--ignore-gpu-blocklist','--use-angle=swiftshader','--enable-unsafe-swiftshader'],
 });
-const url=new URL('../../../dist/Castle-Strike.html',import.meta.url).href;
+// The former 3v3 ruleset is exercised only in a private regression fixture.
+const fixture=new URL('../../../dist/legacy-teams-'+process.pid+'.html',import.meta.url);
+const pageSource=await readFile(new URL('../../../dist/Castle-Strike.html',import.meta.url),'utf8');
+await writeFile(fixture,pageSource.replace('<body data-mode="frontier">','<body data-mode="skirmish">'));
+const url=fixture.href;
 const errors=[];
 async function launch(width,height,touch=false){
   const page=await browser.newPage({viewport:{width,height},offline:true,hasTouch:touch,isMobile:touch});
@@ -516,4 +521,4 @@ try {
   await phone.close();
   assert.deepEqual(errors,[]);
   console.log('3v3 desktop and touch checks passed.');
-} finally { await browser.close(); }
+} finally { await browser.close(); await unlink(fixture); }

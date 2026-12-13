@@ -149,6 +149,28 @@ body #smithy.building:has(#skill-shop:not([hidden])){width:min(835px,96vw)}
 #smithy #forge-tabs button{font:750 15px var(--serif);min-height:36px}
 #smithy #forge-tabs [aria-pressed=true]{background:none;border:0;border-image:var(--lapis);box-shadow:none}
 #smithy #forge-tabs button:disabled{color:#c4b49f;filter:none;background:#0e1016}
+body #keep-panel #keep-levels header .inspect-building{
+  position:static;width:auto;min-height:0;padding:0;border:0;background:none;
+  box-shadow:none;color:var(--gilt);font:inherit;white-space:nowrap;text-align:left
+}
+body #keep-panel #keep-levels .inspect-building:after{content:'';position:absolute;inset:0}
+body #keep-panel #keep-levels .inspect-building:hover{color:#fff4c4;filter:none;transform:none}
+#smithy #forge-lock{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  margin:0 0 12px;padding:10px 13px;border-block:1px solid #b68846;
+  background:linear-gradient(95deg,#351b0ea8,#120c0b90),var(--timber) center/cover;
+  box-shadow:inset 0 0 15px #000a;text-shadow:var(--chisel)
+}
+#forge-requirement{font:750 16px/1.2 var(--serif);color:#ffde9a}
+#forge-shortfall{display:block;font:550 12px/1.45 Inter;color:#ffe6bf}
+#forge-shortfall:not(:empty){margin-top:4px}
+body #smithy #forge-upgrade-keep{
+  display:flex;flex:none;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+  width:auto;min-height:54px;margin:0;padding:6px 19px;font:750 15px/1.15 var(--serif);
+  color:#ffedc3;text-shadow:var(--chisel);background:none;box-shadow:none;border:0;border-image:var(--lapis)
+}
+body #smithy #forge-upgrade-keep:disabled{filter:none;border-image:var(--oak);color:#e5c9a2}
+#smithy #forge-upgrade-keep .price{font-size:13px}
 #smithy #army-shop>p{margin:0 0 10px;text-align:center;font-size:13px;color:#e4d7c0}
 #smithy #tech{display:grid;gap:9px}
 #smithy .tech{
@@ -226,6 +248,11 @@ body #smithy #tech button small{font:600 12px Inter}
   .building :is(#keep-wave,#forge-wave){font-size:11px}
   #smithy #forge-tabs{margin-top:8px;gap:4px}
   #smithy #forge-tabs button{font-size:12px;padding:2px;min-height:34px}
+  #smithy #forge-lock{gap:5px;padding:7px;margin-bottom:7px}
+  #forge-requirement{font-size:13px}
+  #forge-shortfall{font-size:11px}
+  body #smithy #forge-upgrade-keep{min-height:45px;padding:4px 12px;font-size:13px}
+  #smithy #forge-upgrade-keep .price{font-size:12px}
   #smithy #army-shop>p{font-size:12px;margin-bottom:7px}
   #smithy .tech{grid-template-columns:35px 1fr 74px;gap:8px;padding:10px 7px}
   #smithy .tech svg{width:35px;height:35px;padding:6px}
@@ -249,6 +276,11 @@ body #smithy #tech button small{font:600 12px Inter}
   #forecast :is(.gold-stock,.wood-stock){gap:3px}
   #forecast :is(.gold-stock,.wood-stock) b{font-size:12px}
   #forecast :is(.gold-stock,.wood-stock) small{font-size:10px}
+}
+@media(max-width:480px){
+  #smithy #forge-lock{flex-direction:column;text-align:center}
+  body #smithy #forge-upgrade-keep{width:100%;flex-direction:row;gap:8px;flex-wrap:wrap;min-height:38px}
+  #forge-shortfall:not(:empty){margin-top:1px}
 }
 @media(max-width:370px){
   #keep-panel #keep-levels header>span{gap:3px;padding:3px}
