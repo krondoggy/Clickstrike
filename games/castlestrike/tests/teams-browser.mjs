@@ -26,6 +26,8 @@ async function launch(width,height,touch=false){
 // targets too, including the narrow portrait screen where the menu stacks.
 async function checkStandards(page){
   await page.evaluate(()=>document.fonts.ready);
+  assert.equal(await page.locator('#menu footer, #menu #credits-button, #menu a[href*="duel" i]').count(),0);
+  assert.doesNotMatch(await page.locator('#menu').innerText(),/credits|manual march|1v1/i);
   const seals=await page.locator('[data-faction]').evaluateAll(buttons=>buttons.map(b=>{
     const crest=b.querySelector('.crest'),style=getComputedStyle(crest);
     const {left,top,width,height}=crest.getBoundingClientRect();
@@ -134,6 +136,10 @@ try {
   assert.equal(await page.locator('#book-entry strong').textContent(),'Tempest');
   await click('#codex .close');
   await click('#menu .help');
+  await click('#guide #credits-button');
+  assert.ok(await page.isVisible('#credits[open] #notices'));
+  await click('#credits .close');
+  assert.ok(await page.isVisible('#guide[open]'));
   await click('#guide .gold');
   await click('#new');
   await checkField(page);
@@ -141,6 +147,40 @@ try {
   assert.equal(await page.locator('#roster .troop').count(),10);
   assert.equal(await page.locator('#board button').count(),48);
   assert.ok(await page.locator('#march').isDisabled());
+  // A guide square can hold two distinct points. An occupied spot doesn't
+  // cancel the purchase or charge the player when they click it again.
+  await click('#grid-toggle');
+  assert.equal(await page.locator('#grid-toggle').getAttribute('aria-pressed'),'false');
+  const yard=await page.locator('#board').boundingBox();
+  const at=(x,z)=>[yard.x+yard.width*(.5+x/22.5),yard.y+yard.height*(.5+z/24.96)];
+  const first=at(8.15,-5.55),second=at(10.05,-3.39);
+  await click('[data-unit=footman]');
+  await page.mouse.click(...first);
+  await click('[data-unit=footman]');
+  await page.mouse.click(...first);
+  assert.equal(await page.locator('#gold').textContent(),'205');
+  await page.mouse.click(...second);
+  const points=()=>page.evaluate(()=>castleStrike.state.muster.leaders[0].slots.filter(Boolean).map(u=>u.point).sort((a,b)=>a.x-b.x));
+  const placed=await points();
+  assert.equal(placed.length,2);
+  assert.ok(Math.abs(placed[0].x-8.15)<.1&&Math.abs(placed[0].z+5.55)<.1);
+  assert.ok(Math.abs(placed[1].x-10.05)<.1&&Math.abs(placed[1].z+3.39)<.1);
+  await click('#grid-toggle');
+  assert.equal(await page.locator('#board.guided').count(),1);
+  assert.deepEqual(await points(),placed);
+  const third=at(-.55,1.23);
+  await page.mouse.move(...first);
+  await page.mouse.down();
+  await page.mouse.move(...third,{steps:4});
+  await page.mouse.up();
+  const moved=await points();
+  assert.ok(Math.abs(moved[0].x+.55)<.1&&Math.abs(moved[0].z-1.23)<.1);
+  assert.deepEqual(moved[1],placed[1]);
+  for(const location of [third,second]){
+    await page.mouse.click(...location);
+    await click('#dismiss');
+  }
+  assert.equal(await page.locator('#gold').textContent(),'300');
   await click('[data-site="0"]');
   assert.equal(await page.locator('#gold').textContent(),'180');
   await click('[data-mine="0"]');
@@ -177,8 +217,29 @@ try {
     await audio.effectsReady;
     return audio.enabled && audio.effectBuffers.size>=20 && !audio.effectErrors.length;
   }));
+  // Sample the entry animation itself, including the first frame. A bottom
+  // offset on a top-anchored banner used to paint over the entire bridge.
+  await page.evaluate(()=>{
+    const banner=document.getElementById('wave-flash');
+    window.flashHeights=[];
+    const observer=new MutationObserver(()=>{
+      const animation=banner.getAnimations()[0];
+      if(banner.hidden||!animation)return;
+      const original=animation.currentTime;
+      for(const t of [0,65,145,240]){
+        animation.currentTime=t;
+        window.flashHeights.push(banner.offsetHeight);
+      }
+      animation.currentTime=original;
+      observer.disconnect();
+    });
+    observer.observe(banner,{attributes:true,attributeFilter:['hidden']});
+  });
   await click('#march');
   await page.waitForFunction(()=>castleStrike.battlefield.following&&!castleStrike.battlefield.cameraTarget);
+  const heights=await page.evaluate(()=>window.flashHeights);
+  assert.equal(heights.length,4);
+  assert.ok(heights.every(h=>h>0&&h<=60),'Wave announcement heights '+heights.join(', '));
   assert.ok(await page.isVisible('#radar'));
   await page.keyboard.press('Tab');
   await page.waitForSelector('#scores[open]');
@@ -393,7 +454,10 @@ try {
   await tap('#base-view');
   await checkField(phone);
   await tap('[data-unit=grunt]');
-  await tap(cell(47));
+  const mobileYard=await phone.locator('#board').boundingBox();
+  await phone.touchscreen.tap(mobileYard.x+mobileYard.width*.875,mobileYard.y+mobileYard.height*.9);
+  const tapped=await phone.evaluate(()=>castleStrike.state.muster.leaders[0].slots[47].point);
+  assert.ok(Math.abs(tapped.x-8.4375)<.15&&Math.abs(tapped.z-9.984)<.15);
   await tap(cell(47));
   assert.match(await phone.innerText('#inspection'),/Armor/);
   assert.ok(await phone.locator('#inspect-stats').evaluate(el=>el.scrollWidth<=el.clientWidth&&el.scrollHeight<=el.clientHeight));

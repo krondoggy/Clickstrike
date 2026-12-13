@@ -156,16 +156,6 @@
 #menu #continue:not([hidden])~#new{border-image:var(--lapis)}
 #continue:not([hidden])~#new span{display:none}
 #menu #tip:not(:empty){font-size:13px;margin:9px 0;color:#ffe5c1}
-#menu footer{
-  position:static;display:flex;justify-content:center;gap:0;padding:12px 0 0;
-  text-shadow:var(--chisel);text-transform:none;letter-spacing:normal
-}
-#menu footer :is(a,button){
-  pointer-events:auto;color:#fee2a7;font:700 14px var(--serif);background:none;
-  border:0;box-shadow:none;text-decoration:none;padding:6px 16px;text-shadow:0 2px 2px #050310,0 0 8px #04030f
-}
-#menu footer a:hover,#menu footer button:hover{color:#fffbe9;text-decoration:underline}
-#menu footer button{border-left:1px solid #e3b36580;border-radius:0}
 #vow{
   position:fixed;right:5.6vw;bottom:6.5vh;max-width:min(36vw,570px);margin:0;
   text-align:right;text-shadow:0 2px 2px #01040b,0 1px 10px #030714,0 1px 18px #050815;
@@ -187,7 +177,6 @@
   .pledge{min-height:99px;padding:8px}
   .war-table{--frame-width:31px}
   .divider{height:24px;margin:1px auto}
-  #menu footer{padding-top:6px}
   .council-row select,.council-row button{height:33px}
   .council-row h3{width:16%}
 }
@@ -202,7 +191,6 @@
   .pledge{min-height:86px;padding:6px}
   .divider{height:17px}
   .council-row{margin-top:5px}
-  #menu footer{padding:0}
   .standards .crest{width:80%}
 }
 @media(max-width:1100px){
@@ -242,7 +230,6 @@
   .commission{gap:3px;margin-top:13px}
   #menu .commission .gold{width:94%;min-height:46px}
   #menu .commission:has(#continue:not([hidden])) .gold{font-size:clamp(10px,2.7vw,12px)}
-  #menu footer :is(a,button){font-size:12px;padding-inline:12px}
 }
 @media(max-width:380px){
   .council-row label{flex-direction:column;align-items:flex-start}

@@ -1,0 +1,63 @@
+/* Grid lines are a single translucent overlay. No drawn square owns a
+   recruit. The actual figures, their hit areas and the mini-map move together. */
+#arena #field #board,#arena #mini{
+  --lines:linear-gradient(to right,#dac49169 1px,transparent 1px) 0 0 / calc(100% / var(--ranks)) 100%,
+    linear-gradient(to bottom,#dbc69169 1px,transparent 1px) 0 0 / 100% calc(100% / var(--files));
+  --ground:linear-gradient(90deg,#3a281226,transparent 20% 70%,#e5a63228),radial-gradient(ellipse,transparent 35%,#0d111750);
+  display:block;isolation:isolate;background:var(--ground)
+}
+#arena #field #board.guided{background:var(--lines),var(--ground)}
+#arena #mini{position:relative;background:#111722;outline:1px solid #947541;touch-action:none}
+#arena #mini.guided{background:var(--lines),#111722}
+#arena #field #board .square,#arena #mini .square,:is(#board,#mini) .marker{
+  position:absolute;transform:translate(-50%,-50%);margin:0;
+  width:calc(100% / var(--ranks));height:calc(100% / var(--files));
+  background:none!important;border:0;box-shadow:none!important;
+}
+#arena #field #board .square:not(.occupied){cursor:inherit}
+#arena #field #board .square.occupied,#arena #mini .square.occupied,:is(#board,#mini) .marker{
+  width:9%;height:8%;z-index:1;cursor:grab;border-radius:50%
+}
+#arena #field #board.placing{cursor:crosshair}
+#arena #field #board.dragging,#arena #field #board.dragging .square{cursor:grabbing}
+#arena #field #board .square.occupied:after{
+  content:"";position:absolute;inset:56% 4% -4%;border-radius:50%;
+  border:1px solid #98d8ed9e;box-shadow:0 1px 3px #14120cb8;pointer-events:none
+}
+#arena #field #board .square.occupied:is(:hover,.active):after{
+  border:2px solid #ffe293;box-shadow:0 0 7px 1px #ffb63e;background:#efc35140
+}
+#arena #field #board .square.occupied svg{left:-20%;bottom:-14%;z-index:1}
+#arena #field #board .square.occupied b{bottom:-16%;right:-23%;font-size:clamp(8px,.78vw,11px);z-index:1}
+#arena #field #board.guided .square.hint:not(.occupied):after{
+  content:"";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) rotate(45deg);
+  width:10%;aspect-ratio:1;border:1px solid var(--light);background:#122a31bc;box-shadow:0 0 5px var(--light)
+}
+#arena #field #board .square:focus-visible{outline:2px dashed #ffe498;outline-offset:-2px}
+#arena #field #board.placing .square:not(.occupied):focus-visible{background:#ffd6752b!important}
+#arena #mini .square.occupied{overflow:hidden;border:1px solid #78b2df;border-radius:1px;width:13%;height:11%}
+#arena #mini .square.covered{border-color:#76f4cb}
+#arena #mini .square.paired{border-color:#fdb160}
+#arena #mini .marker b{font-size:11px}
+#arena #mini .square.occupied:hover{outline:1px solid #fcd27a}
+:is(#board,#mini) .marker{
+  --rim:#ffe498;display:block;pointer-events:none;z-index:3;
+  border:2px solid var(--rim);box-shadow:0 0 0 2px #17120d,0 0 10px var(--rim)!important
+}
+:is(#board,#mini) .marker .art{position:absolute;inset:0;border-radius:50%;opacity:.85}
+:is(#board,#mini) .marker:not([data-state=clear]){--rim:#8dfacc}
+:is(#board,#mini) .marker[data-state=blocked]{--rim:#ff7462}
+:is(#board,#mini) .marker[data-state=blocked] .art{filter:grayscale(.85) brightness(.55)}
+:is(#board,#mini) .marker[data-state=swap]{--rim:#ffda79}
+:is(#board,#mini) .marker b{
+  position:absolute;bottom:-20%;right:-27%;color:var(--rim);
+  text-shadow:0 2px 2px black,0 0 4px black;font:bold 20px/1 system-ui
+}
+#arena #line header #grid-toggle[aria-pressed=true]{border-color:#c59c5d;color:#ffde94}
+#arena #line header #grid-toggle:before{content:'▦';margin-right:4px;font-family:serif}
+#arena #line header #grid-toggle[aria-pressed=false]{color:#c5bba8;border-color:#756957}
+@media(max-width:550px){
+  #arena #line header #grid-toggle:before{display:none}
+  #arena #line header #grid-toggle{padding-inline:5px}
+  #arena #line:has(#grid-toggle:not([hidden])) #line-title{flex:1;min-width:0;max-width:none;overflow:hidden;text-overflow:ellipsis;display:block}
+}

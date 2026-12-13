@@ -1,3 +1,4 @@
+import { bindPlacement, locateMarker } from './placement.js';
 import { serviceSheet, pathChoices, scoreboard, matchHonors } from './reports.js';
 import { veteran } from './veterans.js';
 import { ranges } from './ranges.js';
@@ -7,7 +8,7 @@ import { COSTS, TECH } from './forge.js';
 import { initRadar } from './radar.js';
 import { initScout } from './scout.js';
 import { initBase } from './base.js';
-import { CAPACITY, RANKS, FILES, rankOf, fileOf, YARD_WIDTH, YARD_DEPTH, works } from './board.js';
+import { CAPACITY, RANKS, FILES, rankOf, fileOf, pointOf, gridSlot, fits, YARD_WIDTH, YARD_DEPTH, works } from './board.js';
 import { WarField } from './theatre.js';
 import { locate } from './contacts.js';
 import { SkirmishAudio } from './score.js';
@@ -149,6 +150,7 @@ function openGuide(){
 all('.codex').forEach(b=>b.onclick=openGuide);
 $('inspection').onclick=openGuide;
 function clearSelection(){
+  clearDrag();
   selected=recruit=inspected=hover=null;
   field.selected=null;
   updateHud();
@@ -331,6 +333,7 @@ function order(type,params={}){
   updateHud();save();return true;
 }
 function pickCard(id,toggle=true){
+  clearDrag();
   const s=game.state;
   const u=UNIT_MAP[id];
   if(unlock(u)>s.muster.leaders[0].keep){
@@ -343,11 +346,12 @@ function pickCard(id,toggle=true){
   recruit=toggle&&recruit===id?null:id;selected=hover=inspected=field.selected=null;
   audio.play('select');updateHud();
 }
-function choose(j,shift=false){
+function choose(j,shift=false,point){
+  clearDrag();
   if(!field.editing||field.baseOnly)setView(true);
   if(recruit&&!me()[j]){
     const id=recruit;
-    if(order('recruit',{id,slot:j})){
+    if(order('recruit',{id,slot:j,point})){
       if((repeat||shift)&&!UNIT_MAP[id].hero&&game.state.gold>=price(id)&&me().includes(null)){
         recruit=id;updateHud();
       }
@@ -433,7 +437,6 @@ document.addEventListener('keydown',e=>{
   if(/^Digit[0-9]$/.test(e.code))pickCard(TROOPS[game.state.faction][(Number(e.code.slice(-1))+9)%10].id);
 });
 
-let drag=null;
 for(const id of ['board','mini']){
   $(id).style.setProperty('--ranks',RANKS);$(id).style.setProperty('--files',FILES);
 }
@@ -441,29 +444,28 @@ for(let j=0;j<CAPACITY;j++){
   for(const id of ['board','mini']){
     const b=document.createElement('button');
     b.dataset[id==='board'?'cell':'mini']=j;
-    b.onclick=e=>{if(e.detail===0 || id==='mini')choose(j,e.shiftKey);};
+    b.onclick=e=>{if(e.detail===0)choose(j,e.shiftKey);};
     $(id).append(b);
   }
 }
-$('board').onpointerdown=e=>{
-  const b=e.target.closest('[data-cell]');if(!b||e.button!==0)return;
-  drag={source:Number(b.dataset.cell),id:e.pointerId};$('board').setPointerCapture(e.pointerId);
+const placementOrders={
+  slots:me,recruit:()=>recruit,selected:()=>selected,choose,
+  blocked:()=>{audio.play('deny');notify('Leave a little more room for this troop.');},
+  move:(slot,to,point)=>order('move',{slot,to,point}),
 };
-$('board').onpointermove=e=>{
-  if(!drag||drag.id!==e.pointerId)return;
-  const target=document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-cell]');
-  drag.over=target;
-  for(const b of $('board').children)b.classList.toggle('drop',target===b);
-};
-function clearDrag(){drag=null;for(const b of $('board').children)b.classList.remove('drop');}
-$('board').onpointercancel=clearDrag;
-$('board').onpointerup=e=>{
-  if(!drag||drag.id!==e.pointerId)return;
-  const from=drag.source;clearDrag();
-  const b=document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-cell]');
-  if(!b)return;const to=Number(b.dataset.cell);
-  if(from!==to&&me()[from])order('move',{slot:from,to});
-  else choose(to,e.shiftKey);
+const placement=bindPlacement($('board'),placementOrders);
+const miniature=bindPlacement($('mini'),placementOrders);
+function clearDrag(){placement.clear();miniature.clear();}
+function setGrid(visible){
+  $('grid-toggle').setAttribute('aria-pressed',String(visible));
+  $('board').classList.toggle('guided',visible);
+  $('mini').classList.toggle('guided',visible);
+}
+setGrid(read(SAVE_KEY+'-grid')!=='off');
+$('grid-toggle').onclick=()=>{
+  const visible=!$('board').classList.contains('guided');
+  setGrid(visible);
+  try{localStorage.setItem(SAVE_KEY+'-grid',visible?'on':'off');}catch{}
 };
 function layout(){
   const key=[field.editing,field.baseOnly,field.split,!!field.cameraTarget,field.overview,field.width,field.viewWidth,field.viewHeight,field.center.x,field.center.z].join('/');
@@ -523,6 +525,7 @@ function formation(s){
   panel.hidden=$('service-button').hidden=$('close-unit').hidden=!focus;
   field.rangeFocus=focus?{key:focus.key,circles:ranges(focus.id,focus.stats.range)}:null;
   $('repeat').hidden=!!focus||!edit||field.baseOnly;
+  $('grid-toggle').hidden=!edit||field.baseOnly;
   const guide=$('line').querySelector('.codex');
   guide.hidden=!!focus;
   const label=recruit?'View stats':'Units';
@@ -532,7 +535,7 @@ function formation(s){
     const side=focus.team==='enemy'?'Enemy':focus.commander?'Ally':'You';
     const owner=focus.commander?side+' · '+NAMES[focus.commander]:side;
     changeText('line-title',veteran(d.id,focus.branch)?.name||d.name);
-    changeText('line-tip',p?'Next march · Tap a square to move or swap':
+    changeText('line-tip',p?'Next march · Tap to move or swap':
       owner+' · '+name(d.faction)+(focus.live?'':' · Next march'));
     if(panel.dataset.house!==d.faction)panel.dataset.house=d.faction;
     if(panel.dataset.team!==focus.team)panel.dataset.team=focus.team;
@@ -543,32 +546,34 @@ function formation(s){
   }else{
     if($('line-title').dataset.house)delete $('line-title').dataset.house;
     changeText('line-title',def?def.name:army.name);
-    changeText('line-tip',!total?'Choose a card, then place the troop on the field':count?count+' protected · '+total+'/'+CAPACITY+' deployed':paired?paired+' in packs · +15% attack speed':army.tip);
+    changeText('line-tip',!total?'Choose a card, then tap anywhere in camp':count?count+' protected · '+total+'/'+CAPACITY+' deployed':paired?paired+' in packs · +15% attack speed':army.tip);
   }
-  $('scout').hidden=prep||!!focus&&field.viewWidth<550;
+  $('scout').hidden=prep||field.viewWidth<550&&(edit||!!focus);
   $('follow').hidden=prep||edit;
   $('follow').setAttribute('aria-pressed',String(!!field.following));
   changeText('follow',field.following?'Following':'Follow');
   changeText('map-view',edit||!field.overview?'Full map':prep?'My camp':'Bridge view');
-  changeText('preview-label',field.baseOnly?'Your base  ·  Select a building':recruit&&field.viewWidth<=960?def.ability+' · Tap a square':prep?'Your formation   ·   '+total+' / '+CAPACITY:(s.paused?'Paused':'Battle in progress')+'   ·   You march in '+clock(Math.ceil(timeToTurn(s))));
+  changeText('preview-label',field.baseOnly?'Your base  ·  Select a building':recruit&&field.viewWidth<=960?def.ability+' · Tap to place':prep?'Your formation   ·   '+total+' / '+CAPACITY:(s.paused?'Paused':'Battle in progress')+'   ·   You march in '+clock(Math.ceil(timeToTurn(s))));
   $('board').classList.toggle('placing',!!recruit||!!p);
   const hints={guard:'Sunwall · +70 shield',pack:'Pack hunt · +15% speed',harvest:'In Soul Harvest range at launch',
     bloom:'In Wild Bloom range at launch',vow:'In Last Vow range at launch'};
-  let bonus='';
+  const hoverHint=placement.hint||miniature.hint;
+  const bonus=hints[hoverHint]||(hoverHint==='blocked'?'Leave a little more room':'');
   slots.forEach((unit,j)=>{
     const cell=$('board').children[j],mini=$('mini').children[j];
-    const label='Row '+(1+fileOf(j))+', rank '+(1+rankOf(j))+(rankOf(j)===0?' rear':rankOf(j)===RANKS-1?' front':'')+', '+(unit?UNIT_MAP[unit.id].name+' rank '+unit.rank:'empty');
+    const point=pointOf(j,unit),guide=gridSlot(point);
+    const label='Row '+(1+fileOf(guide))+', rank '+(1+rankOf(guide))+(rankOf(guide)===0?' rear':rankOf(guide)===RANKS-1?' front':'')+', '+(unit?UNIT_MAP[unit.id].name+' rank '+unit.rank:'empty');
     const shield=covered(slots,j),hasPack=pack(slots,j);
-    const hint=recruit?placementHint(slots,j,recruit):'';
-    if(hint)bonus=hints[hint];
-    const tags=(hint?' hint '+hint:'')+(rankOf(j)===RANKS-1?' front':'')+(unit?' occupied':'')+(j===selected?' active':'')+(shield?' covered':hasPack?' paired':'');
+    const hint=recruit&&!unit&&fits(slots,point)?placementHint(slots,j,recruit):'';
+    const tags=(hint?' hint '+hint:'')+(rankOf(guide)===RANKS-1?' front':'')+(unit?' occupied':'')+(j===selected?' active':'')+(shield?' covered':hasPack?' paired':'');
     for(const b of [cell,mini]){
-      const css='square'+tags+(drag?.over===b?' drop':'');
+      locateMarker(b,point);
+      const css='square'+tags;
       if(b.className!==css)b.className=css;
       const title=label+(hint?' · '+hints[hint]:'')+(shield?' · 70 shield':hasPack?' · +15% attack speed':'');
-      if(b.title!==title){b.title=title;b.setAttribute('aria-label',title);}
+      if(b.getAttribute('aria-label')!==title){b.title=unit?title:'';b.setAttribute('aria-label',title);}
     }
-    setHTML(cell,unit?(shield?glyph('shield'):hasPack?glyph('rank'):'')+(unit.rank>1?'<b>'+('★'.repeat(unit.rank))+'</b>':''):(hint?glyph(hint==='guard'||hint==='vow'?'shield':hint==='pack'?'rank':'hp'):'<span>+</span>')+(recruit?portrait(recruit):''));
+    setHTML(cell,unit?(shield?glyph('shield'):hasPack?glyph('rank'):'')+(unit.rank>1?'<b>'+('★'.repeat(unit.rank))+'</b>':''):'');
     setHTML(mini,unit?portrait(unit.id):'');
   });
   if(recruit){

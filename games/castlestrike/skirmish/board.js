@@ -13,15 +13,54 @@ export const rankOf=slot=>slot%RANKS;
 export const fileOf=slot=>Math.floor(slot/RANKS);
 export const isSlot=slot=>Number.isInteger(slot)&&slot>=0&&slot<CAPACITY;
 export const direction=i=>i<3?1:-1;
-export const previewPosition=(i,slot)=>({
-  x:CAMPS[i].x+(rankOf(slot)-(RANKS-1)/2)*FILE_SPACING,
-  z:CAMPS[i].z+(fileOf(slot)-(FILES-1)/2)*ROW_SPACING,
-});
-// Keep the original front-to-back depth and the full width of the camp.
-export const position=(i,slot)=>({
-  x:direction(i)*(-KEEP_X+8+rankOf(slot)*12.6/(RANKS-1)),
+// Slots identify recruits for orders and saves. A point is a continuous
+// offset from the center of camp, independent of its storage slot.
+const roadStep=12.6/(RANKS-1);
+const depthScale=roadStep/FILE_SPACING;
+const maxX=YARD_WIDTH/2-1.05, maxZ=TOWER_Z-1.9;
+const limit=(n,bound)=>Math.min(bound,Math.max(-bound,n));
+export const centerOf=slot=>({
+  x:(rankOf(slot)-(RANKS-1)/2)*FILE_SPACING,
   z:(fileOf(slot)-(FILES-1)/2)*ROW_SPACING,
 });
+export const validPoint=p=>!!p&&Number.isFinite(p.x)&&Number.isFinite(p.z)&&
+  Math.abs(p.x)<=maxX&&Math.abs(p.z)<=maxZ;
+export const pointOf=(slot,unit)=>unit?.point??centerOf(slot);
+export const pointAt=(x,y)=>({
+  x:limit(Math.round((x-.5)*YARD_WIDTH*1000)/1000,maxX),
+  z:limit(Math.round((y-.5)*YARD_DEPTH*1000)/1000,maxZ),
+});
+export const gridSlot=p=>Math.floor((p.z+YARD_DEPTH/2)/ROW_SPACING)*RANKS+
+  Math.floor((p.x+YARD_WIDTH/2)/FILE_SPACING);
+export const previewPosition=(i,slot,unit)=>{
+  const p=pointOf(slot,unit);
+  return {x:CAMPS[i].x+p.x,z:CAMPS[i].z+p.z};
+};
+// Keep the original front-to-back depth and the full width of the camp.
+export const position=(i,slot,unit)=>{
+  const p=pointOf(slot,unit);
+  return {x:direction(i)*(-KEEP_X+8+(p.x/FILE_SPACING+(RANKS-1)/2)*roadStep),z:p.z};
+};
+export function fits(slots,p,except=-1){
+  // Check spacing *after* compression onto the lane, including the room a
+  // siege engine needs to take the first step without pushing its neighbor.
+  return validPoint(p)&&slots.every((u,j)=>{
+    if(!u||j===except)return true;
+    const q=pointOf(j,u);
+    return Math.hypot((q.x-p.x)*depthScale,q.z-p.z)>=1.62;
+  });
+}
+// A free point may share a guide square with another recruit.
+export function openSlot(slots,p,from=-1){
+  const preferred=gridSlot(p);
+  if(!slots[preferred])return preferred;
+  if(from>=0)return from;
+  return slots.findIndex(u=>!u);
+}
+export function setPoint(unit,point){
+  if(point)unit.point={x:point.x,z:point.z};
+  else delete unit.point;
+}
 export const advanceOrder=Array.from({length:CAPACITY},(_,n)=>
   (n%FILES)*RANKS+RANKS-1-Math.floor(n/FILES));
 
@@ -38,3 +77,9 @@ export const MINES=[
   {name:'Gold mine',cost:120,bonus:7,...works.mine0},
   {name:'Deep mine',cost:155,bonus:13,...works.mine1},
 ];
+
+export function deploymentOrder(slots){
+  if(!slots.some(p=>p?.point))return advanceOrder;
+  // Keep the same tiebreaker as old formations on a crowded battlefield.
+  return advanceOrder.filter(j=>slots[j]).sort((a,b)=>pointOf(b,slots[b]).x-pointOf(a,slots[a]).x);
+}

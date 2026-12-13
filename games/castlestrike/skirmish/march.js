@@ -1,6 +1,6 @@
 import { UNIT_MAP } from '../src/data.js';
 import { getAttackReach } from '../src/tactics.js';
-import { TOWER_Z, ROW_SPACING, direction, position, rankOf } from './board.js';
+import { TOWER_Z, ROW_SPACING, direction, position, pointOf, gridSlot, rankOf } from './board.js';
 
 const PACE = 2.15;
 
@@ -25,20 +25,20 @@ function makeRoom(group) {
   const gaps = new Map();
   for (const a of group) for (const b of group) {
     if (a.air !== b.air) continue;
-    if (a.u.rankZ === b.u.rankZ && a.rank > b.rank) {
+    if (Math.abs(a.u.rankZ - b.u.rankZ) < .9 && a.depth > b.depth) {
       const lead = (a.u.x - b.u.x) * a.dir;
       if (lead < 1.4 && lead > -3) {
         const from = Math.abs(b.u.rankZ);
         gaps.set(b.wing, Math.min(gaps.get(b.wing) ?? Infinity, from));
       }
-    } else if (a.rank === b.rank && a.u.rankZ < b.u.rankZ && b.u.z < a.u.z) {
+    } else if (Math.abs(a.depth-b.depth) < 1.4 && a.u.rankZ < b.u.rankZ && b.u.z < a.u.z) {
       a.stagger = .85;
       b.stagger = -.85;
     }
   }
   for (const member of group) {
     const z = member.u.rankZ;
-    if (Math.abs(z) >= (gaps.get(member.wing) ?? Infinity)) member.shift = Math.sign(z) * 1.42;
+    if (Math.abs(z) >= (gaps.get(member.wing) ?? Infinity)) member.shift = (Math.sign(z) || 1) * 1.42;
   }
 }
 
@@ -65,10 +65,11 @@ export function planMarch(context, targets) {
     u.formed = true;
     const key = u.commander + '/' + u.age;
     if (!waves.has(key)) waves.set(key, []);
-    const progress = dir * (u.x - position(u.commander, u.slot).x);
-    const rank = rankOf(u.slot), air = UNIT_MAP[u.unitId].role === 'flying';
-    const wing = rank + '/' + Math.sign(u.rankZ) + '/' + air;
-    waves.get(key).push({ u, dir, progress, rank, air, wing, shift: 0, stagger: 0 });
+    const depth = dir * position(u.commander,u.slot,u).x;
+    const progress = dir * u.x - depth;
+    const rank = rankOf(gridSlot(pointOf(u.slot,u))), air = UNIT_MAP[u.unitId].role === 'flying';
+    const wing = rank + '/' + (Math.sign(u.rankZ) || 1) + '/' + air;
+    waves.get(key).push({ u, dir, progress, depth, air, wing, shift: 0, stagger: 0 });
   }
 
   for (const group of waves.values()) {

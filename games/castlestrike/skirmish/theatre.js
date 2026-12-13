@@ -14,9 +14,9 @@ import { Aftermath } from './aftermath.js';
 import { Battlefield } from '../src/battlefield.js';
 import { ease, lerp } from '../src/render-motion.js';
 import { part, bakedMesh } from '../src/unit-models.js';
-import { COLORS, MINES, CAMPS, KEEP_X, FILE_SPACING, ROW_SPACING, previewPosition, covered } from './lineup.js';
+import { COLORS, MINES, CAMPS, KEEP_X, previewPosition, covered } from './lineup.js';
 
-import { FIELD,CAPACITY,rankOf,RANKS,FILES,YARD_WIDTH,YARD_DEPTH,works } from './board.js';
+import { FIELD,RANKS,FILES,YARD_WIDTH,YARD_DEPTH,works } from './board.js';
 import { settlement } from './settlement.js';
 
 const {bridgeZ,battlefieldZ}=FIELD;
@@ -55,15 +55,11 @@ function shaft() {
 function yard(p,{x,z},index){
   const w=YARD_WIDTH,h=YARD_DEPTH,trim=COLORS[index];
   part(p,'box','#524e44',x,-.09,z,w+1.3,.22,h+1.3);
-  for(let j=0;j<CAPACITY;j++){
-    const a=previewPosition(index,j);
-    part(p,'box',rankOf(j)===RANKS-1?'#937143':(j+Math.floor(j/RANKS))%2?'#48545d':'#555f65',a.x,.005,a.z,FILE_SPACING-.11,.09,ROW_SPACING-.11);
-    part(p,'box','#b3a078',a.x,.055,a.z,.27,.03,.27,0,.785);
-    for(const d of [-1,1])for(const e of [-1,1]){
-      const px=a.x+d*(FILE_SPACING/2-.29),pz=a.z+e*(ROW_SPACING/2-.27);
-      part(p,'box','#c1a26c',px,.061,pz,.29,.018,.075);
-      part(p,'box','#c1a26c',px+d*.12,.061,pz-e*.12,.07,.018,.29);
-    }
+  // One continuous drill yard. The optional guide is painted by the editor.
+  part(p,'box','#47545a',x,.005,z,w,.09,h);
+  for(const d of [-1,1]){
+    part(p,'box','#97825a',x,.062,z+d*(h/2-.26),w-.44,.015,.055);
+    part(p,'box',d>0?gold:'#97825a',x+d*(w/2-.26),.062,z,.06,.015,h-.44);
   }
   for(let j=0;j<FILES;j++){
     const a=previewPosition(index,j*RANKS+RANKS-1);
@@ -288,12 +284,7 @@ export class WarField extends Battlefield {
     for(const [i,camp] of CAMPS.entries()){
       const l=state.muster.leaders[i],p=this.project(camp.x,camp.z);
       c.save();c.translate(p.x,p.y);c.scale(k,.75*k);
-      c.fillStyle='#282520';c.fillRect(-YARD_WIDTH/2,-YARD_DEPTH/2,YARD_WIDTH,YARD_DEPTH);
-      for(let j=0;j<CAPACITY;j++){
-        const a=previewPosition(i,j);
-        c.fillStyle=rankOf(j)===RANKS-1?'#987344':'#686250';
-        c.fillRect(a.x-camp.x-FILE_SPACING/2+.06,a.z-camp.z-ROW_SPACING/2+.06,FILE_SPACING-.12,ROW_SPACING-.12);
-      }
+      c.fillStyle='#47545a';c.fillRect(-YARD_WIDTH/2,-YARD_DEPTH/2,YARD_WIDTH,YARD_DEPTH);
       c.lineWidth=.15;c.strokeStyle=COLORS[i];
       c.strokeRect(-YARD_WIDTH/2,-YARD_DEPTH/2,YARD_WIDTH,YARD_DEPTH);
       for(const [name,site] of Object.entries(works)){
@@ -352,7 +343,7 @@ export class WarField extends Battlefield {
       const slots=s.muster.leaders[i].slots;
       slots.forEach((p,j)=>{
         if(!p)return;
-        units.push({id:'plan-'+i+'-'+j,team:'player',commander:i,slot:j,unitId:p.id,...previewPosition(i,j),
+        units.push({id:'plan-'+i+'-'+j,team:'player',commander:i,slot:j,unitId:p.id,...previewPosition(i,j,p),
           action:'idle',hp:1,maxHp:1,heading:Math.PI/2,rosterId:'plan',shield:covered(slots,j)?70:0,rank:p.rank,branch:p.branch});
       });
     }

@@ -23,7 +23,7 @@
     </header>
     <section id="field" aria-label="Battlefield">
       <div id="crossing"><strong id="owner"></strong><div class="track"><i id="influence"></i></div></div>
-      <div id="board" aria-label="Formation facing right. Eight files, six ranks. The right column marches first."></div>
+      <div id="board" aria-label="Formation facing right. Place up to 48 troops freely. The right edge marches first."></div>
       <button id="map-view">Full map</button>
       <button id="base-view" hidden>My base</button>
       <button id="follow" hidden aria-pressed="false" title="Follow the leading army">Follow</button>
@@ -67,7 +67,7 @@
         </div>
       </aside>
       <section id="line">
-        <header><h2 id="line-title">Recruit troops</h2><span id="line-tip"></span><button id="service-button" aria-haspopup="dialog" title="Service record" hidden>Record</button><button id="close-unit" title="Clear selection (Esc)" hidden>← Recruits</button><button id="repeat" aria-pressed="false" title="Keep placing the same recruit (Shift)">Repeat</button><button id="scout" aria-haspopup="dialog" title="Scout enemy waves (R)" hidden>Scout</button><button class="codex" aria-label="Open unit guide">Units</button></header>
+        <header><h2 id="line-title">Recruit troops</h2><span id="line-tip"></span><button id="service-button" aria-haspopup="dialog" title="Service record" hidden>Record</button><button id="close-unit" title="Clear selection (Esc)" hidden>← Recruits</button><button id="grid-toggle" aria-pressed="true" title="Show guide lines without snapping troops">Grid</button><button id="repeat" aria-pressed="false" title="Keep placing the same recruit (Shift)">Repeat</button><button id="scout" aria-haspopup="dialog" title="Scout enemy waves (R)" hidden>Scout</button><button class="codex" aria-label="Open unit guide">Units</button></header>
         <div class="command-deck">
           <button id="inspection" aria-haspopup="dialog" aria-labelledby="line-title" aria-describedby="inspect-stats" hidden><span id="inspect-stats"></span></button>
           <div id="roster"></div>
@@ -120,7 +120,6 @@
         </div>
         <p id="tip" role="status"></p>
       </div>
-      <footer><a href="duel.html">1v1 · Manual March</a><button id="credits-button">Credits</button></footer>
     </div>
     <figure id="vow">
       <blockquote></blockquote>
@@ -206,9 +205,10 @@
     <form method="dialog"><button class="icon close" aria-label="Close">×</button>
     <div class="eyebrow">Field guide</div><h2>How to play</h2>
     <button type="button" class="preferences">Battle effects</button>
+    <button type="button" id="credits-button">Credits</button>
     <p>Three commanders defend one castle on each side of the crossing. Break through two forward towers and two inner towers to destroy the enemy castle.</p>
     <h3>Set your line</h3>
-    <p>Choose a troop card, then tap a square. Line up eight troops across and six ranks deep. The gold edge on your right marches first. Keep ranged troops to the left. The top and bottom rows march along the flanks. Troops favor enemies in their own row. Spread out to avoid splash damage or group up to share healing. Survivors regroup when the road clears. Drag troops or tap two squares to move or swap them. Turn on Repeat or hold Shift to place several copies. Highlighted squares show where a faction bonus will activate. Open Units for abilities and counters.</p>
+    <p>Choose a card, then place up to 48 troops anywhere in camp. Grid toggles the guide lines. Your troops stay where you place them. The gold edge on your right marches first. Keep ranged troops to the left. The top and bottom rows march along the flanks. Troops favor enemies in their own row. Spread out to avoid splash damage or group up to share healing. Survivors regroup when the road clears. Drag troops or tap a troop and its destination to move or swap. Turn on Repeat or hold Shift to place several copies. A star on the placement marker shows a faction bonus. A red cross means the troops are too close. Open Units for abilities and counters.</p>
     <h3>Mix your armies</h3>
     <p>Each commander leads a faction. Auto gives each commander a different faction. You can also choose Rowan’s and Vale’s armies before battle, including duplicates.</p>
     <div id="guide-factions"></div>

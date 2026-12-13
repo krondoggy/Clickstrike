@@ -10,7 +10,7 @@ export { FACTION, TROOPS, SHIELD_SECONDS, front, price, unlock, covered } from '
 
 export const KEY = 'castle-strike-teams-v1';
 export const WAVE = 350; // tenths of a second, one opposing pair per turn
-import { FIELD, TOWER_Z, fileOf, KEEP_X, OUTER_X, INNER_X, MINES, position, CAPACITY, RANKS, FILES, isSlot, direction, advanceOrder, oldSlot } from './board.js';
+import { FIELD, TOWER_Z, fileOf, KEEP_X, OUTER_X, INNER_X, MINES, position, CAPACITY, RANKS, FILES, isSlot, direction, deploymentOrder, oldSlot, pointOf, setPoint, fits, validPoint } from './board.js';
 export { KEEP_X, OUTER_X, INNER_X, MINES, position, CAMPS, previewPosition, FILE_SPACING, ROW_SPACING, direction } from './board.js';
 export const KEEP_COST=[0,320,540];
 export const keepName=tier=>'Keep '+['','I','II','III'][tier];
@@ -191,6 +191,11 @@ function validate(s) {
     check(Array.isArray(l.slots)&&l.slots.length===CAPACITY);
     check(l.slots.filter(p=>p&&UNIT_MAP[p.id]?.hero).length<=1);
     for(const p of l.slots)if(p!==null)check(p&&typeof p.id==='string'&&TROOPS[factionOf(s,i)].some(d=>d.id===p.id)&&int(p.rank,3)&&p.rank>0&&unlock(UNIT_MAP[p.id])<=l.keep&&validPath(p));
+    if(l.slots.some(p=>p?.point!==undefined)){
+      for(const [j,p] of l.slots.entries())if(p){
+        check((p.point===undefined||validPoint(p.point))&&fits(l.slots,pointOf(j,p),j));
+      }
+    }
   }
   check(s.gold===m.leaders[0].gold&&s.enemy.gold===m.leaders[3].gold);
   validateLedger(s,check);
@@ -198,7 +203,7 @@ function validate(s) {
     u.specialLevel<=(m.leaders[u.commander].skills[u.unitId]||0)&&(!u.summonedBy||!u.specialLevel)&&
     Number.isFinite(u.specialReady)&&u.specialReady>=0&&u.specialReady<=s.time+12&&
     Number.isFinite(u.castAt)&&u.castAt>=0&&u.castAt<=s.time+.41&&side(u.commander)===u.team&&isSlot(u.slot)&&(!u.summonedBy||u.unitId==='skeleton')&&int(u.rank,3)&&u.rank>0&&
-    u.rankZ===position(u.commander,u.slot).z&&typeof u.formed==='boolean'&&(!u.escortUntil||Number.isFinite(u.escortUntil)&&u.escortUntil<=s.time+SHIELD_SECONDS));
+    (u.point===undefined||validPoint(u.point))&&u.rankZ===position(u.commander,u.slot,u).z&&typeof u.formed==='boolean'&&(!u.escortUntil||Number.isFinite(u.escortUntil)&&u.escortUntil<=s.time+SHIELD_SECONDS));
 }
 
 function attach({state:s,spawn,teamLimit}) {
@@ -253,21 +258,34 @@ function attach({state:s,spawn,teamLimit}) {
       pay(cost);leader.mines[cmd.site]++;
       return success(MINES[cmd.site].name+(level?' upgraded':' built'));
     }
-    if(!isSlot(slot))return no('Select a square in your formation.');
+    if(!isSlot(slot))return no('Select a spot in your formation.');
     const unit=slots[slot];
     if(type==='recruit'){
       const def=TROOPS[factionOf(s,i)].find(u=>u.id===cmd.id);
-      if(!def||unit)return no('Choose an open square.');
+      if(!def||unit)return no('Choose an open spot.');
       if(unlock(def)>leader.keep)return no('Requires '+keepName(unlock(def))+'.');
       if(def.hero&&slots.some(p=>p&&UNIT_MAP[p.id].hero))return no('One hero per commander.');
       const cost=price(def.id);
       if(cost>leader.gold)return no('Need '+(cost-leader.gold)+' more gold.');
+      if(!fits(slots,cmd.point===undefined?pointOf(slot):cmd.point))return no('Leave a little more room for this troop.');
       pay(cost); slots[slot]={id:def.id,rank:1};
+      setPoint(slots[slot],cmd.point);
       return success(def.name+' recruited');
     }
     if(!unit)return no('Choose a troop first.');
-    if(type==='move'&&isSlot(cmd.to)&&cmd.to!==slot){
-      [slots[slot],slots[cmd.to]]=[slots[cmd.to],unit];
+    if(type==='move'&&isSlot(cmd.to)&&(cmd.to!==slot||cmd.point!==undefined)){
+      const other=cmd.to===slot?null:slots[cmd.to];
+      if(other){
+        if(cmd.point!==undefined)return no('Choose a clear spot or swap troops.');
+        // Swap places. Service records, rank and path stay with the recruit.
+        const from=unit.point;
+        setPoint(unit,other.point);setPoint(other,from);
+      }else{
+        const point=cmd.point===undefined?pointOf(cmd.to):cmd.point;
+        if(!fits(slots,point,slot))return no('Leave a little more room for this troop.');
+        setPoint(unit,cmd.point);
+      }
+      slots[slot]=other;slots[cmd.to]=unit;
       return success('Formation updated');
     }
     if(type==='sell'){
@@ -378,16 +396,17 @@ function attach({state:s,spawn,teamLimit}) {
       if(i>=3)l.lastMarch={wave:s.wave,troops};
       let remaining=teamLimit-s.units.filter(u=>u.team===team&&u.hp>0).length;
       // Fill front ranks first if survivors leave only part of a wave free.
-      for(const slot of advanceOrder){
+      for(const slot of deploymentOrder(l.slots)){
         if(!remaining)break;
         const p=l.slots[slot];
         if(!p)continue;
-        const {x,z}=position(i,slot),u=spawn(p.id,team,x,z);
+        const {x,z}=position(i,slot,p),u=spawn(p.id,team,x,z);
         if(!u)continue;
         remaining--;l.sent++;
         if(i>=3)troops.push({id:p.id,rank:p.rank});
         Object.assign(u,{commander:i,slot,rank:p.rank,rankZ:z,formed:true,
           specialLevel:l.skills[p.id]||0,specialReady:0,castAt:0});
+        setPoint(u,p.point);
         if(p.branch)u.branch=p.branch;
         Object.assign(u,veteranStats(profile(p.id,p.rank,s.wave,pack(l.slots,slot),l.forge),veteran(p.id,p.branch)));
         ledger.deploy(u,p);
@@ -408,6 +427,7 @@ function attach({state:s,spawn,teamLimit}) {
       const fields={keep:[],skill:['id'],forge:['tech'],mine:['site'],move:['slot','to'],recruit:['slot','id'],sell:['slot'],upgrade:['slot'],start:[]};
       for(const key of fields[cmd.type])entry[key]=cmd[key];
       if(cmd.type==='upgrade'&&cmd.branch)entry.branch=cmd.branch;
+      if(cmd.type==='move'||cmd.type==='recruit')setPoint(entry,cmd.point);
       m.log.push(entry);
     }
     return result;
@@ -436,6 +456,7 @@ function attach({state:s,spawn,teamLimit}) {
   function onSummon(u,caster){
     // A raised guard may outlive its caster. Persist ownership on the guard.
     const {commander,slot,rankZ}=caster;
+    setPoint(u,caster.point);
     Object.assign(u,{commander,slot,rankZ,formed:false,rank:1,specialLevel:0,specialReady:0,castAt:0});
     ledger.deploy(u);
   }

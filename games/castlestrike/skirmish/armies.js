@@ -1,4 +1,4 @@
-import { RANKS, FILES, fileOf, rankOf, position, isSlot } from './board.js';
+import { FILES, ROW_SPACING, pointOf, position, isSlot } from './board.js';
 // Stable unit IDs also identify saved formations, combat abilities and portraits.
 // These profiles belong to the rotating 3v3 ruleset. Classic and Duel set their own stats.
 import { multiplier } from './forge.js';
@@ -8,7 +8,7 @@ import { UNIT_MAP } from '../src/data.js';
 export const ARMIES = {
   alliance: {
     name:'Sunward', style:'Shield lines', trait:'Sunwall',
-    effect:'Infantry shield archers, casters and siege behind them in the same row for 70 damage over 41s.',
+    effect:'Infantry shield archers, casters and siege directly behind them for 70 damage over 41s.',
     tip:'Place infantry to the right of your ranged troops.',
     counter:'Break the line with magic or go around it with riders.',
   },
@@ -104,35 +104,38 @@ const advanced=new Set(['knight','mage','ballista','ironmaw','tauren','demolishe
 export const unlock=def=>def.rig?def.tier:def.hero||def.role==='flying'?3:advanced.has(def.id)?2:1;
 export const front = def => def.role==='frontline';
 
+const outerWing=(p)=>Math.abs(p.z)>=(FILES/2-1)*ROW_SPACING?Math.sign(p.z):0;
 export function covered(slots,slot) {
-  const def=CARDS[slots[slot]?.id];
+  const unit=slots[slot],def=CARDS[unit?.id];
   if(!def || def.faction!=='alliance' || !['ranged','magic','support','siege'].includes(def.role))return false;
-  for(let j=slot+1;j<slot-rankOf(slot)+RANKS;j++)if(slots[j]&&front(CARDS[slots[j].id]))return true;
-  return false;
+  const p=pointOf(slot,unit);
+  return slots.some((other,k)=>{
+    if(!other||!front(CARDS[other.id]))return false;
+    const q=pointOf(k,other);
+    return q.x>p.x&&Math.abs(q.z-p.z)<=ROW_SPACING/2;
+  });
 }
 export function pack(slots,slot){
-  if(CARDS[slots[slot]?.id]?.faction!=='horde'||![0,FILES-1].includes(fileOf(slot)))return false;
-  const row=fileOf(slot)*RANKS;
-  return slots.slice(row,row+RANKS).filter(Boolean).length>=2;
+  if(CARDS[slots[slot]?.id]?.faction!=='horde')return false;
+  const wing=outerWing(pointOf(slot,slots[slot]));
+  return !!wing&&slots.some((u,k)=>u&&k!==slot&&outerWing(pointOf(k,u))===wing);
 }
 // Preview the same formation effects used by deployment, without issuing orders.
-export function placementHint(slots,slot,id){
+export function placementHint(slots,slot,id,point){
   const d=CARDS[id];
   if(!d||!isSlot(slot)||slots[slot])return '';
   if(proximity[d.faction]){
-    const [hint,radius]=proximity[d.faction],a=position(0,slot);
+    const [hint,radius]=proximity[d.faction],a=position(0,slot,{point});
     return slots.some((u,j)=>{
       if(!u)return false;
-      const b=position(0,j);
+      const b=position(0,j,u);
       return Math.hypot(a.x-b.x,a.z-b.z)<=radius;
     })?hint:'';
   }
-  const plan=slots.slice();plan[slot]={id};
+  const plan=slots.slice();plan[slot]={id,point};
   if(pack(plan,slot))return 'pack';
   if(covered(plan,slot))return 'guard';
-  if(front(d))for(let j=slot-rankOf(slot);j<slot;j++){
-    if(covered(plan,j)&&!covered(slots,j))return 'guard';
-  }
+  if(front(d)&&slots.some((u,j)=>u&&covered(plan,j)&&!covered(slots,j)))return 'guard';
   return '';
 }
 export function profile(id,rank=1,wave=1,paired=false,forge){
