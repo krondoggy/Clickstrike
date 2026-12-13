@@ -1,7 +1,7 @@
 import { ARMIES, CARDS, unlock } from './armies.js';
 import { NAMES, COLORS, timeToTurn } from './lineup.js';
 import { portrait } from './cards.js';
-import { lumberPrice } from './frontier.js';
+import { lumberPrice, spendableGold } from './frontier.js';
 
 const $=id=>document.getElementById(id);
 
@@ -48,7 +48,7 @@ export function initScout({match,show,inspect,edit,choose}){
   }
   function updateOffer(s){
     const leader=s.muster.leaders[0];
-    const disabled=s.gold<offer.gold||offer.wood>leader.lumber||!leader.slots.includes(null);
+    const disabled=spendableGold(leader)<offer.gold||offer.wood>leader.lumber||!leader.slots.includes(null);
     if(pick.disabled!==disabled)pick.disabled=disabled;
   }
   function select(i){

@@ -2,14 +2,17 @@ import { CARDS } from './armies.js';
 import { estate } from './board.js';
 
 export const FRONTIER_KEY='castle-strike-frontier-v1';
-export const PEASANT_COST=75, STARTING_CREW=4, MAX_CREW=10;
-// Distance is in centimetres and time in tenths of a second. Larger loads
-// keep the long-run income close to the original playtest on longer roads.
+export const PEASANT_COST=75, STARTING_CREW=0, MAX_CREW=10;
+const LEGACY_CREW=4;
+// A commander without workers must still be able to start gathering,
+// even if their team never controls the bridge. Skirmish has no crew.
+export const spendableGold=l=>l.peasants?.length===0?Math.max(0,l.gold-PEASANT_COST):l.gold;
+// Distance is in centimetres and time in tenths of a second.
 const WALK=50, HAUL=44, WORK=30;
-export const YIELD={gold:26,lumber:24};
+export const YIELD={gold:8,lumber:7};
 const jobs=['gold','lumber'];
 export const KEEP_WOOD=[0,50,100];
-export const INDUSTRY_BONUS=6;
+export const INDUSTRY_BONUS=2;
 const improvements={
   gold:[{gold:100,lumber:50},{gold:180,lumber:100},{gold:270,lumber:160}],
   lumber:[{gold:60,lumber:30},{gold:100,lumber:60},{gold:145,lumber:95}],
@@ -81,10 +84,14 @@ const newWorker=job=>({job,site:job,distance:0,work:0});
 export function foundKeep(leader){
   leader.lumber=100;
   leader.industry={gold:0,lumber:0};
-  leader.peasants=Array.from({length:STARTING_CREW},(_,i)=>newWorker(i===0?'lumber':'gold'));
+  leader.startingCrew=STARTING_CREW;
+  leader.peasants=[];
 }
 // Preserve fractional progress in saves from the original 10-second loop.
 export function migrateCrew(l,tick){
+  // Existing matches keep their four original workers. They were never
+  // purchased, so undoing hires cannot turn them into gold.
+  if(l.startingCrew===undefined)l.startingCrew=LEGACY_CREW;
   if(l.industry===undefined)l.industry={gold:0,lumber:0};
   if(!Array.isArray(l.peasants)||l.peasants.length>MAX_CREW)return;
   l.peasants.forEach((p,i)=>{
@@ -96,12 +103,15 @@ export function migrateCrew(l,tick){
 }
 export function validKeep(l,tick){
   const drop=l.delivery;
+  // The last delivery in an old save can predate the smaller loads.
+  const maxLoad=j=>l.startingCrew===LEGACY_CREW?(j==='gold'?26:24)+6*l.industry[j]:loadSize(l,j);
   return Number.isInteger(l.lumber)&&l.lumber>=0&&l.lumber<=99999&&l.mines.every(n=>n===0)&&
     l.industry&&typeof l.industry==='object'&&!Array.isArray(l.industry)&&Object.keys(l.industry).length===jobs.length&&
     jobs.every(j=>Number.isInteger(l.industry[j])&&l.industry[j]>=0&&l.industry[j]<=l.keep)&&
     (drop===undefined||drop&&Number.isInteger(drop.tick)&&drop.tick>0&&drop.tick<=tick&&
-      jobs.every(j=>Number.isInteger(drop[j])&&drop[j]>=0&&drop[j]<=MAX_CREW*loadSize(l,j)))&&
-    Array.isArray(l.peasants)&&l.peasants.length>=STARTING_CREW&&l.peasants.length<=MAX_CREW&&
+      jobs.every(j=>Number.isInteger(drop[j])&&drop[j]>=0&&drop[j]<=MAX_CREW*maxLoad(j)))&&
+    (l.startingCrew===STARTING_CREW||l.startingCrew===LEGACY_CREW)&&
+    Array.isArray(l.peasants)&&l.peasants.length>=l.startingCrew&&l.peasants.length<=MAX_CREW&&
     l.peasants.every((p,i)=>{
       if(!p||!jobs.includes(p.job)||!jobs.includes(p.site)||p.since!==undefined||
         (p.delivered!==undefined&&p.delivered!==true))return false;
@@ -113,7 +123,7 @@ export function validKeep(l,tick){
     });
 }
 
-export const refundableHire=l=>l.peasants.length>STARTING_CREW&&!l.peasants.at(-1).delivered;
+export const refundableHire=l=>l.peasants.length>l.startingCrew&&!l.peasants.at(-1).delivered;
 export function manageCrew(l,cmd,preparing,pay){
   const {type,job}=cmd,crew=l.peasants;
   const fail=message=>({ok:false,message});
@@ -129,6 +139,7 @@ export function manageCrew(l,cmd,preparing,pay){
     pay(PEASANT_COST);
     crew.push(newWorker(job));
   }else{
+    if(!crew.length)return fail('Hire a peasant at the keep first.');
     // Prefer canceling an outstanding transfer, then a worker at the keep
     // or the one who will get home first. Never change cargo mid-trip.
     let p=null,best=Infinity;
@@ -163,7 +174,7 @@ export function gather(l,tick){
   let gold=0,lumber=0;
   for(let i=0;i<l.peasants.length;i++){
     const resource=advance(l.peasants[i],i);
-    if(resource&&i>=STARTING_CREW)l.peasants[i].delivered=true;
+    if(resource)l.peasants[i].delivered=true;
     if(resource==='gold')gold+=loadSize(l,'gold');
     if(resource==='lumber')lumber+=loadSize(l,'lumber');
   }
@@ -176,13 +187,14 @@ export function gather(l,tick){
   return gold;
 }
 
-// Expand in stages between troop purchases. Keep a forester even when
-// stockpiling gold for research, and shift help back when timber runs low.
-export function crewOrder(l,count,first,easy,hard){
+// Buy two miners, field a first troop, then alternate hires with recruits.
+// The first woodcutter can wait until the commander has a source of gold.
+export function crewOrder(l,count,easy,hard){
   const size=l.peasants.length;
-  const target=Math.min(easy?8:MAX_CREW,STARTING_CREW+Math.max(0,count-first+1+(hard?1:0)));
+  const target=Math.min(easy?8:MAX_CREW,2+count+(count&&hard?1:0));
   const wood=workers(l,'lumber');
-  const need=l.lumber<65?Math.ceil(size/3):l.lumber>200?1:Math.floor(size/3);
+  const need=!count||size<2?0:l.lumber<65?Math.ceil(size/3):l.lumber>200?1:Math.max(1,Math.floor(size/3));
+  if(size&&wood===size)return {type:'assign',job:'gold'};
   if(size<target)return {type:'hire',job:wood<need?'lumber':'gold'};
   if(wood!==need)return {type:'assign',job:wood<need?'lumber':'gold'};
 

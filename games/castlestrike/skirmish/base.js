@@ -1,5 +1,5 @@
 import { KEEP_COST, keepName, TROOPS, unlock } from './lineup.js';
-import { KEEP_WOOD } from './frontier.js';
+import { KEEP_WOOD, spendableGold } from './frontier.js';
 import { ARMIES } from './armies.js';
 import { portrait } from './cards.js';
 import { price } from './workforce.js';
@@ -36,8 +36,9 @@ export function initBase({show,order,match,openForge,workforce}){
   function refreshWallet(){
     const {keep,gold,lumber}=leader(),cost=KEEP_COST[keep],wood=lumberCost(keep);
     $('keep-gold').textContent=gold.toLocaleString('en-US');
-    buy.disabled=!cost||gold<cost||lumber<wood;
-    const need=[gold<cost&&(cost-gold)+' gold',lumber<wood&&(wood-lumber)+' lumber'].filter(Boolean);
+    const budget=spendableGold(leader());
+    buy.disabled=!cost||budget<cost||lumber<wood;
+    const need=[budget<cost&&(cost-budget)+' gold',lumber<wood&&(wood-lumber)+' lumber'].filter(Boolean);
     buy.innerHTML=cost?'Upgrade to '+keepName(keep+1)+(need.length?'<small>Need '+need.join(' and ')+'</small>':price(cost,wood)):'Keep fully upgraded';
   }
   function openKeep(reason){
@@ -57,9 +58,9 @@ export function initBase({show,order,match,openForge,workforce}){
   let last='',wallet='';
   function refresh(){
     const {keep,gold,lumber}=leader(),cost=KEEP_COST[keep],wood=lumberCost(keep);
-    const canBuy=gold>=cost&&(!wood||lumber>=wood);
+    const canBuy=spendableGold(leader())>=cost&&(!wood||lumber>=wood);
     if(workforce&&panel.open){
-      const key=[gold,lumber,keep].join('/');
+      const key=[gold,lumber,keep,canBuy].join('/');
       if(wallet!==key){wallet=key;refreshWallet();}
     }
     const key=keep+'-'+canBuy;

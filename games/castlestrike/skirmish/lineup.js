@@ -1,5 +1,5 @@
 import { veteran, validPath, veteranStats, modifyHits } from './veterans.js';
-import { foundKeep, migrateCrew, validKeep, lumberPrice, lumberRefund, manageCrew, gather, output, crewOrder, beforeMarch, opening, KEEP_WOOD, industryCost } from './frontier.js';
+import { foundKeep, migrateCrew, validKeep, lumberPrice, lumberRefund, manageCrew, gather, output, crewOrder, beforeMarch, opening, KEEP_WOOD, industryCost, spendableGold, PEASANT_COST } from './frontier.js';
 import { createLedger, validateLedger, fighterRecord, armyInfo, valueOf } from './ledger.js';
 import { planMarch } from './march.js';
 import { SPECIALS, MAX_SKILL, costOf, castSpecial } from './specials.js';
@@ -254,12 +254,15 @@ function attach({state:s,spawn,teamLimit}) {
       ledger.rows[i].spent=Math.max(0,ledger.rows[i].spent+cost);
       updateFunds();
     };
+    const budget=spendableGold(leader);
+    const shortfall=cost=>no(cost<=leader.gold?'Keep '+PEASANT_COST+' gold for your first peasant.':
+      'Need '+(cost-budget)+' more gold.');
     if(type==='industry'&&m.frontier){
       const {job}=cmd,cost=industryCost(leader,job);
       if(!cost)return no('Choose a mine or sawmill with upgrades available.');
       const rank=leader.industry[job]+1;
       if(rank>leader.keep)return no('Requires '+keepName(rank)+'.');
-      if(cost.gold>leader.gold)return no('Need '+(cost.gold-leader.gold)+' more gold.');
+      if(cost.gold>budget)return shortfall(cost.gold);
       if(cost.lumber>leader.lumber)return no('Need '+(cost.lumber-leader.lumber)+' more lumber.');
       leader.lumber-=cost.lumber;
       pay(cost.gold);leader.industry[job]=rank;
@@ -268,7 +271,7 @@ function attach({state:s,spawn,teamLimit}) {
     if(type==='keep'){
       const cost=KEEP_COST[leader.keep];
       if(!cost)return no('Keep already at maximum tier.');
-      if(cost>leader.gold)return no('Need '+(cost-leader.gold)+' more gold.');
+      if(cost>budget)return shortfall(cost);
       if(m.frontier){
         const wood=KEEP_WOOD[leader.keep];
         if(wood>leader.lumber)return no('Need '+(wood-leader.lumber)+' more lumber.');
@@ -283,7 +286,7 @@ function attach({state:s,spawn,teamLimit}) {
       if(!slots.some(p=>p&&p.id===id))return no('Recruit this troop first.');
       const tier=leader.skills[id]||0,cost=costOf(id,tier);
       if(!cost)return no('Already at maximum level.');
-      if(cost>leader.gold)return no('Need '+(cost-leader.gold)+' more gold.');
+      if(cost>budget)return shortfall(cost);
       pay(cost);leader.skills[id]=tier+1;
       return success(SPECIALS[id].name+' upgraded for your next wave');
     }
@@ -293,7 +296,7 @@ function attach({state:s,spawn,teamLimit}) {
       if(!tech)return no('Choose an upgrade.');
       const tier=leader.forge[tech.id],cost=COSTS[tier];
       if(cost===undefined)return no('Already at maximum level.');
-      if(cost>leader.gold)return no('Need '+(cost-leader.gold)+' more gold.');
+      if(cost>budget)return shortfall(cost);
       pay(cost);
       leader.forge[tech.id]++;
       return success(tech.name+' '+(tier+1)+' ready for your next wave');
@@ -310,7 +313,7 @@ function attach({state:s,spawn,teamLimit}) {
         return success(MINES[cmd.site].name+' refunded');
       }
       if(level>=2)return no('Mine at maximum level.');
-      if(cost>leader.gold)return no('Need '+(cost-leader.gold)+' more gold.');
+      if(cost>budget)return shortfall(cost);
       pay(cost);leader.mines[cmd.site]++;
       return success(MINES[cmd.site].name+(level?' upgraded':' built'));
     }
@@ -322,7 +325,7 @@ function attach({state:s,spawn,teamLimit}) {
       if(unlock(def)>leader.keep)return no('Requires '+keepName(unlock(def))+'.');
       if(def.hero&&slots.some(p=>p&&UNIT_MAP[p.id].hero))return no('One hero per commander.');
       const cost=price(def.id);
-      if(cost>leader.gold)return no('Need '+(cost-leader.gold)+' more gold.');
+      if(cost>budget)return shortfall(cost);
       const wood=m.frontier?lumberPrice(def.id):0;
       if(wood>leader.lumber)return no('Need '+(wood-leader.lumber)+' more lumber.');
       if(!fits(slots,cmd.point===undefined?pointOf(slot):cmd.point,-1,def.id))return no('Troop footprints must not overlap.');
@@ -360,7 +363,7 @@ function attach({state:s,spawn,teamLimit}) {
       if(unit.rank>=2&&!veteran(unit.id,cmd.branch))return no('Choose a veteran path.');
       // Rank III recruits from older saves already paid for this promotion.
       const cost=unit.rank===3?0:upgrade(unit);
-      if(cost>leader.gold)return no('Need '+(cost-leader.gold)+' more gold.');
+      if(cost>budget)return shortfall(cost);
       pay(cost);
       unit.rank=Math.min(3,unit.rank+1);
       if(unit.rank===3)unit.branch=cmd.branch;
@@ -380,7 +383,7 @@ function attach({state:s,spawn,teamLimit}) {
     // three armies do not skip recruitment on the same rotations.
     const first=3+i%3;
     if(m.frontier){
-      const order=crewOrder(l,count,first,easy,hard);
+      const order=crewOrder(l,count,easy,hard);
       if(order){act(i,order);return;}
     }
     if(!m.frontier&&!easy&&count>=first&&l.mines[0]===0){act(i,{type:'mine',site:0});return;}
@@ -520,7 +523,8 @@ function attach({state:s,spawn,teamLimit}) {
     }
     if(m.tick%WAVE===0)deploy();
   }
-  if(beforeMarch(s)&&m.tick===0&&!leaders[1].slots.some(Boolean)){
+  // Frontier commanders make their first paid hire on the simulation clock.
+  if(!m.frontier&&beforeMarch(s)&&m.tick===0&&!leaders[1].slots.some(Boolean)){
     for(let i=1;i<6;i++){think(i);think(i);}
   }
   function onSummon(u,caster){

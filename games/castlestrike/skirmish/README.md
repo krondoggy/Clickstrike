@@ -8,7 +8,7 @@ Choose **Frontier** in the Mode row, then **New 3v3 Frontier**. The local [Front
 
 The first wave marches automatically after **35 seconds** of game time, even if your formation is empty. Choose a troop card to open the formation and place it before the countdown ends. Your allies march 35 and 70 seconds after you. Your next turn is 105 seconds after your first.
 
-Each of the six commanders has a base measuring 96 by 60 meters behind the formation yard. Two mine entrances and a forest sit roughly 50 meters behind the keep. You start with 300 gold and 100 lumber. Three miners and one woodcutter head out immediately. Select your keep or press **K** to hire a peasant for 75 gold, up to ten total. You can refund the last hire until that peasant delivers a load or the first wave marches, whichever comes first.
+Each of the six commanders has a base measuring 96 by 60 meters behind the formation yard. Two mine entrances and a forest sit roughly 50 meters behind the keep. All six commanders start with **300 gold, 100 lumber and zero peasants**. Select the keep, either resource site or press **K** to hire a miner or woodcutter. Each costs **75 gold**, with room for ten peasants. Until you hire one, the keep reserves 75 of your starting gold so you can always start gathering. You can refund the last hire until that peasant delivers a load or the first wave marches, whichever comes first.
 
 The timer, workers and battles keep running while you visit the keep, Armory or Academy. The balances, countdowns and purchase buttons update as deliveries arrive. After the opening countdown, use **Space** or **Pause** to stop the clock.
 
@@ -16,18 +16,18 @@ The timer, workers and battles keep running while you visit the keep, Armory or 
 
 Each peasant walks out, gathers for three seconds and carries the load home. A round trip takes 19 to 23 seconds. **You can spend a load only after it reaches the keep.** Press **B** to visit the base, then tap a mine or the forest to reassign one peasant for free. Workers finish their current delivery before changing jobs. Select **Formation** to return to your troops.
 
-Use the per-minute rates to balance the workforce. The forecast counts deliveries due **before your next march**, including queued job changes. A load arriving exactly as you march is too late to spend on that wave. The forecast excludes the separate bridge bonus of 4 gold every 10 seconds.
+Your first miner earns about 24 gold per minute. It takes ten trips (about 3 minutes and 19 seconds) to recover the 75 gold you paid. A woodcutter hired first brings back about 19 lumber per minute. The forecast counts deliveries due **before your next march**, including queued job changes. A load arriving exactly as you march is too late to spend on that wave. The forecast excludes the separate bridge bonus of 4 gold every 10 seconds.
 
-Each keep tier unlocks one rank at both the Mine and Sawmill. Buy ranks separately, in order. Each rank adds six to every matching load delivered for the rest of the match, including loads already on the way home.
+Each keep tier unlocks one rank at both the Mine and Sawmill. Buy ranks separately, in order. Each rank adds two to every matching load delivered for the rest of the match, including loads already on the way home.
 
 | Rank | Mine upgrade | Gold per miner trip | Sawmill upgrade | Lumber per cutter trip |
 | --- | --- | ---: | --- | ---: |
-| Starting | Free | 26 | Free | 24 |
-| I | 100 gold + 50 lumber | 32 | 60 gold + 30 lumber | 30 |
-| II | 180 gold + 100 lumber | 38 | 100 gold + 60 lumber | 36 |
-| III | 270 gold + 160 lumber | 44 | 145 gold + 95 lumber | 42 |
+| Base | No upgrade | 8 | No upgrade | 7 |
+| I | 100 gold + 50 lumber | 10 | 60 gold + 30 lumber | 9 |
+| II | 180 gold + 100 lumber | 12 | 100 gold + 60 lumber | 11 |
+| III | 270 gold + 160 lumber | 14 | 145 gold + 95 lumber | 13 |
 
-Try hiring one miner and placing a Sun Guard and a Skylark. That leaves 15 gold and 35 lumber before deliveries. Recruits cost both resources once and march again for free. Dismissing a troop refunds both resources in full before the first wave and 75% rounded down afterward. The five AI commanders use the same economy.
+Try hiring one miner and placing a Sun Guard and a Skylark. That leaves 15 gold and 35 lumber before deliveries. Recruits cost both resources once and march again for free. Dismissing a troop refunds both resources in full before the first wave and 75% rounded down afterward. AI commanders pay for their own workers and upgrades. Continuing a match from an older version keeps the existing crew and uses the new delivery rates. Start a new Frontier match to play from zero peasants.
 
 ## Formations and bases
 

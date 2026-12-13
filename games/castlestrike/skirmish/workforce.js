@@ -1,4 +1,4 @@
-import { MAX_CREW, PEASANT_COST, INDUSTRY_BONUS, workers, remaining, tripTicks, loaded, lumberPrice,
+import { MAX_CREW, PEASANT_COST, spendableGold, YIELD, INDUSTRY_BONUS, workers, remaining, tripTicks, loaded, lumberPrice,
   refundableHire, opening, loadSize, perMinute, industryCost, forecast } from './frontier.js';
 import { keepName, timeToTurn } from './lineup.js';
 
@@ -16,7 +16,7 @@ export function price(gold,lumber=0){
 }
 export function purchase(id,leader,cost){
   const wood=lumberPrice(id);
-  return '<span class="'+(leader.gold<cost?'short':'')+'">'+coin+cost+'</span>'+
+  return '<span class="'+(spendableGold(leader)<cost?'short':'')+'">'+coin+cost+'</span>'+
     '<span class="wood '+(leader.lumber<wood?'short':'')+'">'+log+wood+'</span>';
 }
 
@@ -32,7 +32,7 @@ function workRow(job,i){
 }
 
 export function initWorkforce({order,match,visit}){
-  $('funding-guide').textContent='Start with 300 gold, 100 lumber and four peasants. Press K to hire up to ten, or use + and − to switch jobs after the current delivery. Each trip takes about 20 seconds. Only loads returned to the keep fund new troops and buildings. Upgrade the mine or sawmill for +'+INDUSTRY_BONUS+' per trip per worker. Each keep tier unlocks another level for both sites. Holding the bridge earns an extra 4 gold every 10 seconds.';
+  $('funding-guide').textContent='Start with 300 gold, 100 lumber and no peasants. Press K to hire up to ten for '+PEASANT_COST+' gold each. The keep reserves '+PEASANT_COST+' gold for your first hire. A miner delivers '+YIELD.gold+' gold and a woodcutter delivers '+YIELD.lumber+' lumber about every 20 seconds. Use + or − to switch jobs after delivery. Upgrade the mine or sawmill for +'+INDUSTRY_BONUS+' per trip per worker. Each keep tier unlocks another level for both sites. Holding the bridge earns an extra 4 gold every 10 seconds.';
   for(const id of ['keep','forge']){
     $(id+'-wave').insertAdjacentHTML('beforebegin','<span class="wood-stock">'+log+'<b id="'+id+'-wood"></b> lumber</span>');
   }
@@ -48,8 +48,10 @@ export function initWorkforce({order,match,visit}){
     const site=$('sites').children[i],button=rows.children[i];
     site.innerHTML='<span><b></b><small></small></span>';
     site.dataset.assign=job;
-    site.title=button.title='Send one peasant to the '+names[i].toLowerCase()+' on their next trip';
-    button.onclick=site.onclick=()=>order('assign',{job});
+    button.onclick=site.onclick=()=>{
+      if(!match().muster.leaders[0].peasants.length)$('keep').click();
+      else order('assign',{job});
+    };
     $('keep-panel').querySelector(i?'.wood-stock':'.gold-stock').insertAdjacentHTML('beforeend',
       '<small id="'+job+'-rate" title="Estimated production per minute at current staffing"></small>');
   }
@@ -76,7 +78,9 @@ export function initWorkforce({order,match,visit}){
     const idle=jobs.find(job=>!workers(l,job));
     change($('staff'),size+' / '+MAX_CREW);
     $('refund-worker').hidden=!opening(s)||!refundableHire(l);
-    let note=idle?'No '+idle+' production assigned. Tap + to move a peasant.':
+    const budget=spendableGold(l);
+    let note=!size?'Hire a peasant to start gathering. '+PEASANT_COST+' gold reserved.':
+      idle?'No '+idle+' production assigned. Tap + to move a peasant.':
       transfers?transfers+(transfers===1?' peasant will switch':' peasants will switch')+' after delivery.':
       'Use − and + to switch jobs after the current delivery.';
     const ticks=Math.round(timeToTurn(s)*10),income=forecast(l,ticks);
@@ -98,7 +102,7 @@ export function initWorkforce({order,match,visit}){
           'New '+roles[i]+' · +'+Math.round(amount*600/tripTicks(job,size))+' '+job+'/min · First load in '+Math.ceil(tripTicks(job,size)/10)+'s';
       }
       const cost=industryCost(l,job),locked=level>=l.keep;
-      up.disabled=!cost||locked||l.gold<cost.gold||l.lumber<cost.lumber;
+      up.disabled=!cost||locked||budget<cost.gold||l.lumber<cost.lumber;
       const key=level+'/'+locked;
       if(up.dataset.state!==key){
         up.dataset.state=key;
@@ -112,7 +116,7 @@ export function initWorkforce({order,match,visit}){
       }
       if(cost&&!locked){
         const prices=up.querySelectorAll('.price span');
-        prices[0].classList.toggle('short',l.gold<cost.gold);
+        prices[0].classList.toggle('short',budget<cost.gold);
         prices[1].classList.toggle('short',l.lumber<cost.lumber);
         if(up.matches(':hover,:focus-visible')){
           const next={...l,industry:{...l.industry,[job]:level+1}};
@@ -138,7 +142,7 @@ export function initWorkforce({order,match,visit}){
       const amounts=(g,w)=>[g&&g+' gold',w&&w+' lumber'].filter(Boolean).join(' · ');
       const caption=drop&&s.muster.tick-drop.tick<12?'Delivered  +'+amounts(drop.gold,drop.lumber):
         gold||lumber?'Returning  ·  '+amounts(gold,lumber):
-        opening(s)?'Select the keep to hire peasants':'Resources count on return to the keep';
+        !size?'Hire your first peasant at the keep · '+PEASANT_COST+' gold':'Resources count on return to the keep';
       if($('preview-label').textContent!==caption)$('preview-label').textContent=caption;
     }
     for(const [i,job] of jobs.entries()){
@@ -174,10 +178,12 @@ export function initWorkforce({order,match,visit}){
       const label=n+' '+(i?'cutter':'miner')+(n===1?'':'s');
       button.querySelector('.production b').textContent=label;
       button.classList.toggle('unstaffed',n===0);
+      site.title=button.title=size?'Send one peasant to the '+names[i].toLowerCase()+' on their next trip':
+        'Open the keep to hire a '+roles[i]+' for '+PEASANT_COST+' gold';
       button.setAttribute('aria-label',l[job]+' '+job+', '+label+', +'+loadSize(l,job)+' per delivery. '+button.title);
       site.querySelector('b').textContent=names[i]+['',' I',' II',' III'][l.industry[job]];
-      site.querySelector('small').textContent=label+(n<size?'  +':'');
-      site.disabled=button.disabled=n===size;
+      site.querySelector('small').textContent=size?label+(n<size?'  +':''):'Hire '+roles[i];
+      site.disabled=button.disabled=size>0&&n===size;
     }
   }
   return controls;

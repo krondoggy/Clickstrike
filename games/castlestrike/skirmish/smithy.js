@@ -2,6 +2,7 @@ import { SPECIALS, MAX_SKILL, costOf, skillText } from './specials.js';
 import { COSTS, TECH, forgeLevel } from './forge.js';
 import { CARDS, ARMIES, TROOPS, profile, pack } from './armies.js';
 import { portrait } from './cards.js';
+import { spendableGold } from './frontier.js';
 
 const $=id=>document.getElementById(id);
 const emblems={
@@ -44,10 +45,10 @@ export function initSmithy({show,order,match,selected,wave,preview}){
   }
   function skillPrice(leader){
     const train=$('train-skill'),cost=costOf(active,leader.skills[active]||0);
-    const owned=leader.slots.some(p=>p?.id===active);
-    train.disabled=!cost||!owned||leader.gold<cost;
+    const budget=spendableGold(leader),owned=leader.slots.some(p=>p?.id===active);
+    train.disabled=!cost||!owned||budget<cost;
     train.innerHTML=!cost?'Max level':!owned?'Recruit first':
-      train.disabled?'Need '+(cost-leader.gold)+'g':'Upgrade <i class="coin"></i> '+cost;
+      train.disabled?'Need '+(cost-budget)+'g':'Upgrade <i class="coin"></i> '+cost;
   }
   const render=()=>{
     const s=match(),l=s.muster.leaders[0],f=l.forge;
@@ -80,10 +81,11 @@ export function initSmithy({show,order,match,selected,wave,preview}){
       ' · Rank '+rank+'</b><small>'+stats.maxHp+' HP &nbsp; '+stats.damage+' ATK &nbsp; '+stats.attackSpeed.toFixed(2)+'s per hit</small></div>';
   };
   function techPrices(leader){
+    const budget=spendableGold(leader);
     TECH.forEach((t,i)=>{
       const n=leader.forge[t.id],cost=COSTS[n],button=shop.children[i].querySelector('button');
-      button.disabled=!cost||leader.gold<cost;
-      button.innerHTML=cost?'<span><i class="coin"></i>'+cost+'</span>'+(button.disabled?'<small>Need '+(cost-leader.gold)+'g</small>':'<small>Level '+(n+1)+'</small>'):'Max level';
+      button.disabled=!cost||budget<cost;
+      button.innerHTML=cost?'<span><i class="coin"></i>'+cost+'</span>'+(button.disabled?'<small>Need '+(cost-budget)+'g</small>':'<small>Level '+(n+1)+'</small>'):'Max level';
     });
   }
   function openForge(tab){

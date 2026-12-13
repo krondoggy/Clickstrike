@@ -1,7 +1,7 @@
 // Run after npm run build:castle, using the same browser as teams-browser.mjs.
 import assert from 'node:assert/strict';
 import { pathToFileURL } from 'node:url';
-import { FRONTIER_KEY } from '../skirmish/frontier.js';
+import { FRONTIER_KEY, tripTicks } from '../skirmish/frontier.js';
 import { KEY } from '../skirmish/lineup.js';
 
 const modulePath=process.env.PLAYWRIGHT_MODULE;
@@ -20,7 +20,16 @@ async function check(width,height,touch){
   const click=selector=>touch?page.tap(selector):page.click(selector);
   const ready=()=>page.waitForFunction(()=>window.castleStrike?.battlefield?.renderedState&&!castleStrike.battlefield.cameraTarget);
   const crew=()=>page.evaluate(()=>castleStrike.state.muster.leaders[0].peasants.map(p=>p.job));
-  const advance=to=>page.evaluate(t=>castleStrike.game.update(t-castleStrike.state.time),to);
+  const advance=to=>page.evaluate(t=>castleStrike.game.update(Math.max(0,t-castleStrike.state.time)),to);
+  const minerDue=async()=>{
+    const hired=await page.evaluate(()=>castleStrike.state.muster.log.findLast(c=>c.type==='hire').tick);
+    return (hired+tripTicks('gold',0))/10;
+  };
+  const fund=async(gold,lumber)=>page.evaluate(([gold,lumber])=>{
+    const {state}=castleStrike,leader=state.muster.leaders[0];
+    state.gold=leader.gold=gold;
+    if(lumber!==undefined)leader.lumber=lumber;
+  },[gold,lumber]);
   async function live(panel){
     const tick=await page.evaluate(()=>castleStrike.state.muster.tick);
     await page.waitForFunction(t=>castleStrike.state.muster.tick>t+2,tick,{timeout:6000});
@@ -44,32 +53,49 @@ async function check(width,height,touch){
   assert.equal(await page.evaluate(()=>castleStrike.battlefield.bases.length),6);
   assert.ok(await page.evaluate(()=>castleStrike.battlefield.baseOnly));
   assert.equal(await page.locator('#sites button:visible').count(),5);
-  await click('[data-work=hall]');
+  assert.deepEqual(await crew(),[]);
+  await click('#sites [data-assign=gold]');
   await live('#keep-panel');
   assert.match(await page.textContent('#keep-wave'),/First wave in 00:/);
-  assert.equal(await page.textContent('#gold-total'),'378');
-  assert.equal(await page.textContent('#lumber-total'),'124');
+  assert.equal(await page.textContent('#staff'),'0 / 10');
+  assert.equal(await page.textContent('#gold-total'),'300');
+  assert.equal(await page.textContent('#lumber-total'),'100');
+  for(const job of ['gold','lumber']){
+    assert.equal(await page.textContent('#'+job+'-rate'),'+0/min');
+    assert.equal(await page.textContent('#'+job+'-gain'),'(+0)');
+    assert.equal(await page.textContent('#'+job+'-count'),'0');
+    assert.ok(await page.isEnabled('[data-hire='+job+']'));
+  }
+  assert.equal(await page.locator('#crew [data-shift]:enabled').count(),0);
+  assert.ok(await page.isHidden('#refund-worker'));
   assert.ok(await page.locator('#forecast').evaluate(el=>el.getBoundingClientRect().bottom<=innerHeight));
   const fits=async()=>assert.ok(await page.locator('dialog[open] .building-content').evaluate(el=>el.scrollWidth<=el.clientWidth));
   await fits();
-  await click('[data-resource=gold] [data-shift=lumber]');
-  assert.equal(await page.textContent('#gold-count'),'2');
-  assert.equal(await page.textContent('#lumber-count'),'2');
-  await click('[data-resource=lumber] [data-shift=gold]');
-  assert.equal(await page.textContent('#gold-count'),'3');
   await click('[data-hire=lumber]');
   assert.equal(await page.textContent('#keep-gold'),'225');
-  assert.equal(await page.textContent('#staff'),'5 / 10');
+  assert.equal(await page.textContent('#staff'),'1 / 10');
+  assert.equal(await page.textContent('#lumber-rate'),'+19/min');
   await click('#refund-worker');
+  assert.equal(await page.textContent('#keep-gold'),'300');
+  assert.deepEqual(await crew(),[]);
   await click('[data-hire=gold]');
+  const due=await minerDue();
   await live('#keep-panel');
+  assert.equal(await page.textContent('#gold-rate'),'+24/min');
+  assert.equal(await page.textContent('#gold-total'),due<35?'233':'225');
+  assert.equal(await page.textContent('#lumber-total'),'100');
   assert.ok(await page.evaluate(()=>castleStrike.state.muster.leaders[0].peasants.at(-1).distance>0));
+  await click('[data-resource=gold] [data-shift=lumber]');
+  assert.equal(await page.textContent('#gold-count'),'0');
+  assert.equal(await page.textContent('#lumber-count'),'1');
+  await click('[data-resource=lumber] [data-shift=gold]');
+  assert.equal(await page.textContent('#gold-count'),'1');
   await shot('keep');
   await click('#keep-panel .close');
   await click('#sites [data-assign=lumber]');
-  assert.equal((await crew()).filter(j=>j==='lumber').length,2);
+  assert.deepEqual(await crew(),['lumber']);
   await click('#harvest [data-assign=gold]');
-  assert.equal((await crew()).filter(j=>j==='gold').length,4);
+  assert.deepEqual(await crew(),['gold']);
   await click('[data-unit=footman]');
   await ready();
   const board=await page.locator('#board').boundingBox();
@@ -77,15 +103,16 @@ async function check(width,height,touch){
   if(touch)await page.touchscreen.tap(x,y);
   else await page.mouse.click(x,y);
   assert.equal(await page.textContent('#lumber'),'80');
-  assert.equal(await page.textContent('#gold'),'130');
+  assert.equal(await page.evaluate(()=>castleStrike.state.gold-castleStrike.state.stats.goldEarned),130);
   await click('#undo');
   assert.equal(await page.textContent('#lumber'),'100');
   await click('#redo');
   await click('#march');
   await ready();
   assert.equal(await page.evaluate(()=>castleStrike.state.wave),0);
-  await advance(21.6);
-  await page.waitForFunction(()=>document.getElementById('lumber').textContent==='104');
+  await advance(due);
+  await page.waitForFunction(()=>document.getElementById('gold').textContent==='138');
+  assert.equal(await page.textContent('#lumber'),'80');
   await shot('deposit');
   await click('#keep');
   await advance(34.2);
@@ -105,38 +132,55 @@ async function check(width,height,touch){
   await page.reload();
   await click('#continue');
   await ready();
-  assert.equal((await crew()).length,5);
+  assert.deepEqual(await crew(),['gold']);
   assert.ok(await page.evaluate(()=>castleStrike.state.muster.leaders[0].lumber)>=before.leaders[0].lumber);
   await click('#home');
   // The keep stays open when a player skips the entire first formation.
   await click('#new');
   await click('#accept');
   await ready();
-  await advance(15);
+  // Wait past a full trip. Without a purchase neither resource increases.
+  await advance(24);
+  assert.deepEqual(await crew(),[]);
+  assert.equal(await page.evaluate(()=>castleStrike.state.stats.goldEarned),0);
+  assert.equal(await page.textContent('#lumber'),'100');
+  assert.equal(await page.textContent('#gold'),'300');
+  await click('#harvest [data-assign=gold]');
+  await live('#keep-panel');
+  assert.equal(await page.textContent('#staff'),'0 / 10');
+  await click('[data-hire=gold]');
+  const firstLoad=await minerDue();
+  assert.equal(await page.textContent('#keep-gold'),'225');
+  assert.equal(await page.textContent('#gold-total'),'225');
+  await advance(34.2);
+  await page.waitForFunction(()=>castleStrike.state.wave===1,null,{timeout:6500});
+  await live('#keep-panel');
+  assert.equal(await page.textContent('#keep-wood'),'100');
+  assert.ok(await page.evaluate(()=>castleStrike.state.muster.leaders[0].sent===0&&castleStrike.state.muster.leaders[3].sent>0));
+  await click('#keep-panel .close');
+  await advance(firstLoad-5);
   await page.waitForFunction(()=>{
     const label=document.getElementById('preview-label');
     return label.textContent.includes('Returning')&&getComputedStyle(label).visibility==='visible';
   });
   assert.equal(await page.textContent('#lumber'),'100');
-  assert.equal(await page.textContent('#gold'),'300');
+  assert.equal(await page.textContent('#gold'),'225');
   await shot('working');
-  await click('#keep');
+  // Seed the wallet one load short of each purchase to exercise live updates.
+  await fund(312);
+  await click('[data-work=hall]');
   assert.ok(await page.isDisabled('#upgrade-keep'));
-  await advance(20);
+  await advance(firstLoad);
   await page.waitForFunction(()=>!document.getElementById('upgrade-keep').disabled,null,{timeout:6500});
-  assert.ok(Number(await page.textContent('#keep-gold'))>=326);
-  await advance(34.2);
-  await page.waitForFunction(()=>castleStrike.state.wave===1,null,{timeout:6500});
-  await live('#keep-panel');
-  assert.equal(await page.textContent('#keep-wood'),'124');
-  assert.ok(await page.evaluate(()=>castleStrike.state.muster.leaders[0].sent===0&&castleStrike.state.muster.leaders[3].sent>0));
+  assert.equal(await page.textContent('#keep-gold'),'320');
   await click('#upgrade-keep');
-  assert.equal(await page.textContent('#lumber'),'74');
+  assert.equal(await page.textContent('#lumber'),'50');
+  await fund(172);
   await click('#forge');
   await live('#smithy');
   await fits();
   assert.ok(await page.isDisabled('[data-tech=power]'));
-  await advance(69.5);
+  await advance(Math.max(69.5,firstLoad+tripTicks('gold',0)/10));
   await page.waitForFunction(()=>castleStrike.state.wave===2,null,{timeout:6500});
   await live('#smithy');
   assert.match(await page.textContent('#forge-wave'),/Wave 4 in/);
@@ -146,10 +190,7 @@ async function check(width,height,touch){
   assert.equal(await page.evaluate(()=>castleStrike.state.muster.leaders[0].forge.power),1);
   await click('#smithy .close');
   // Give this empty army enough funds to exercise Academy and its nested preview.
-  await page.evaluate(()=>{
-    const {state}=castleStrike;
-    state.gold=state.muster.leaders[0].gold=1250;
-  });
+  await fund(1250,800);
   await click('#keep');
   await click('#upgrade-keep');
   await click('[data-work=academy]');
@@ -161,14 +202,13 @@ async function check(width,height,touch){
   await live('#codex');
   await click('#codex .close');
   await live('#smithy');
-  await page.evaluate(()=>{castleStrike.state.muster.leaders[0].lumber=700;});
   await click('#return-keep');
   await live('#keep-panel');
   const buy=async job=>click('[data-industry='+job+']');
   await buy('gold');
   await buy('lumber');
-  assert.match(await page.textContent('[data-resource=gold] .load'),/32 gold/);
-  assert.match(await page.textContent('[data-resource=lumber] .load'),/30 lumber/);
+  assert.match(await page.textContent('[data-resource=gold] .load'),/10 gold/);
+  assert.match(await page.textContent('[data-resource=lumber] .load'),/9 lumber/);
   await buy('gold');
   await buy('gold');
   assert.equal(await page.locator('[data-resource=gold] .ranks .lit').count(),3);

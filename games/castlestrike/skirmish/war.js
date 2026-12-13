@@ -8,7 +8,7 @@ import { COSTS, TECH } from './forge.js';
 import { initRadar } from './radar.js';
 import { initScout } from './scout.js';
 import { initBase } from './base.js';
-import { FRONTIER_KEY, lumberPrice, lumberRefund, opening, beforeMarch } from './frontier.js';
+import { FRONTIER_KEY, PEASANT_COST, spendableGold, lumberPrice, lumberRefund, opening, beforeMarch } from './frontier.js';
 import { initWorkforce, purchase } from './workforce.js';
 import { CAPACITY, RANKS, FILES, rankOf, fileOf, pointOf, gridSlot, fits, pointAt, YARD_WIDTH, YARD_DEPTH, ESTATE_X, ESTATE_WIDTH, ESTATE_DEPTH } from './board.js';
 import { WarField } from './theatre.js';
@@ -34,7 +34,7 @@ if(frontier){
   document.title='Castle Strike • Frontier';
   document.querySelector('.crossing-title').textContent='Frontier';
   $('new').lastChild.textContent='New 3v3 Frontier';
-  $('tip').textContent='Hire peasants immediately. Your first wave marches automatically in '+WAVE/10+' seconds.';
+  $('tip').textContent='Start with no peasants. Hire at the keep for '+PEASANT_COST+' gold each. First wave in '+WAVE/10+'s.';
   $('turn-guide').textContent='Your first wave marches after '+WAVE/10+' seconds, even with an empty formation. Rowan and Vale follow at 35-second intervals. Your formation marches every 105 seconds. The timer runs while you hire, upgrade, scout or edit. You can pause with Space after the first wave.';
   $('menu').setAttribute('aria-label','Frontier setup');
 }
@@ -381,6 +381,9 @@ function pickCard(id,toggle=true){
   }
   if(!me().includes(null)){notify('Formation full. Select a troop to move, promote or dismiss.');return;}
   if(s.gold<price(id)){notify('Need '+(price(id)-s.gold)+' more gold for '+u.name+'.');audio.play('deny');return;}
+  if(spendableGold(s.muster.leaders[0])<price(id)){
+    base.openKeep('You have '+PEASANT_COST+' gold set aside for your first peasant.');return;
+  }
   if(frontier&&s.muster.leaders[0].lumber<lumberPrice(id)){
     notify('Need '+(lumberPrice(id)-s.muster.leaders[0].lumber)+' more lumber for '+u.name+'.');audio.play('deny');return;
   }
@@ -395,7 +398,7 @@ function choose(j,shift=false,point){
   if(recruit&&!me()[j]){
     const id=recruit;
     if(order('recruit',{id,slot:j,point})){
-      if((repeat||shift)&&!UNIT_MAP[id].hero&&game.state.gold>=price(id)&&me().includes(null)&&
+      if((repeat||shift)&&!UNIT_MAP[id].hero&&spendableGold(game.state.muster.leaders[0])>=price(id)&&me().includes(null)&&
         (!frontier||game.state.muster.leaders[0].lumber>=lumberPrice(id))){
         recruit=id;updateHud();
       }
@@ -684,7 +687,7 @@ function formation(s){
     const tier=s.muster.leaders[0].skills[u.id]||0;
     setHTML(card.querySelector('.skill-pips'),'<i></i>'.repeat(tier));
     card.classList.toggle('locked',lock||!!max);
-    card.classList.toggle('poor',s.gold<price(u.id)||frontier&&s.muster.leaders[0].lumber<lumberPrice(u.id)||lock||!!max);
+    card.classList.toggle('poor',spendableGold(s.muster.leaders[0])<price(u.id)||frontier&&s.muster.leaders[0].lumber<lumberPrice(u.id)||lock||!!max);
     const pressed=String(recruit===u.id);
     if(card.getAttribute('aria-pressed')!==pressed)card.setAttribute('aria-pressed',pressed);
     const copies=units.filter(p=>p.id===u.id).length;
@@ -698,7 +701,7 @@ function formation(s){
   if(p){
     const path=veteran(p.id,p.branch),cost=p.rank===3?0:upgrade(p);
     $('rank').title=path?path.name:p.rank>=2?'Choose a permanent veteran path':'Promote for +32% base health and damage';
-    $('rank').disabled=!!path||s.gold<cost;
+    $('rank').disabled=!!path||spendableGold(s.muster.leaders[0])<cost;
     changeText('rank',path?'Veteran':p.rank===3?'Choose path':(p.rank===2?'Evolve':'Promote')+' · '+cost+'g');
     changeText('dismiss','Dismiss · +'+refund(s,p)+'g'+(frontier?' '+lumberRefund(s,p)+'L':''));
   }
@@ -744,9 +747,9 @@ function updateHud(){
     changeText('keep-wave',next);
     changeText('forge-wave',s.paused||first?next:'Wave '+nextTurnWave(s)+' in '+clock(Math.ceil(timeToTurn(s))));
   }
-  const {forge,keep}=leaders[0];
-  const affordable=keep>=3&&leaders[0].slots.some(p=>p&&s.gold>=(costOf(p.id,leaders[0].skills[p.id]||0)??Infinity));
-  $('forge').classList.toggle('ready',affordable||keep>=2&&TECH.some(t=>s.gold>=COSTS[forge[t.id]]));
+  const {forge,keep}=leaders[0],budget=spendableGold(leaders[0]);
+  const affordable=keep>=3&&leaders[0].slots.some(p=>p&&budget>=(costOf(p.id,leaders[0].skills[p.id]||0)??Infinity));
+  $('forge').classList.toggle('ready',affordable||keep>=2&&TECH.some(t=>budget>=COSTS[forge[t.id]]));
   const focus=me()[selected];
   changeText('forge-count',keep===1?'Upgrades':keep===2?'Armory':focus?'Skill '+(leaders[0].skills[focus.id]||0)+'/3':'Upgrades');
   const pair=nextPair(s);
