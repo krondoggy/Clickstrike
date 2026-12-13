@@ -1,7 +1,7 @@
 import { legacyCamp } from './legacy-camp.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { teams, resume, position, previewPosition, covered, earnings, timeToWave, timeToTurn, nextPair } from '../skirmish/lineup.js';
+import { teams, resume, position, previewPosition, covered, earnings, bridgeState, timeToWave, timeToTurn, nextPair } from '../skirmish/lineup.js';
 import { createGame, restoreGame } from '../src/engine.js';
 import { FACTION, TROOPS, CARDS, profile, pack } from '../skirmish/armies.js';
 import { createUnitModel } from '../src/unit-models.js';
@@ -244,6 +244,9 @@ test('The bridge pays the whole team without damaging structures at wave launch'
   const g=teams(),s=g.state;
   recruits(g);act(g,'start');g.update(34.9);
   s.control=.96;
+  assert.ok(bridgeState(s).contested);
+  assert.deepEqual([0,1,2,3,4,5].map(i=>earnings(s,i)),[40,40,40,40,40,40]);
+  for(const u of s.units)if(u.team==='enemy')u.x=14;
   assert.deepEqual([0,1,2,3,4,5].map(i=>earnings(s,i)),[44,44,44,40,40,40]);
   const hp=s.structures.map(b=>b.hp);
   g.togglePause();g.update(10);
@@ -416,4 +419,77 @@ test('Pre-forge saves retain funds, damage, shields and progress along the old r
   assert.equal(next.units.find(u=>u.unitId==='archer').escortUntil,41);
   assert.ok(next.muster.leaders.every(l=>l.forge.health===0));
   assert.equal(resume(migrated.serialize()).serialize(),migrated.serialize());
+});
+
+function crossingFight(allies=3,enemies=1){
+  const g=teams({seed:103}),s=g.state;
+  for(let j=0;j<allies;j++)act(g,'recruit',{slot:5+6*j,id:'footman'});
+  const foe=s.muster.leaders[3];
+  foe.slots.fill(null);
+  for(let j=0;j<enemies;j++)foe.slots[5+6*j]={id:TROOPS[foe.faction][0].id,rank:1};
+  act(g,'start');
+  s.units.forEach((u,j)=>{
+    u.x=u.team==='player'?-3:3;
+    u.z=(j-1)*2;
+    u.formed=false;
+    u.stunTime=25;
+  });
+  return g;
+}
+
+test('A single defender freezes a larger wave on either side, including through a save and a payday',()=>{
+  for(const [a,b,progress] of [[3,1,.695],[1,3,-.695],[3,1,-.93],[1,3,.93],[2,2,0]]){
+    const g=crossingFight(a,b),s=g.state;
+    s.control=progress;
+    s.muster.leaders[0].mines[0]=1;
+    const income=s.muster.leaders.map((l,i)=>40+l.mines[0]*7+l.mines[1]*13);
+    g.update(1);
+    assert.equal(s.control,progress);
+    assert.deepEqual(bridgeState(s),{contested:true,pressure:0,owner:0});
+    const copy=resume(g.serialize());
+    g.update(9);copy.update(9);
+    assert.equal(s.control,progress);
+    assert.deepEqual(s.muster.ledger.rows.map(l=>l.earned),income);
+    assert.equal(copy.serialize(),g.serialize());
+  }
+});
+
+test('Capture resumes from the frozen value for whichever side clears the full width of the crossing',()=>{
+  for(const side of [1,-1]){
+    const g=crossingFight(1,1),s=g.state;
+    const winner=s.units.find(u=>u.team===(side===1?'player':'enemy'));
+    const loser=s.units.find(u=>u!==winner);
+    winner.z=11;loser.z=-11;
+    s.control=-.95*side;
+    g.update(.5);
+    assert.equal(s.control,-.95*side);
+    loser.x=18*side;
+    assert.equal(bridgeState(s).owner,0,'The displaced team cannot collect while the winner recaptures');
+    g.update(.1);
+    assert.ok(s.control*side>-.95&&s.control*side<-.85);
+    s.control=.699*side;
+    g.update(.1);
+    assert.equal(bridgeState(s).owner,side);
+    assert.equal(earnings(s,0),side===1?44:40);
+    winner.x=18*side;
+    const held=s.control;
+    g.update(.1);
+    assert.equal(s.control,held);
+    assert.equal(bridgeState(s).owner,side);
+  }
+});
+
+test('Living summons contest but do not capture, and dead or out-of-zone troops cannot stall capture',()=>{
+  const s=crossingFight(1,1).state;
+  const guard=s.units.find(u=>u.team==='player'),foe=s.units.find(u=>u.team==='enemy');
+  foe.summonedBy='caster';
+  assert.equal(bridgeState(s).contested,true);
+  guard.hp=0;
+  assert.deepEqual(bridgeState(s),{contested:false,pressure:0,owner:0});
+  guard.hp=1;foe.hp=0;
+  assert.ok(bridgeState(s).pressure>0);
+  foe.hp=1;foe.x=8;
+  assert.ok(bridgeState(s).pressure>0);
+  foe.x=0;foe.z=-16;
+  assert.ok(bridgeState(s).pressure>0);
 });

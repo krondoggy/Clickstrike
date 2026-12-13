@@ -729,13 +729,18 @@ function makeEngine(state, rules) {
     state.pendingAttacks = state.pendingAttacks.filter(a => state.units.some(u => u.id === a.sourceId && u.hp > 0) || state.structures.some(s => s.id === a.sourceId && s.hp > 0));
     updateTelemetry();
 
-    const influence = { player: 0, enemy: 0 };
-    for (const u of state.units) if (!u.summonedBy && Math.abs(u.x) < 8 && Math.abs(u.z) < (rules?.field?.bridgeZ ?? 9)) influence[u.team] += UNIT_MAP[u.unitId].supply;
-    const pressure = influence.player - influence.enemy;
+    let pressure;
+    if (mode?.capturePressure) {
+      pressure = mode.capturePressure();
+    } else {
+      const influence = { player: 0, enemy: 0 };
+      for (const u of state.units) if (!u.summonedBy && Math.abs(u.x) < 8 && Math.abs(u.z) < (rules?.field?.bridgeZ ?? 9)) influence[u.team] += UNIT_MAP[u.unitId].supply;
+      pressure = influence.player - influence.enemy;
+    }
     const previous = state.control;
     if (pressure) state.control = clamp(state.control + Math.sign(pressure) * dt * 0.1 * Math.min(2, Math.abs(pressure) / 4), -1, 1);
     if (previous <= 0.7 && state.control > 0.7) note(mode?.controlMessage ?? 'Sunwell secured · +10 gold each payday.', 'success');
-    if (previous >= -0.7 && state.control < -0.7) note('The enemy controls the Sunwell.', 'warning');
+    if (previous >= -0.7 && state.control < -0.7) note(mode?.enemyControlMessage ?? 'The enemy controls the Sunwell.', 'warning');
     if (!mode) updateEconomy(dt);
     const playerCastle = state.structures.find(s => s.id === 'player-castle');
     const enemyCastle = state.structures.find(s => s.id === 'enemy-castle');

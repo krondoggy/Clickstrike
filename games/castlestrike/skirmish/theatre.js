@@ -15,7 +15,7 @@ import { Aftermath } from './aftermath.js';
 import { Battlefield } from '../src/battlefield.js';
 import { ease, lerp } from '../src/render-motion.js';
 import { part, bakedMesh } from '../src/unit-models.js';
-import { COLORS, MINES, CAMPS, KEEP_X, previewPosition, covered } from './lineup.js';
+import { COLORS, MINES, CAMPS, KEEP_X, previewPosition, covered, bridgeState } from './lineup.js';
 
 import { FIELD,RANKS,FILES,YARD_WIDTH,YARD_DEPTH,works } from './board.js';
 import { settlement } from './settlement.js';
@@ -406,7 +406,7 @@ export class WarField extends Battlefield {
     g.addColorStop(0,'#fffad1');g.addColorStop(.22,color);g.addColorStop(1,color+'00');
     c.fillStyle=g;c.globalAlpha=alpha;c.fillRect(p.x-size,p.y-size,size*2,size*2);
   }
-  ambient(s,dt){
+  ambient(s,dt,owner){
     const c=this.ink,w=this.viewWidth,h=this.viewHeight,t=this.clock,scale=w/this.width;
     if(this.fx.width!==w||this.fx.height!==h){this.fx.width=w;this.fx.height=h;}
     c.clearRect(0,0,w,h);
@@ -438,7 +438,7 @@ export class WarField extends Battlefield {
       c.fillRect(p.x,p.y,(.2+noise(n+9)*.6)*scale,1.2);
     }
     for(const x of [-5.5,5.5])for(const z of lamps)this.glow(x,z,2.45,'#ff832d',scale*1.35,.52+Math.sin(t*11+x+z)*.1);
-    this.glow(0,-bridgeZ-3.6,2.3,s.control<-.7?'#ff4b44':'#4acafc',scale*1.7,.48);
+    this.glow(0,-bridgeZ-3.6,2.3,owner<0?'#ff4b44':owner>0?'#4acafc':'#e1bc75',scale*1.7,.48);
     for(const [i,camp] of CAMPS.entries()){
       const {keep,mines}=s.muster.leaders[i];
       for(const [j,site] of MINES.entries()){
@@ -497,7 +497,8 @@ export class WarField extends Battlefield {
     this.clock+=delta;
     this.viewDelta=dt;
     // Keep the camera and the formation overlay in sync during a view change.
-    this.seal?.(s.control,this.clock);
+    const bridge=bridgeState(s);
+    this.seal?.(s.control,this.clock,bridge.contested);
     this.bases?.forEach((draw,i)=>{
       const l=s.muster.leaders[i];draw(l.keep,this.clock);
       l.mines.forEach((lv,j)=>{
@@ -508,7 +509,7 @@ export class WarField extends Battlefield {
       });
     });
     super.render(s,s.paused?0:dt*s.speed);
-    this.ambient(this.renderedState,delta);
+    this.ambient(this.renderedState,delta,bridge.owner);
     this.aftermath.draw(this);
     if(this.rangeFocus)paintRanges(this,this.rangeFocus);
     if(this.fallback){

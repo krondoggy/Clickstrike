@@ -40,9 +40,25 @@ export const timeToWave = s => (WAVE-s.muster.tick%WAVE)/10;
 export const nextPair = s => s.wave%3;
 export const timeToTurn = (s,i=0) => (s.status==='preparation'?0:timeToWave(s))+((i%3-nextPair(s)+3)%3)*WAVE/10;
 export const timeToPay = s => (100-s.muster.tick%100)/10;
-export function earnings(s,i) {
+// Use live positions for both the simulation and the UI. A summoned troop
+// can contest the bridge, but only regular troops contribute capture strength.
+export function bridgeState(s) {
+  let side=0,pressure=0;
+  for(const u of s.units){
+    if(u.hp<=0||Math.abs(u.x)>=8||Math.abs(u.z)>=FIELD.bridgeZ)continue;
+    const team=u.team==='player'?1:-1;
+    if(side&&team!==side)return {contested:true,pressure:0,owner:0};
+    side=team;
+    if(!u.summonedBy)pressure+=team*UNIT_MAP[u.unitId].supply;
+  }
+  // Empty ground keeps its owner. A retreating team can't collect the
+  // bonus while the opposition is taking back the crossing.
+  const held=Math.abs(s.control)>.7?Math.sign(s.control):0;
+  return {contested:false,pressure,owner:!side||side===held?held:0};
+}
+export function earnings(s,i,owner=bridgeState(s).owner) {
   const mines=s.muster.leaders[i].mines;
-  return 40+(s.control*direction(i)>.7?4:0)+mines.reduce((n,lv,j)=>n+lv*MINES[j].bonus,0);
+  return 40+(owner===direction(i)?4:0)+mines.reduce((n,lv,j)=>n+lv*MINES[j].bonus,0);
 }
 export const minePrice=(s,i,site)=>MINES[site].cost+s.muster.leaders[i].mines[site]*65;
 const success = message => ({ok:true,message});
@@ -437,8 +453,9 @@ function attach({state:s,spawn,teamLimit}) {
     m.tick++;
     if(m.tick%10===0)ledger.cleanup();
     if(m.tick%100===0){
+      const {owner}=bridgeState(s);
       for(let i=0;i<6;i++){
-        const gain=Math.min(99999-leaders[i].gold,earnings(s,i));leaders[i].gold+=gain;
+        const gain=Math.min(99999-leaders[i].gold,earnings(s,i,owner));leaders[i].gold+=gain;
         ledger.rows[i].earned+=gain;
         if(i===0)s.stats.goldEarned+=gain;
         if(i===3)s.enemy.goldEarned+=gain;
@@ -480,7 +497,9 @@ function attach({state:s,spawn,teamLimit}) {
   }
   const cast=(u,target,tools)=>castSpecial(s,u,target,tools);
   const hits=(packets,nearby)=>modifyHits(packets,nearby,id=>fighterRecord(s,id),UNIT_MAP);
-  return {command,tick,planMarch,cast,onSummon,onDeath,onImpact,record:ledger.record,modifyHits:hits,structureDamage:1,towerPower:()=>.85,fortressVictoryOnly:true,controlMessage:'Bridge secured · +4 gold per commander every 10s.'};
+  return {command,tick,planMarch,cast,onSummon,onDeath,onImpact,record:ledger.record,modifyHits:hits,structureDamage:1,towerPower:()=>.85,fortressVictoryOnly:true,
+    capturePressure:()=>bridgeState(s).pressure,enemyControlMessage:'The enemy secured the bridge.',
+    controlMessage:'Bridge secured · +4 gold per commander every 10s.'};
 }
 
 function ownsUnit(s,team,faction,commander){

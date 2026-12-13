@@ -17,7 +17,7 @@ import { initBook, portrait, factionButton, card, description, inspectionCard } 
 import { inspectUnit, marchWave as nextTurnWave } from './inspection.js';
 import {
   KEY as SAVE_KEY, SIDES, NAMES, COLORS, MINES, TROOPS, WAVE, teams, resume, covered, price, unlock,
-  KEEP_X, CAMPS, keepName, nextPair, timeToTurn, factionOf, upgrade, refund, minePrice, earnings, timeToWave, timeToPay,
+  KEEP_X, CAMPS, keepName, nextPair, timeToTurn, factionOf, upgrade, refund, minePrice, earnings, bridgeState, timeToWave, timeToPay,
 } from './lineup.js';
 
 const $ = id => document.getElementById(id);
@@ -675,7 +675,8 @@ function updateHud(){
   $('pause').setAttribute('aria-label',s.paused?'Resume':'Pause');
   changeText('gold',s.gold);
   $('arena').classList.toggle('at-war',!prep);
-  changeText('pay','+'+earnings(s,0)+' in '+Math.ceil(timeToPay(s))+'s');
+  const {owner,pressure,contested}=bridgeState(s);
+  changeText('pay','+'+earnings(s,0,owner)+' in '+Math.ceil(timeToPay(s))+'s');
   base.refresh();
   const {forge,keep}=leaders[0];
   const affordable=keep>=3&&leaders[0].slots.some(p=>p&&s.gold>=(costOf(p.id,leaders[0].skills[p.id]||0)??Infinity));
@@ -703,7 +704,7 @@ function updateHud(){
       node.disabled=lv===2;
     }
   }
-  changeText('bridge-side',prep?'Neutral':s.control>.7?'Allied':s.control<-.7?'Enemy':'Contested');
+  changeText('bridge-side',contested?'Contested':owner>0?'Allied':owner<0?'Enemy':pressure?'Capturing':'Neutral');
   for(const [k,team] of SIDES.entries()){
     const panel=$(team);
     const castle=s.structures.find(b=>b.kind==='castle'&&b.team===team);
@@ -728,9 +729,11 @@ function updateHud(){
     setHTML(camp,'<i class="crest '+factionOf(s,i)+'"></i>'+NAMES[i]+' <small>'+(prep?leaders[i].slots.filter(Boolean).length+' / '+CAPACITY:clock(Math.ceil(timeToTurn(s,i))))+'</small>');
   }
   $('crossing').querySelector('.track').hidden=prep;
-  changeText('owner',prep?'3 vs 3  ·  King’s Crossing':'Wave '+s.wave+' · '+(s.control>.7?'Allies +4 gold':s.control<-.7?'Enemy +4 gold':'Bridge contested'));
-  $('influence').style.cssText='background:'+(s.control>0?'#6acbfa':'#f48265')+';left:'+(50+Math.min(s.control,0)*50)+'%;width:'+Math.abs(s.control)*50+'%';
-  formation(s);layout();radar(s,field);
+  const crossing=contested?'Bridge contested':owner>0?'Allies +4 gold':owner<0?'Enemy +4 gold':
+    pressure>0?'Allies capturing':pressure<0?'Enemy capturing':'Bridge neutral';
+  changeText('owner',prep?'3 vs 3  ·  King’s Crossing':'Wave '+s.wave+' · '+crossing);
+  $('influence').style.cssText='background:'+(contested?'#e1bc75':s.control>0?'#6acbfa':'#f48265')+';left:'+(50+Math.min(s.control,0)*50)+'%;width:'+Math.abs(s.control)*50+'%';
+  formation(s);layout();radar(s,field,owner);
   if(scores.open)refreshScores();
 }
 function conclude() {

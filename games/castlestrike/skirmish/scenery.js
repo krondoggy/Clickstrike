@@ -61,11 +61,11 @@ export function crossing(scene,world){
   const arc=new THREE.Mesh(new THREE.RingGeometry(2.7,2.88,100,1,Math.PI/2),
     new THREE.MeshBasicMaterial({transparent:true,depthWrite:false,toneMapped:false}));
   arc.rotation.x=-Math.PI/2;arc.position.y=.316;arc.renderOrder=-1;scene.add(arc);
-  return (control,t)=>{
+  return (control,t,contested)=>{
     const owned=Math.abs(control)>.7;
     arc.geometry.setDrawRange(0,6*(owned?100:Math.floor(Math.abs(control)*140)));
-    arc.material.color.set(control>0?'#60d4ff':'#ff7c62');
-    arc.material.opacity=owned?.86+.12*Math.cos(t*3):.82;
+    arc.material.color.set(contested?'#e1bc75':control>0?'#60d4ff':'#ff7c62');
+    arc.material.opacity=owned&&!contested?.86+.12*Math.cos(t*3):.82;
   };
 }
 

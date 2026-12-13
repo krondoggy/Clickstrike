@@ -29,7 +29,7 @@ export function initRadar(jump){
   for(const b of bar.querySelectorAll('button')){
     b.onclick=()=>jump((b.dataset.nav==='west'?-1:1)*(KEEP_X-5));
   }
-  return (state,field)=>{
+  return (state,field,owner)=>{
     bar.hidden=state.status!=='playing'||field.overview||field.baseOnly||
       field.editing&&(field.viewHeight<430||field.viewWidth<680);
     if(bar.hidden)return;
@@ -43,8 +43,7 @@ export function initRadar(jump){
     map.setAttribute('aria-valuenow',Math.round(clamp(field.center.x)));
     c.fillStyle='#473729';c.fillRect(0,cy-FIELD.bridgeZ*scaleZ,width,2*FIELD.bridgeZ*scaleZ);
     c.fillStyle='#c59d6255';c.fillRect(0,cy-.5,width,1);
-    const control=state.control;
-    c.fillStyle=control>.7?'#50bff5':control<-.7?'#fc735e':'#cca761';
+    c.fillStyle=owner>0?'#50bff5':owner<0?'#fc735e':'#cca761';
     c.save();c.translate(width/2,cy);c.rotate(Math.PI/4);c.fillRect(-4,-4,8,8);c.restore();
     for(const b of state.structures){
       if(b.kind!=='tower')continue;
