@@ -3,14 +3,14 @@ import { animateUnit, createUnitModel } from './unit-models.js';
 
 // Small orthographic views of the same articulated meshes. The guide doesn't
 // allocate another WebGL context, and Canvas-only devices use the same poses.
-// Geometry is non-indexed and each triangle has a single painted base color.
+// Geometry is non-indexed. Cache all three vertex colors for painted gradients.
 const view=new THREE.Matrix4(), transform=new THREE.Matrix4();
 const displayColors=new WeakMap();
 function srgb(geometry){
   if(!displayColors.has(geometry)){
-    const src=geometry.attributes.color.array,bytes=new Uint8Array(src.length/3);
-    for(let i=0;i<src.length;i+=9)for(let c=0;c<3;c++){
-      bytes[i/3+c]=Math.round(255*(src[i+c] < .0031308 ? 12.92*src[i+c] : 1.055*src[i+c]**(1/2.4)-.055));
+    const src=geometry.attributes.color.array,bytes=new Uint8ClampedArray(src.length);
+    for(let i=0;i<src.length;i++){
+      bytes[i]=255*(src[i] < .0031308 ? 12.92*src[i] : 1.055*src[i]**(1/2.4)-.055);
     }
     displayColors.set(geometry,bytes);
   }
@@ -28,6 +28,7 @@ export function miniature(canvas){
     root.traverseVisible(mesh=>{
       if(!mesh.isMesh)return;
       const xyz=mesh.geometry.attributes.position.array,rgb=srgb(mesh.geometry);
+      const finish=mesh.geometry.attributes.finish?.array;
       const m=transform.multiplyMatrices(view,mesh.matrixWorld).elements;
       const mirrored=transform.determinant()<0;
       const x0=w*.5+m[12]*scale,y0=baseline-m[13]*scale;
@@ -48,11 +49,14 @@ export function miniature(canvas){
         const dx=(uz*vy-vz*uy)/area,dy=(vz*ux-uz*vx)/area;
         const nz=1/Math.sqrt(1+dx*dx+dy*dy);
         const light=(.46*dx+.72*dy+.56)*nz;
-        const shade=light>.68?1.147:light>.28?1.007:light>-.2?.824:.61;
-        const rim=(1-nz)**3*92,shine=light>.93?18:0;
-        const red=rgb[i/3]*shade+rim*.58+shine;
-        const green=rgb[i/3+1]*shade+rim*.81+shine;
-        const blue=rgb[i/3+2]*(shade*.78+.21)+rim+shine+6;
+        const metal=finish?.[i/3*2]||0,glow=finish?.[i/3*2+1]||0;
+        const shade=.745+.412*light+.61*glow;
+        const rim=(1-nz)**3*(65+58*metal);
+        const shine=Math.max(0,(.32*dx+.52*dy+.84)*nz)**18*metal*87;
+        const red=rim*.54+shine,green=rim*.78+shine,blue=rim+shine+6;
+        const r0=rgb[i],g0=rgb[i+1],b0=rgb[i+2];
+        const r1=rgb[i+3]-r0,g1=rgb[i+4]-g0,b1=rgb[i+5]-b0;
+        const r2=rgb[i+6]-r0,g2=rgb[i+7]-g0,b2=rgb[i+8]-b0;
         for(let py=top;py<=bottom;py++){
           for(let px=left;px<=right;px++){
             const q=((px-x)*vy-(py-y)*vx)/area;
@@ -63,7 +67,10 @@ export function miniature(canvas){
             if(at<=depth[offset])continue;
             depth[offset]=at;
             const n=offset*4;
-            rgba[n]=red;rgba[n+1]=green;rgba[n+2]=blue;rgba[n+3]=255;
+            rgba[n]=red+shade*(r0+q*r1+f*r2);
+            rgba[n+1]=green+shade*(g0+q*g1+f*g2);
+            rgba[n+2]=blue+(shade*.83+.16)*(b0+q*b1+f*b2);
+            rgba[n+3]=255;
           }
         }
       }

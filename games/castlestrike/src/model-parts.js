@@ -21,6 +21,8 @@ export function geometry(kind = 'box') {
     else if (kind === 'cone') g = new THREE.ConeGeometry(.5, 1, 7);
     else if (kind === 'pyramid') g = new THREE.ConeGeometry(.5, 1, 4);
     else if (kind === 'cylinder') g = new THREE.CylinderGeometry(.5, .5, 1, 8);
+    else if (kind === 'drum') g = new THREE.CylinderGeometry(.5, .5, 1, 8, 1, false, Math.PI/8);
+    else if (kind === 'spire') g = new THREE.ConeGeometry(.5, 1, 8, 1, false, Math.PI/8);
     else if (kind === 'taper') g = new THREE.CylinderGeometry(.35, .5, 1, 7);
     else if (kind === 'torus') g = new THREE.TorusGeometry(.5, .075, 4, 12);
 
@@ -46,8 +48,9 @@ export function part(parts, kind, color, x = 0, y = 0, z = 0, sx = 1, sy = 1, sz
   parts.push({ kind, color, x, y, z, sx, sy, sz, rx, ry, rz });
 }
 
-export function bake(parts) {
+export function bake(parts, finish) {
   const vertices = [], normals = [], colors = [], uvs = [];
+  const surfaces = [];
   const normalMatrix = new THREE.Matrix3();
   const v = new THREE.Vector3(), n = new THREE.Vector3(), c = new THREE.Color();
   for (const p of parts) {
@@ -56,10 +59,18 @@ export function bake(parts) {
     matrix.compose(position, quaternion, scaling); normalMatrix.getNormalMatrix(matrix);
     const g = geometry(p.kind), a = g.attributes.position, b = g.attributes.normal, uv = g.attributes.uv;
     c.set(p.color);
+    const surface=finish?.(p);
     for (let i = 0; i < a.count; i++) {
       v.fromBufferAttribute(a, i).applyMatrix4(matrix);
       n.fromBufferAttribute(b, i).applyNormalMatrix(normalMatrix);
-      vertices.push(v.x, v.y, v.z); normals.push(n.x, n.y, n.z); colors.push(c.r, c.g, c.b);
+      vertices.push(v.x, v.y, v.z); normals.push(n.x, n.y, n.z);
+      if(surface){
+        // Darken the underside of each painted piece and pick out its bevel.
+        const height=Math.min(.5,Math.max(-.5,(v.y-p.y)/Math.max(.01,p.sy)));
+        const value=surface.light ? 1 : .87+.52*height+.15*n.y;
+        colors.push(c.r*value,c.g*value,c.b*(.15+.85*value));
+        surfaces.push(surface.metal,surface.light);
+      }else colors.push(c.r,c.g,c.b);
       uvs.push(uv ? uv.getX(i) : 0, uv ? uv.getY(i) : 0);
     }
   }
@@ -68,6 +79,7 @@ export function bake(parts) {
   result.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
   result.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
   result.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  if(finish)result.setAttribute('finish',new THREE.Float32BufferAttribute(surfaces,2));
   result.computeBoundingSphere();
   return result;
 }
@@ -79,6 +91,11 @@ export function bakedMesh(parts, material = armyMaterial) {
 }
 
 const profiles = {
+  arch: [[-.5,-.5],[-.5,.14],[-.43,.31],[-.25,.43],[0,.5],[.25,.43],[.43,.31],[.5,.14],[.5,-.5]],
+  bolt: [[.08,.53],[-.35,-.05],[-.06,-.05],[-.18,-.56],[.38,.13],[.07,.13],[.3,.53]],
+  leaf: [[0,-.52],[-.25,-.15],[-.22,.22],[0,.57],[.22,.22],[.25,-.15]],
+  fang: [[-.24,.45],[.22,.52],[.17,.07],[-.16,-.57],[-.07,-.05]],
+  brow: [[-.54,.38],[0,.13],[.54,.38],[.46,.02],[0,-.32],[-.46,.02]],
   shield: [[0,-.68],[-.44,-.22],[-.5,.34],[0,.54],[.5,.34],[.44,-.22]],
   mantle: [[-.44,0],[-.55,-1.11],[-.25,-.95],[0,-1.2],[.24,-.95],[.54,-1.11],[.44,0]],
   axe: [[-.26,-.14],[-.16,.26],[.27,.46],[.59,.38],[.5,.26],[.57,-.25],[.24,-.46],[.26,-.21]],

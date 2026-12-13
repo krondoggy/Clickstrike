@@ -3,29 +3,30 @@ import { livery, sculpt } from './recruit-models.js';
 import * as THREE from '../vendor/three.module.js';
 import { part as put, bake } from './model-parts.js';
 import { addMount, addFlyer, addCrawler, addSiege } from './unit-beasts.js';
+import { customFocus, dressUnit, figureMaterial, finishFor } from './unit-finish.js';
 
 export { part, bake, bakedMesh, armyMaterial, geometry } from './model-parts.js';
 export { animateUnit } from './unit-animation.js';
 
 const templates = new Map();
-const figures = new THREE.MeshLambertMaterial({ vertexColors:true, flatShading:true });
+const figures = figureMaterial();
 const sides = [-1,1];
-const bone = '#fff0ca', coal = '#211d2d', steel = '#cbdaf4', gold = '#ffbe37';
+const bone = '#d9c7a2', coal = '#171522', steel = '#a8bed0', gold = '#df9d43';
 
 
 function palette(id,team) {
   const veil=['ghoul','skeleton','cryptfiend','necromancer','banshee','abomination','graveengine','frostwyrm','deathknight'].includes(id);
   const clan=['grunt','headhunter','raider','shaman','ironmaw','tauren','blademaster','wyvern','demolisher'].includes(id);
-  const trim=veil?'#c9adff':clan?'#ff8335':gold;
-  const plate=veil?'#4e287f':clan?'#502232':'#24459c';
-  const glow=veil?'#49ffed':clan?'#ffcf41':'#78eeff';
-  const cloth=team==='player'?'#197dff':'#f33240';
-  const skin=({priest:'#a05a38',spearman:'#89462c',tauren:'#793d27',ironmaw:'#d94126',
-    skeleton:bone,deathknight:bone,banshee:'#98edff',ghoul:'#9f70ca',abomination:'#95ab52',necromancer:'#87ae7b'})[id]
-    ||(clan?'#8cbe39':'#f8ad74');
-  const fabric=({archer:'#05826c',priest:'#fff3c8',necromancer:'#7424b4',shaman:'#972e19',
-    banshee:'#2997be',ghoul:'#613781',abomination:'#91503d',blademaster:'#b91c15'})[id]||plate;
-  return {veil,clan,trim,plate,cloth,glow,skin,fabric};
+  const trim=veil?'#b6a2cb':clan?'#cd733b':gold;
+  const plate=veil?'#362f4e':clan?'#472731':'#364d70';
+  const glow=veil?'#60f6d9':clan?'#ff9c35':'#77dfff';
+  const cloth=team==='player'?'#246dce':'#db3345';
+  const skin=({priest:'#a76240',spearman:'#a66139',tauren:'#753b22',ironmaw:'#8d9b42',headhunter:'#49888c',
+    skeleton:bone,deathknight:bone,banshee:'#9cddeb',ghoul:'#a09093',abomination:'#958b64',necromancer:'#acb992'})[id]
+    ||(clan?'#829c43':'#e4a476');
+  const fabric=({archer:'#245649',priest:'#eddaae',necromancer:'#432760',shaman:'#753120',
+    banshee:'#346481',ghoul:'#493650',abomination:'#693528',blademaster:'#952525'})[id]||plate;
+  return {veil,clan,trim,plate,cloth,glow,skin,fabric,faction:veil?'undead':clan?'horde':'alliance'};
 }
 
 // All positions are local to the joint. Faces look along positive Z.
@@ -36,7 +37,7 @@ function sculptHead(id,p,{clan,skin,plate,trim,glow,fabric}) {
   const bull=id==='tauren', ghoul=id==='ghoul', siren=id==='banshee';
   const savage=clan||ghoul||id==='abomination';
   const broad=savage?1.14:1;
-  const hair=({archer:'#ef591b',mage:'#fff7e7',paladin:'#f59e24',shaman:bone,banshee:'#84f9ff',necromancer:'#bfd79c'})[id]||'#331d26';
+  const hair=({archer:'#af4d28',mage:'#cdd5d8',paladin:'#b57b42',shaman:bone,banshee:'#84d3e0',necromancer:'#bcc0ae',engineer:'#bd521c',tor:'#312530'})[id]||'#331d26';
   put(p,'sphere',skin,0,.24,.035,.91*broad,.94,.88);
   if(helm){
     put(p,'armor',plate,0,.27,0,1.1,1.07,1.04);
@@ -65,7 +66,7 @@ function sculptHead(id,p,{clan,skin,plate,trim,glow,fabric}) {
       put(p,'armor',plate,0,.55,-.03,1.03,.5,1);
       put(p,'armor',trim,0,.412,0,1.11,.11,1.03);
       for(const d of sides) put(p,'sash',plate,d*.424,.14,.082,.19,.64,.54,0,0,d*.17);
-    } else {
+    } else if(id!=='monk'&&id!=='spore'&&id!=='golem'){
       put(p,'sphere',hair,0,.459,-.152,1.03*broad,.709,.9);
       for(let i=-2;i<=2;i++)put(p,'cone',hair,i*.196,.487,-.32,.352,.88,.47,-1.83,0,-i*.21);
     }
@@ -89,10 +90,10 @@ function sculptHead(id,p,{clan,skin,plate,trim,glow,fabric}) {
     for(const d of sides){
       const cx=d*(savage?.222:.18);
       put(p,'sphere',coal,cx,.268,.439,skull?.311:.202,skull?.228:.151,.098);
-      put(p,'sphere',skull||siren?glow:savage?'#ffdf47':'#fff6d9',cx,.26,.487,.102,.096,.051);
-      if(!savage&&!skull&&!siren)put(p,'box',coal,cx,.246,.513,.059,.086,.02);
-      put(p,'box',skull?bone:savage?skin:hair,cx,.354,.465,savage?.378:.281,.102,.115,0,d*.13,d*.293);
-      if(['mage','paladin','shaman','necromancer','spearman','tauren'].includes(id)){
+      put(p,'sphere',skull||siren?glow:savage?'#ffdf47':'#fff6d9',cx,.26,.488,.146,.114,.068);
+      if(!savage&&!skull&&!siren)put(p,'box',coal,cx,.252,.521,.074,.09,.022);
+      put(p,'box',skull?bone:savage?skin:hair,cx,.362,.465,savage?.378:.281,.094,.115,0,d*.13,d*(savage?.293:.184));
+      if(['mage','paladin','shaman','necromancer','spearman','tauren','tor'].includes(id)){
         const length=id==='spearman'?.42:.778;
         put(p,'cone',hair,d*.133,.01-length*.268,.425,.408,length,.36,-.21,0,Math.PI+d*.2);
         put(p,'sphere',hair,d*.158,.074,.51,.41,.138,.229,0,0,-d*.251);
@@ -118,11 +119,12 @@ function sculptHead(id,p,{clan,skin,plate,trim,glow,fabric}) {
       for(let j=-2;j<=2;j++)put(p,'rock',j===0?glow:trim,j*.221,.737,.455-.087*Math.abs(j),.279,
         (skull?.985:.69)-Math.abs(j)*.117,.235,0,0,-j*.31);
     }
-    if(id==='priest')put(p,'torus',gold,0,.576,-.349,1.61,1.61,1.61,-.33);
+    if(id==='priest')put(p,'torus',trim,0,.576,-.349,1.61,1.61,1.61,-.33);
   }
 }
 
-function loadout(id,d,p,{plate,cloth,trim,glow,skin,clan},mage) {
+function loadout(id,d,p,colors,mage) {
+  const {plate,cloth,trim,glow,skin,clan}=colors;
   const main=d===1;
   put(p,'armor',clan?skin:plate,0,0,0,.36,.34,.37);
   if(id==='ghoul'||id==='banshee'||(id==='abomination'&&!main)){
@@ -138,6 +140,7 @@ function loadout(id,d,p,{plate,cloth,trim,glow,skin,clan},mage) {
     if(main){
       put(p,'cylinder','#703d28',0,.287,0,.123,2.35,.124);
       for(const y of [-.81,.74,1.226])put(p,'cylinder',trim,0,y,0,.204,.134,.202);
+      if(customFocus(colors.model,p,colors))return;
       for(const side of sides)put(p,'cone',trim,side*.235,1.53,0,.208,.908,.194,-.095,0,-side*.452);
       put(p,'rock',clan?'#ff4912':glow,0,1.711,0,.507,.855,.536);
       put(p,'rock',bone,0,1.841,.133,.151,.32,.155);
@@ -147,11 +150,7 @@ function loadout(id,d,p,{plate,cloth,trim,glow,skin,clan},mage) {
       put(p,'box',bone,0,.304,.015,.578,.081,.465,-.32);
     }
   }else if(!main&&['footman','spearman','knight','skeleton','deathknight','paladin'].includes(id)){
-    put(p,'shield',trim,0,.023,.191,1.05,1.125,.208);
-    put(p,'shield',plate,0,.021,.298,.884,.943,.087);
-    put(p,'sash',cloth,0,.097,.357,.476,.706,.044);
-    put(p,'rock',trim,0,.114,.394,.39,.691,.198);
-    put(p,'rock',glow,0,.114,.478,.223,.317,.14);
+    put(p,'shield',coal,0,.023,.191,1.09,1.15,.21);
   }else if(main&&(id==='spearman'||id==='headhunter')){
     put(p,'cylinder','#6f3920',0,.352,0,.109,2.712,.11);
     put(p,'rock',steel,0,1.858,0,.324,.967,.205);
@@ -219,7 +218,7 @@ function infantry(id,add,c) {
     for(let j=-1;j<=1;j++)put(chest,'box',bone,.537+j*.085,1.263,-.471,.051,.476,.128,0,0,-.27-j*.11);
   }
   const head=add('head','body',0,1.077,heavy||ghoul?.325:.073);
-  sculptHead(id,head,c);
+  sculptHead(c.face||id,head,c);
   if(id==='knight'||id==='footman'||id==='spearman'){
     const plume=add('plume','head',0,.732,-.012);
     for(let i=0;i<5;i++)put(plume,'sphere',id==='spearman'?cloth:bone,0,.113+Math.sin(.73*i)*.165,-i*.179,.257,.479,.518,-i*.261);
@@ -233,7 +232,7 @@ function infantry(id,add,c) {
     put(arm,'cylinder',boneguard?bone:caster?fabric:skin,0,-.269,.012,cap*.537,.55,cap*.587);
     put(arm,'armor',trim,0,-.036,0,cap,.291,cap*1.12,0,0,-d*.25);
     put(arm,'armor',ghoul?skin:plate,0,.051,0,cap*1.028,.471,cap*1.135,0,0,-d*.25);
-    if(clan||id==='deathknight'||ghoul){
+    if(clan||c.veil&&(id==='deathknight'||ghoul)){
       for(const z of [-.17,.131])put(arm,'cone',clan?bone:trim,d*.151,.321,z,.213,.51,.225,-.22,0,-d*.527);
     }else put(arm,'rock',trim,0,.077,cap*.543,.241,.233,.147);
     put(elbow,'armor',boneguard?bone:caster?fabric:plate,0,-.175,.173,cap*.675,.545,cap*.643,-.79);
@@ -279,6 +278,7 @@ function buildTemplate(model,team) {
   const recruit=EXPANSION[model];
   const rig=recruit?.rig||model;
   const chunks=[],colors=palette(rig,team);
+  colors.model=model;
   if(recruit)livery(recruit,colors);
   function add(name,parent,x=0,y=0,z=0){
     const parts=[];
@@ -294,7 +294,9 @@ function buildTemplate(model,team) {
   else if(rig==='cryptfiend')spec=addCrawler(add,colors);
   else spec=infantry(rig,add,colors);
   if(recruit)sculpt(recruit,chunks,colors,spec);
-  return {...spec,rig,chunks:chunks.map(({parts,...chunk})=>({...chunk,geometry:bake(parts)}))};
+  dressUnit(model,chunks,colors,spec);
+  const finish=finishFor(colors);
+  return {...spec,rig,chunks:chunks.map(({parts,...chunk})=>({...chunk,geometry:bake(parts,finish)}))};
 }
 
 export function createUnitModel(model,team='player'){

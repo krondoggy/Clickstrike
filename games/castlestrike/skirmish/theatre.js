@@ -1,7 +1,7 @@
 import { equip } from './regalia.js';
 import { paintRanges } from './ranges.js';
 import { veteran, cooldownOf } from './veterans.js';
-import { crossing, dressFort, drawSiege } from './scenery.js';
+import { crossing, drawSiege } from './scenery.js';
 import { CombatText } from './feedback.js';
 import { UNIT_MAP } from '../src/data.js';
 import { specialPose } from './gestures.js';
@@ -353,14 +353,6 @@ export class WarField extends Battlefield {
       });
     }
     return units;
-  }
-  _syncStructures(state){
-    super._syncStructures(state);
-    for(const root of this.structures.values()){
-      if(root.userData.dressed)continue;
-      dressFort(root,root.userData.structure);
-      root.userData.dressed=true;
-    }
   }
   _syncUnits(visible){
     super._syncUnits(visible);

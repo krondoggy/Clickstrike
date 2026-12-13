@@ -1,8 +1,7 @@
 import * as THREE from '../vendor/three.module.js';
-import { part, bakedMesh } from '../src/model-parts.js';
 
 const TAU=2*Math.PI;
-const brass='#d5aa5b',slate='#40414a',bone='#bfb398';
+const brass='#d5aa5b';
 
 // A fine, repeating grain above the low-resolution terrain texture. Everything
 // else, including the bridge and boot shadows, sits above this single plane.
@@ -67,43 +66,6 @@ export function crossing(scene,world){
     arc.material.color.set(control>0?'#60d4ff':'#ff7c62');
     arc.material.opacity=owned?.86+.12*Math.cos(t*3):.82;
   };
-}
-
-export function dressFort(root,structure){
-  const tower=structure.kind==='tower',p=[],trim=structure.team==='player'?'#256bb2':'#ac2e30';
-  if(tower){
-    // Tie the plain stone shaft into the ramparts with courses and buttresses.
-    for(let k=0;k<8;k++){
-      const a=k*Math.PI/4;
-      const x=Math.sin(a),z=Math.cos(a);
-      part(p,'box',k%2?bone:'#978675',x*1.03,.76,z*1.03,.39,1.24,.44,0,a);
-      part(p,'box',slate,x*.852,3.03,z*.852,.24,.74,.12,0,a);
-      part(p,'box',brass,x*.919,2.99,z*.919,.082,.43,.025,0,a);
-      part(p,'box',trim,x*.97,2.08,z*.97,.54,.89,.095,0,a);
-      part(p,'box',brass,x*1.03,2.08,z*1.03,.23,.23,.061,0,a,.785);
-    }
-    for(let i=1;i<=8;i++){
-      const r=2.23-i*.074;
-      part(p,'cylinder',i%3?slate:brass,0,i*.45,0,r,.071,r);
-    }
-    part(p,'cylinder',brass,0,4.12,0,2.58,.1,2.58);
-    part(p,'cone',trim,0,5.65,0,2.9,1.94,2.9);
-    part(p,'sphere',brass,0,6.6,0,.28,.34,.28);
-    root.userData.flags[0].position.y=6.43;
-  }else{
-    for(const d of [-1,1]){
-      for(const y of [2,5.47]){
-        part(p,'box',slate,d*1.96,y,1.11,.56,.82,.17);
-        part(p,'box','#ffc26a',d*1.96,y,1.23,.25,.51,.11);
-      }
-      for(let j=-2;j<=2;j++){
-        const a=j*1.18;
-        part(p,'box',trim,4.54*d,2.14,a,.19,1.97,.79);
-        part(p,'box',brass,4.64*d,2.28,a,.085,.37,.37,.785);
-      }
-    }
-  }
-  root.add(bakedMesh(p));
 }
 
 export function drawSiege(field,structures,t,scale){

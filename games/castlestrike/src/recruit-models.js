@@ -1,22 +1,27 @@
 import { part as put } from './model-parts.js';
 
 const houses={
-  grove:['#26452a','#64a33e','#ffbf42','#b7ff82','#ad7042'],
-  storm:['#233965','#1a80ad','#ee904a','#8afaff','#5a98cf'],
-  oath:['#ece2c8','#961e39','#ffbb3f','#fff3b5','#b77048'],
+  grove:['#364833','#46833b','#dfa048','#c0fa77','#bd764c'],
+  storm:['#263546','#2a6582','#c07443','#67ecff','#6795bd'],
+  oath:['#dacbb2','#8b2033','#d49243','#ffe697','#c88e6b'],
 };
 const sides=[-1,1], gold='#ffcc57', dark='#171525', ivory='#fff2cc';
 export function livery(d,p) {
+  p.faction=d.faction;
+  // A recruit can share a movement rig while having a different face.
+  p.face=({monk:'monk',spore:'spore',engineer:'engineer',iselle:'archer',censor:'priest',
+    reaper:'necromancer',templar:'footman',tor:'tor',crag:'spearman',drummer:'drummer',
+    druid:'necromancer',moth:'moth',oak:'oak',golem:'golem',stormseer:'mage'})[d.id];
   if(houses[d.faction]){
     const [plate,fabric,trim,glow,skin]=houses[d.faction];
     Object.assign(p,{plate,fabric,trim,glow,skin,clan:false,veil:false});
   }
-  if(d.id==='engineer')Object.assign(p,{plate:'#19478e',fabric:'#396db4',skin:'#c68054',clan:false,trim:gold});
+  if(d.id==='engineer')Object.assign(p,{plate:'#374467',fabric:'#274a84',skin:'#c68054',clan:false,trim:'#d6923b',glow:'#8cdafa'});
   if(d.id==='moth')Object.assign(p,{fabric:'#61358b',plate:'#48204f',skin:'#c287dd',glow:'#ff90fc'});
   if(d.id==='druid')p.skin='#d29468';
   if(d.id==='golem')p.skin='#32445c';
-  if(d.id==='reaper')p.skin='#2c143e';
-  if(d.id==='monk')p.skin='#673324';
+  if(d.id==='reaper')Object.assign(p,{skin:'#221830',fabric:'#392049',glow:'#dc78ff'});
+  if(d.id==='monk')p.skin='#985336';
 }
 
 // Replace mesh parts before baking so the silhouettes share animated joints
@@ -124,7 +129,7 @@ export function sculpt(d,chunks,p,spec){
       put(h,'cone',gold,s*.31,.79,.22,.08,1,.09,0,0,-s*.53);
       for(let j=0;j<2;j++)put(b,'rock',j?glow:fabric,s*.87,.8-j*.61,-.41,.87,2-j*.36,.27,0,0,-s*(.75+j*.72));
     }
-    if(id==='rune'||id==='rain'||id==='tor')put(h,'rock',id==='tor'?gold:glow,s*.56,.65,.05,.32,1.16,.34,-.14,0,-s*.84);
+    if(id==='rune'||id==='rain')put(h,'rock',glow,s*.56,.65,.05,.32,1.16,.34,-.14,0,-s*.84);
     if(id==='stormseer'||id==='harpoon')for(let j=0;j<4;j++)put(h,'cone',id==='stormseer'?ivory:'#cf481d',s*.17,.89-j*.08,-.16*j,.23,1,.26,-j*.4,0,-s*.3);
     if(id==='engineer'){
       put(h,'sphere',dark,s*.235,.29,.51,.46,.48,.25);
@@ -138,7 +143,7 @@ export function sculpt(d,chunks,p,spec){
     for(let j=0;j<7;j++)put(h,'sphere',ivory,.74*Math.cos(j),1.03,.67*Math.sin(j),.27,.14,.27);
   }
   if(id==='rune')for(let i=0;i<7;i++)put(b,'rock',glow,1.07*Math.sin(i),1.25+.52*Math.cos(2*i),Math.cos(i),.23,.56,.25);
-  if(id==='abbess'||id==='iselle'||id==='templar')ring(h,gold,.62,-.48,id==='iselle'?1.99:1.54);
+  if(id==='iselle'||id==='templar')ring(h,trim,.62,-.48,id==='iselle'?1.99:1.54);
   if(id==='abbess')for(let j=-2;j<=2;j++)put(h,'cone','#ffbe58',j*.31,1.36-j*j*.06,-.31,.19,.44,.19);
   if(id==='censor')put(h,'cone',trim,0,.16,.7,.49,.94,.48,1.98);
   if(id==='monk')for(let j=-3;j<=3;j++)put(b,'sphere','#e1b372',j*.15,.66+j*j*.03,.48,.14,.15,.14);

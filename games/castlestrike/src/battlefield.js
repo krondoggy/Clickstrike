@@ -1,4 +1,4 @@
-import { canvasFigures } from './figure-view.js';
+import { canvasFigures, miniature } from './figure-view.js';
 import * as THREE from '../vendor/three.module.js';
 import { UNIT_MAP, SPELLS } from './data.js';
 import { createUnitModel, animateUnit, geometry } from './unit-models.js';
@@ -66,6 +66,7 @@ export class Battlefield {
       this.canvas = document.createElement('canvas'); this.canvas.className = 'battlefield-canvas';
       this.canvas.style.cssText = canvas.style.cssText; this.canvas.setAttribute('aria-label', 'Castle Strike illustrated battlefield');
       this.paintFigure = canvasFigures();
+      this.fortSprites = new Map();
       this.ctx = this.canvas.getContext('2d'); container.appendChild(this.canvas); this._bind(); this.resize();
     }
     this.resizeObserver = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => this.resize()) : null;
@@ -341,6 +342,7 @@ export class Battlefield {
       }
       object.userData.structure = structure;
       const alive = structure.hp > 0;
+      for (const flag of object.userData.flags) flag.visible = alive;
       object.scale.y = alive ? 1 : .14;
       object.position.y = alive ? 0 : -.3;
     }
@@ -434,6 +436,27 @@ export class Battlefield {
 
   _fallbackProject(x, z) { return { x: this.viewWidth / 2 + (x - this.center.x) / this.width * this.viewWidth, y: this.viewHeight * .52 + (z - this.center.z) / this.width * this.viewWidth * .75 }; }
 
+  _paintFort(ctx, team, castle, p, scale) {
+    const key = team + ':' + castle;
+    const pixels = 24, baseline = castle ? 360 : 192;
+    if (!this.fortSprites.has(key)) {
+      const sprite = document.createElement('canvas');
+      sprite.width = castle ? 288 : 144;
+      sprite.height = baseline + (castle ? 120 : 48);
+      const model = makeCastle(team, !castle);
+      model.rotation.y = team === 'player' ? Math.PI / 2 : -Math.PI / 2;
+      // The software painter consumes triangle lists. Only the cloth is indexed.
+      for (const group of model.userData.flags) {
+        const mesh = group.userData.flag;
+        mesh.geometry = mesh.geometry.toNonIndexed();
+      }
+      miniature(sprite)(model, .72, pixels, baseline);
+      this.fortSprites.set(key, sprite);
+    }
+    const sprite = this.fortSprites.get(key), k = scale / pixels;
+    ctx.drawImage(sprite, p.x - sprite.width * k / 2, p.y - baseline * k, sprite.width * k, sprite.height * k);
+  }
+
   _renderFallback(state) {
     const c = this.ctx; if (!c) return;
     const w = this.viewWidth, h = this.viewHeight, s = w / this.width;
@@ -449,15 +472,14 @@ export class Battlefield {
       for (let row = 0; row < 6; row++) for (let col = 0; col < 5; col++) { const p = this._fallbackProject(-34.2 + col * 2.4, -9 + row * 3); c.strokeRect(p.x, p.y, 2.4 * s, 2.25 * s); }
     }
     for (const structure of state.structures || []) {
-      const p = this._fallbackProject(structure.x, structure.z), castle = structure.kind === 'castle', size = castle ? 3.4 : 1.35, bh = castle ? 5 : 3;
+      const p = this._fallbackProject(structure.x, structure.z), castle = structure.kind === 'castle', size = castle ? 3.4 : 1.35;
       if (structure.hp <= 0) {
         c.fillStyle='#66685c';
         for(let i=0;i<5;i++)c.fillRect(p.x+(i-2)*size*s*.5,p.y-(i%2+.3)*s,size*s*.6,(i%2+.7)*s);
         continue;
       }
-      c.fillStyle = '#acb199'; c.fillRect(p.x - size * s, p.y - bh * s, size * 2 * s, bh * s);
-      c.fillStyle = structure.team === 'player' ? '#386b96' : '#a34c48'; c.beginPath(); c.moveTo(p.x - (size + .6) * s, p.y - bh * s); c.lineTo(p.x, p.y - (bh + size) * s); c.lineTo(p.x + (size + .6) * s, p.y - bh * s); c.closePath(); c.fill();
-      c.fillStyle = '#233d33'; c.fillRect(p.x - size * .28 * s, p.y - bh * .47 * s, size * .56 * s, bh * .47 * s);
+      this._paintFort(c, structure.team, castle, p, s);
+      p.y += (castle ? 3.9 : 1.2) * s;
       c.fillStyle = '#172f26'; c.fillRect(p.x - size * s, p.y + 3, size * 2 * s, 3); c.fillStyle = TEAM[structure.team]; c.fillRect(p.x - size * s, p.y + 3, size * 2 * s * clamp(structure.hp / structure.maxHp, 0, 1), 3);
     }
     this.fallbackUnits = state.units;
