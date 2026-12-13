@@ -28,7 +28,15 @@ export class SkirmishAudio extends BattleAudio {
     if(!this.enabled||this.activity.hidden||this.context?.state!=='running')return;
     if(kind==='signature')return this.signature(details.unitId,details);
     const bell=(f,t,g,d=0)=>{this.tone(f,t,'sine',g,d,f*.996);this.tone(f*2.014,t*.46,'sine',g*.29,d);};
-    if(kind==='place'||kind==='swap'){
+    if(kind==='standard'){
+      const [sample,pitch]={
+        alliance:['thud',392],horde:['crack',196],undead:['haunt',246.94],
+        grove:['cinders',523.25],storm:['frost',293.66],oath:['thud',440],
+      }[details.faction];
+      this.layer(sample,.085,.88);
+      bell(pitch,.39,.041);
+      bell(pitch*1.5,.42,.035,.105);
+    }else if(kind==='place'||kind==='swap'){
       this._noise(.13,.08,1350,0,false,210);
       this.tone(134,.21,'triangle',.105,.01,52);
       bell(kind==='swap'?493.88:659.25,.22,.033,.065);

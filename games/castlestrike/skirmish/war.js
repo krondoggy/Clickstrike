@@ -21,15 +21,15 @@ const all = selector => document.querySelectorAll(selector);
 const embers=document.querySelector('#menu .embers');
 for(let j=0;j<34;j++){
   const ember=document.createElement('i');
-  const x=(j*13.3)%21;
-  ember.style.cssText='--x:'+(j%2?x:100-x)+'%;--delay:-'+(j*2.43%13)+'s;--speed:'+(6+j%9)+'s';
+  const x=(j*13.3)%29;
+  ember.style.cssText='--x:'+(j%3?26+x:100-x)+'%;--delay:-'+(j*2.43%13)+'s;--speed:'+(6+j%9)+'s';
   embers.appendChild(ember);
 }
 const paths = {
   castle:'M3 21V4h3v3h3V4h2v6h2V4h2v3h3V4h3v17h-7v-4a2 2 0 0 0-4 0v4z M6 11v2m12-2v2',
   menu:'M4 6h16M4 12h16M4 18h16', pause:'M7 5h3v14H7z M14 5h3v14h-3z', play:'M6 4l14 8-14 8z',
   focus:'M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5 M9 12a3 3 0 1 0 6 0 3 3 0 1 0-6 0',
-  settings:'M3 6h5m4 0h9M3 12h12m4 0h2M3 18h3m4 0h11M8 4h4v4H8z M15 10h4v4h-4z M6 16h4v4H6z',
+  settings:'M10 2h4l.7 3 2.1.9 2.6-1.4 2 3-2.1 2.2.4 2.4 2.3 1.7-1 3.4-3-.1-1.6 1.6-.4 3H8l-.4-3L6 17l-3 .1L2 13.8l2.3-1.7.4-2.4L2.6 7.5l2-3 2.6 1.4L9.3 5z M8.5 12a3.5 3.5 0 1 1 7 0 3.5 3.5 0 1 1-7 0',
   sound:'M3 9h4l5-5v16l-5-5H3z M16 8q4 4 0 8m3-11q6 7 0 14',
   mute:'M3 9h4l5-5v16l-5-5H3z M16 9l6 6m0-6-6 6',
   battle:'M4 20l4-4m8-8 5-5-1 5-4 3M3 15l6 6M3 3l5 1 10 12-2 2L4 8z M15 21l6-6m-4 2 4 4M6 18l5-6',
@@ -152,19 +152,31 @@ const openForge=initSmithy({show,order,match:()=>game.state,selected:()=>selecte
   },
 });
 const base=initBase({show,order,match:()=>game.state,openForge});
-$('menu').querySelector('.choices').innerHTML=FACTION.map(factionButton).join('');
+$('menu').querySelector('.standards').innerHTML=FACTION.map(factionButton).join('');
 $('guide-factions').innerHTML=Object.values(ARMIES).map(a=>'<p><b>'+a.name+'</b> · '+a.effect+'</p>').join('');
 const allyInputs=[$('ally1'),$('ally2')];
 for(const select of allyInputs)select.innerHTML='<option value="">Auto</option>'+FACTION.map(f=>'<option value="'+f+'">'+name(f)+'</option>').join('');
+const oaths={
+  alliance:'They may have the east bank. They will have to earn the west.',
+  horde:'My father crossed this bridge in chains. I brought the whole clan back.',
+  undead:'You buried your kings beneath the crossing. How thoughtful.',
+  grove:'Before the first stone was laid, our roots held these banks together.',
+  storm:'Count the seconds between the flash and the thunder. That’s our head start.',
+  oath:'I promised them a road home. I mean to keep it.',
+};
 function preferences() {
   $('menu').dataset.house=faction;
-  const a=ARMIES[faction];
+  const a=ARMIES[faction],hero=TROOPS[faction].find(d=>d.hero);
+  $('house').textContent=a.name;
+  $('standard-bearer').innerHTML=portrait(hero.id);
+  $('vow').querySelector('blockquote').textContent='“'+oaths[faction]+'”';
+  $('vow').querySelector('figcaption').textContent=hero.name+'  ·  '+a.name;
   $('trait').innerHTML='<b>'+a.trait+'</b> · '+a.effect;
   all('[data-faction]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.faction===faction));
   all('[data-level]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.level===difficulty));
 }
 preferences();
-all('[data-faction]').forEach(b=>b.onclick=()=>{faction=b.dataset.faction; preferences(); audio.play('select');});
+all('[data-faction]').forEach(b=>b.onclick=()=>{faction=b.dataset.faction; preferences(); audio.play('standard',{faction});});
 all('[data-level]').forEach(b=>b.onclick=()=>{difficulty=b.dataset.level; preferences(); audio.play('select');});
 function menu() {
   if (game && !finished) {

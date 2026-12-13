@@ -22,6 +22,29 @@ async function launch(width,height,touch=false){
   await page.waitForFunction(()=>!!window.castleStrike);
   return page;
 }
+// The six painted seals must each land on a distinct atlas tile. Check hit
+// targets too, including the narrow portrait screen where the menu stacks.
+async function checkStandards(page){
+  await page.evaluate(()=>document.fonts.ready);
+  const seals=await page.locator('[data-faction]').evaluateAll(buttons=>buttons.map(b=>{
+    const crest=b.querySelector('.crest'),style=getComputedStyle(crest);
+    const {left,top,width,height}=crest.getBoundingClientRect();
+    return {tile:style.backgroundPosition,art:style.backgroundImage!=='none',
+      hit:b.contains(document.elementFromPoint(left+width/2,top+height/2)),
+      square:width>34&&Math.abs(width-height)<1};
+  }));
+  assert.equal(new Set(seals.map(s=>s.tile)).size,6);
+  assert.ok(seals.every(s=>s.hit&&s.art&&s.square),JSON.stringify(seals));
+  const vows=new Set();
+  for(const id of ['undead','grove','storm','oath','horde','alliance']){
+    const button=page.locator('[data-faction='+id+']');
+    await button.click();
+    assert.equal(await button.getAttribute('aria-pressed'),'true');
+    assert.equal(await button.locator('span').textContent(),await page.locator('#house').textContent());
+    vows.add(await page.locator('#vow blockquote').textContent());
+  }
+  assert.equal(vows.size,6);
+}
 async function checkField(page){
   await page.waitForFunction(()=>castleStrike.battlefield?.renderer?.info.render.frame>1&&!castleStrike.battlefield.cameraTarget);
   const covered=await page.evaluate(()=>{
@@ -55,6 +78,7 @@ try {
   const click=s=>page.locator(s).click();
   await page.evaluate(key=>localStorage.setItem(key,'duel-save'),DUEL);
   assert.equal(await page.locator('[data-faction]').count(),6);
+  await checkStandards(page);
   await screenshot(page,'teams-factions');
   await click('#menu .preferences');
   assert.ok(await page.isChecked('#blood'));
@@ -67,6 +91,7 @@ try {
   for(const f of ['alliance','horde','grove','storm','oath','undead']){
     await click('[data-tab="'+f+'"]');
     assert.equal(await page.locator('#book-units button').count(),10);
+    assert.ok(await page.locator('.display-case').evaluate(el=>getComputedStyle(el,'::before').backgroundImage.includes('url(')));
     for(const button of await page.locator('#book-units button').all()){
       await button.click();
       assert.equal(await page.locator('#book-entry strong').textContent(),await button.innerText());
@@ -295,6 +320,7 @@ try {
   await tap('#menu .preferences');
   await tap('#blood');
   await tap('#effects-panel .gold');
+  await checkStandards(phone);
   await tap('[data-faction=horde]');
   await screenshot(phone,'teams-mobile-factions');
   await tap('#menu .codex');

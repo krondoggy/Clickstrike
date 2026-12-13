@@ -1,13 +1,8 @@
 @import './app.css';
 @import './factions.css';
 @import './crossing.css';
+@import './gatehouse.css';
 :root{--line:#ad9057;--dim:#c9c6b7;--banner:#51b9ff}
-.versus{display:flex;align-items:center;gap:13px;letter-spacing:.19em;font-weight:650;font-size:11px;color:#a6cadd;text-transform:uppercase;margin-top:18px}
-.versus i{width:5px;height:5px;background:#abdbf5;transform:rotate(45deg);box-shadow:0 0 9px #4ebbff}
-#menu footer a{color:var(--gold);pointer-events:auto;text-decoration:none;border-bottom:1px solid #b19059;padding-block:5px}
-#menu h1{filter:drop-shadow(0 2px 9px #121010)}
-#menu .choices button{transition:transform .22s,box-shadow .22s}
-#menu .choices button:hover{transform:translateY(-3px)}
 .side small span,.camp{color:#d8d8d2;font-weight:600;white-space:nowrap}
 .side small span{margin-left:7px}
 .side small span:before,.camp:before{content:'';display:inline-block;vertical-align:1px;width:6px;height:6px;margin-right:6px;background:var(--banner);box-shadow:0 0 7px color-mix(in srgb,var(--banner) 50%,transparent);transform:rotate(45deg)}
@@ -71,7 +66,7 @@
 .troop.champion .edge{color:#ffdf82}
 .portrait{position:relative;height:clamp(79px,6.65vw,132px);overflow:hidden;border-bottom:1px solid var(--metal);border-radius:3px 3px 0 0}
 .portrait:after{content:'';position:absolute;inset:0;box-shadow:inset 0 0 5px #0009;background:linear-gradient(transparent 60%,#070c19 100%)}
-.portrait .art,.banner-art .art{position:absolute;width:102%;min-width:100%;aspect-ratio:1;top:50%;left:50%;transform:translate(-50%,-50%);transition:transform .22s}
+.portrait .art{position:absolute;width:102%;min-width:100%;aspect-ratio:1;top:50%;left:50%;transform:translate(-50%,-50%);transition:transform .22s}
 .portrait span{position:absolute;bottom:3px;left:0;right:0;text-transform:uppercase;font-weight:800;font-size:clamp(8px,.62vw,11px);letter-spacing:.065em;color:#fff7e5;text-shadow:0 1px 3px #000,0 1px 4px #000;z-index:1}
 .portrait kbd{position:absolute;top:1px;left:1px;background:#0b0c16e8;color:white;font:750 10px Inter;min-width:16px;padding:2px;border:1px solid var(--metal);border-radius:3px;z-index:1}
 .troop b{font:750 clamp(10px,.85vw,15px) Inter;color:#fff4d9;margin:5px 0 3px;white-space:nowrap;letter-spacing:-.015em}
@@ -126,7 +121,6 @@
  .troop b{font-size:10px;margin:3px 0}.stats{margin-bottom:3px}.purchase{padding:3px 0}
  .side small span{display:inline-block;font-size:9px}.side small span:before{margin-right:3px;width:4px;height:4px}
  #preview-label,#wave-flash{bottom:8px;font-size:11px;padding:6px 9px}
- .versus{font-size:10px}
  #details{display:none}
 }
 @media(max-width:700px){
@@ -395,18 +389,7 @@
 .art.grove{background-image:url(../assets/war-grove.webp)}
 .art.storm{background-image:url(../assets/war-storm.webp)}
 .art.oath{background-image:url(../assets/war-oath.webp)}
-.art.extras,.crest.grove,.crest.storm,.crest.oath{background-image:url(../assets/war-extras.webp);background-size:300% 300%}
-.crest.grove,.crest.storm,.crest.oath{border-radius:50%;background-position:0 100%;box-shadow:0 1px 4px #0009}
-.crest.storm{background-position:50% 100%}
-.crest.oath{background-position:100% 100%}
-#menu .setup{width:min(94%,1100px)}
-#menu .setup .choices{grid-template-columns:repeat(6,minmax(0,1fr));gap:clamp(8px,1vw,15px)}
-#menu .setup .choices .banner-art{height:auto;aspect-ratio:1}
-#menu .setup .banner-art .art{top:50%}
-#menu .setup .choices .crest{margin-top:-20px;width:40px;height:40px}
-#menu .setup .choices b{font-size:clamp(13px,1.47vw,19px)}
-#menu .setup .choices span{font-size:clamp(9px,.98vw,12px)}
-#menu .setup .trait{justify-content:space-between}
+.art.extras{background-image:url(../assets/war-extras.webp);background-size:300% 300%}
 #codex #book-tabs{grid-template-columns:repeat(6,minmax(0,1fr))}
 #codex #book-tabs button{font-size:clamp(11px,1.35vw,14px)}
 #book-units{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -414,22 +397,8 @@
 #book-units button div{width:min(42%,8.6vh);aspect-ratio:1;margin-bottom:0;flex-shrink:0}
 #book-units button div .art{top:-1%}
 #book-units b{overflow-wrap:anywhere}
-@media(max-width:980px){
-  #menu .setup{width:min(93%,570px)}
-  #menu .setup .choices{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
-  #menu .setup .choices .banner-art{height:clamp(75px,15vh,144px);aspect-ratio:auto}
-  #menu .setup .choices button{padding:2px 2px 6px}
-  #menu .setup .choices .crest{margin:-17px 0 0;width:28px;height:28px}
-  #menu .setup .choices b{font-size:clamp(10px,3vw,17px)}
-  #menu .setup .choices span{font-size:clamp(8px,2.2vw,12px)}
-  #menu .setup .prompt{margin:12px 0 10px}
-}
+
 @media(max-width:700px){
-  #menu .setup .choices .banner-art{height:min(23vw,13vh);max-height:115px}
-  #menu .setup .choices{gap:8px}
-  #menu .setup .choices .crest{height:24px;width:24px;margin-top:-14px}
-  #menu .setup .trait{min-height:58px;padding:8px 0}
-  #menu .setup .difficulty{margin:9px 0}
   #codex #book-tabs{grid-template-columns:repeat(3,minmax(0,1fr))}
   #book-units{grid-template-columns:repeat(5,minmax(0,1fr))}
   #book-units button{display:block;font-size:clamp(8px,2.3vw,11px);text-align:center;padding:2px}

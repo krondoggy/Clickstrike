@@ -1,29 +1,3 @@
-/* The King's Crossing */
-#menu[aria-label]{
-  background:#10161e url(../assets/kings-crossing.webp) center center/100% 100% no-repeat;
-}
-#menu[aria-label]:before{
-  background:linear-gradient(#060b1360 0%,transparent 25%,#04070e40 64%,#04070edf),
-    radial-gradient(ellipse 43% 84% at 50% 65%,#080e1af7 15%,#080f1ed9 46%,#080f1e6b 73%,transparent);
-  opacity:1;pointer-events:none
-}
-#menu .setup h1{letter-spacing:-.045em;word-spacing:.03em;line-height:1.1;text-shadow:0 1px #d9b06f,0 3px #694321,0 6px 12px #000,0 0 22px #020711}
-#menu .setup .subtitle{color:#ffdb94;display:flex;align-items:center;gap:15px;margin-top:5px;text-shadow:0 2px 4px black}
-#menu .subtitle:before,#menu .subtitle:after{content:'';width:clamp(18px,6vw,88px);height:1px;background:linear-gradient(to right,transparent,#dfba70)}
-#menu .subtitle:after{transform:scaleX(-1)}
-#menu .setup .prompt{color:#ffebbc;font-size:11px;letter-spacing:.26em}
-#menu .setup .trait,#menu .setup .tip,#menu .setup .versus{text-shadow:0 1px 3px #000,0 2px 10px #030711}
-#menu .setup .trait{color:#f2ede6}
-#menu .setup .banner-art .art{top:68%}
-#menu .setup .choices button{border-radius:5px;transition:transform .25s,filter .28s,box-shadow .25s}
-#menu .setup .choices button[aria-pressed=false]:not(:hover){filter:saturate(.76) brightness(.84)}
-#menu .setup .choices button[aria-pressed=true]{box-shadow:0 0 0 2px #130e0b,0 0 0 3px #f0b750,0 2px 38px var(--edge),0 10px 26px #050810}
-#menu .setup .choices [aria-pressed=true]:before{border-color:#faf4d4;box-shadow:0 0 9px #fdb43a}
-#menu .setup .choices button:hover .art{transform:translate(-50%,-50%) scale(1.055)}
-#menu .setup .tip{color:#cfdae5}
-#menu .setup .allies label{color:#f5d698}
-#menu .setup .difficulty small{color:#cfdae5}
-#menu .setup #new{letter-spacing:.035em}
 #menu .embers{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:-1}
 @media(prefers-reduced-motion:no-preference){
   .embers i{position:absolute;left:var(--x);bottom:-8px;background:#ffde80;width:3px;height:3px;border-radius:50%;box-shadow:0 0 7px 2px #ff701b;animation:embers var(--speed) linear var(--delay) infinite}
@@ -33,18 +7,6 @@
   #arena #orders.imminent .track{animation:imminent 1s ease-in-out infinite alternate}
   @keyframes imminent{to{box-shadow:0 0 8px #fbb53abb}}
 }
-@media(max-aspect-ratio:6/5){
-  #menu[aria-label]{background-size:100% 65%;background-position:50% 0}
-  #menu[aria-label]:before{background:linear-gradient(transparent,#080d17a1 28%,#0a111c 64%,#060a11),radial-gradient(ellipse at 50% 22%,#060c1999,transparent 70%)}
-}
-@media(max-width:700px){
-  #menu[aria-label]{background-size:100% 40%}
-  #menu[aria-label]:before{background:linear-gradient(#04070e40,#080e1aa1 23%,#0a111c 40%,#060a11)}
-  #menu .setup .banner-art .art{top:52%}
-  #menu .setup .subtitle{gap:6px;letter-spacing:.18em}
-  #menu .setup .trait{font-size:11px}
-}
-
 /* Command deck */
 #arena .top{background:linear-gradient(#202934e8,#0e151ff7),url(../assets/ui/stone-grain.svg);border-bottom-color:#af9059;box-shadow:0 4px 14px #0105098c}
 #arena #command{background:linear-gradient(120deg,#182636f2,#111b28f5 31%,#0b131ef5 70%,#1a2532f5),url(../assets/ui/stone-grain.svg);border-top-color:#b99556}

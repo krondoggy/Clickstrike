@@ -25,3 +25,17 @@ Center: an uninterrupted square recessed field of near-black charcoal slate (#10
 Style/medium: restrained hand-painted carved basalt and dark iron with worn bronze strips, uneven brush texture, chipped bevels, weighty functional fortification architecture. Strong physical depth created by light top bevel and deep inset shadow; illuminate from top left with warm subdued light. Small weathered bronze rivets within corner fittings, compact shallow spiral carving within the four corner stones only. Very dark desaturated teal-black stone, tarnished brown gold metal, no saturated glows.
 Constraints: EXACTLY ONE flat square frame, only perimeter decoration, single uninterrupted dark flat center. All straight edge rails parallel to canvas edges. No perspective, no tilt, no rendered room, no surrounding background, no transparency. No text, no lettering, no numbers, no logos, no watermark, no title. Avoid shiny gold, glossy rendering, giant central emblem, busy ornament, delicate filigree, and modern web UI.
 
+## The King's Crossing, 3v3
+
+The council screen and battle interface share a setting and a set of materials. The winged royal keep and its ruby belong to the crossing itself. A commander's seal identifies the army. The red plate starts or resumes a fight. The blue plate changes the view or offers a new match when another is saved. Iron bands, fitted oak and dark stone surround the map and its controls.
+
+New original paintings were generated for this interface and exported as WebP. No external game artwork is used.
+
+- gate-vista.webp frames the fortress and knight on the right so the council fits the shadowed west bank. The compact layout places the council below the skyline.
+- gate-crown.webp is the transparent title artwork. Keep the accessible title in the heading.
+- gate-seals.webp contains three columns. The top row holds Sunward, Cinderclan and Veilbound. The middle row holds Briarwild, Stormkin and Oathbound. The last row holds coins, a mine and a keep.
+- gate-realms.webp has two columns and three rows, in the same faction order. Each setting appears behind the selected commander and the live model in the unit guide.
+- gate-red.webp, gate-blue.webp, gate-oak.webp, gate-plank.webp and gate-rod.webp are parts of one painted control sheet. The button end caps have fixed widths so the metalwork keeps its proportions.
+- gate-frame.webp is a compact copy of the original command-frame.png. Its corners are 110 pixels wide before scaling.
+
+The 3v3 style rules live in skirmish/gatehouse.css. The shared Duel stylesheet stays separate. The selection sounds reuse the skirmish mixer, volume controls and original short effects.

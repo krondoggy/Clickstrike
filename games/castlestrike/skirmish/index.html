@@ -87,23 +87,43 @@
   <section id="menu" aria-label="Skirmish setup">
     <div class="corner"><button class="icon preferences" data-icon="settings" title="Battle effects" aria-label="Battle effects"></button><button class="icon help" aria-label="How to play" title="How to play">?</button><button class="icon sound" aria-label="Sound" title="Toggle sound"></button></div>
     <div class="embers" aria-hidden="true"></div>
-    <div class="setup">
-      <h1>Castle <em>Strike</em></h1>
-      <div class="subtitle">The King’s Crossing</div>
-      <div class="versus"><i></i> 3 vs 3 · Two AI allies <i></i></div>
-      <button id="continue" class="gold" hidden>Continue</button>
-      <div class="prompt">Choose your faction</div>
-      <div class="choices" aria-label="Factions"></div>
-      <div class="trait"><div id="trait" aria-live="polite"></div><button class="codex">Unit guide</button></div>
-      <div class="allies">
-        <label>Rowan<select id="ally1" aria-label="Rowan’s faction"></select></label>
-        <label>Vale<select id="ally2" aria-label="Vale’s faction"></select></label>
+    <div class="council">
+      <h1>Castle Strike</h1>
+      <div class="crossing-title">The King’s Crossing</div>
+      <div class="war-table">
+        <h2 id="faction-title">Choose your faction</h2>
+        <div class="standards" role="group" aria-labelledby="faction-title"></div>
+        <div class="pledge">
+          <div id="standard-bearer" aria-hidden="true"></div>
+          <div id="faction-record">
+            <div class="house-name"><h3 id="house"></h3><button class="codex">Unit guide</button></div>
+            <div id="trait" aria-live="polite"></div>
+          </div>
+        </div>
+        <div class="divider" aria-hidden="true"></div>
+        <div class="council-row">
+          <h3>Allies</h3>
+          <label>Rowan<select id="ally1" aria-label="Rowan's faction"></select></label>
+          <label>Vale<select id="ally2" aria-label="Vale's faction"></select></label>
+        </div>
+        <div class="council-row" role="group" aria-label="AI difficulty">
+          <h3>Enemy</h3>
+          <button data-level="easy">Easy</button>
+          <button data-level="normal" aria-pressed="true">Normal</button>
+          <button data-level="hard">Hard</button>
+        </div>
+        <div class="commission">
+          <button id="continue" class="gold" hidden>Continue</button>
+          <button class="gold" id="new"><span data-icon="battle" aria-hidden="true"></span>New 3v3 skirmish</button>
+        </div>
+        <p id="tip" role="status"></p>
       </div>
-      <div class="difficulty" aria-label="AI difficulty"><small>Opponent</small><button data-level="easy">Easy</button><button data-level="normal" aria-pressed="true">Normal</button><button data-level="hard">Hard</button></div>
-      <button class="gold" id="new"><span data-icon="battle"></span> New 3v3 skirmish</button>
-      <p class="tip" id="tip">Auto puts all six factions in play. Pick your allies to customize your team.</p>
+      <footer><a href="duel.html">1v1 · Manual March</a><button id="credits-button">Credits</button></footer>
     </div>
-    <footer><a href="duel.html">1v1 · Manual March</a><button id="credits-button">Credits</button></footer>
+    <figure id="vow">
+      <blockquote></blockquote>
+      <figcaption></figcaption>
+    </figure>
   </section>
   <dialog id="codex" aria-labelledby="codex-title">
     <form method="dialog"><button class="icon close" aria-label="Close unit guide">×</button></form>

@@ -22,10 +22,9 @@ export function frame(f){
       .map(t=>'<path transform="'+t+' scale(.68)" d="'+motifs[f]+'"/>').join('')+'</svg>';
 }
 export function factionButton(f){
-  const a=ARMIES[f];
-  return '<button data-faction="'+f+'" data-house="'+f+'">'+
-    '<div class="banner-art">'+portrait(TROOPS[f][8].id)+'</div>'+frame(f)+
-    '<i class="crest '+f+'"></i><b>'+a.name+'</b><span>'+a.style+'</span></button>';
+  const army=ARMIES[f];
+  return '<button data-faction="'+f+'" data-house="'+f+'" title="'+army.name+' · '+army.style+'" aria-label="'+army.name+', '+army.style+'">'+
+    '<i class="crest '+f+'" aria-hidden="true"></i><span>'+army.name+'</span></button>';
 }
 
 export function card(d,i){
@@ -67,7 +66,7 @@ export function initBook(show,listen){
     for(const b of tabs.children)b.setAttribute('aria-pressed',b.dataset.tab===f);
     const a=ARMIES[f];
     $('book-trait').innerHTML='<b>'+a.trait+'</b> · '+a.effect+' '+a.counter;
-    units.innerHTML=TROOPS[f].map(d=>'<button data-entry="'+d.id+'"><div>'+portrait(d.id)+'</div><b>'+d.name+'</b></button>').join('');
+    units.innerHTML=TROOPS[f].map(d=>'<button data-entry="'+d.id+'"><div>'+portrait(d.id)+'</div><b data-role="'+d.job+'">'+d.name+'</b></button>').join('');
     choose(id||TROOPS[f][0].id);
   }
   tabs.innerHTML=FACTION.map(f=>'<button data-tab="'+f+'">'+ARMIES[f].name+'</button>').join('');
