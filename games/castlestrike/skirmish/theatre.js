@@ -1,3 +1,6 @@
+import { equip } from './regalia.js';
+import { paintRanges } from './ranges.js';
+import { veteran, cooldownOf } from './veterans.js';
 import { crossing, dressFort, drawSiege } from './scenery.js';
 import { CombatText } from './feedback.js';
 import { UNIT_MAP } from '../src/data.js';
@@ -346,7 +349,7 @@ export class WarField extends Battlefield {
       slots.forEach((p,j)=>{
         if(!p)return;
         units.push({id:'plan-'+i+'-'+j,team:'player',commander:i,slot:j,unitId:p.id,...previewPosition(i,j),
-          action:'idle',hp:1,maxHp:1,heading:Math.PI/2,rosterId:'plan',shield:covered(slots,j)?70:0,rank:p.rank});
+          action:'idle',hp:1,maxHp:1,heading:Math.PI/2,rosterId:'plan',shield:covered(slots,j)?70:0,rank:p.rank,branch:p.branch});
       });
     }
     return units;
@@ -364,9 +367,10 @@ export class WarField extends Battlefield {
     const color=new THREE.Color();let index=0;
     for(const u of visible){
       const root=this.units.get(u.id);if(!root||u.hp<=0||u.action==='dead')continue;
+      equip(root,u);
       this.teamRings.setColorAt(index++,color.set(teamColor(u.commander)));
       if(!this.reducedMotion&&!u.stunTime&&!u.summonedBy){
-        const at=u.castAt||u.specialReady-SPECIALS[u.unitId].seconds;
+        const at=u.castAt||u.specialReady-cooldownOf(SPECIALS[u.unitId].seconds,veteran(u.unitId,u.branch));
         if(at>0)specialPose(root,this.time-at);
       }
       const {type}=root.userData;
@@ -505,6 +509,16 @@ export class WarField extends Battlefield {
     super.render(s,s.paused?0:dt*s.speed);
     this.ambient(this.renderedState,delta);
     this.aftermath.draw(this);
+    if(this.rangeFocus)paintRanges(this,this.rangeFocus);
+    if(this.fallback){
+      const c=this.ink;
+      for(const u of this.fallbackUnits)if(u.rank>1&&u.hp>0){
+        const p=this.project(u.x,u.z,2.35);
+        c.fillStyle=u.rank===2?'#f3e5ca':u.branch===2?'#ff9561':'#8ceeff';
+        c.fillRect(p.x-4,p.y-2,8,2);
+        if(u.rank===3)c.fillRect(p.x-3,p.y-5,6,2);
+      }
+    }
     const project=p=>this.project(p.x,p.z,p.y);
     for(const f of this.casts)paintCast(this.ink,f,this.time-f.at,this.viewWidth/this.width,project,this.reducedMotion);
     this.combatText.draw(this);

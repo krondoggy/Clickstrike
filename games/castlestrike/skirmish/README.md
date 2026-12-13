@@ -14,6 +14,16 @@ Each commander buys their own mines and keep tiers. Select the keep or press **K
 | Keep II | 320 gold | Four advanced units | Armory for damage, health and attack speed |
 | Keep III | 540 gold | Flyer and hero | Academy for special upgrades |
 
+## Veterans
+
+Select a recruit in camp and promote it to Rank II. Choose **Evolve** and pick one of two permanent paths for that individual troop. The price includes the Rank III promotion. For example, a Sun Guard can become a Royal Sentinel with stronger armor and an allied shield, or a Dawnblade with higher attack and a two-target cleave. Other copies can choose independently. Rank II adds metal trim and Rank III adds gold and path colors. The guide shows the selected troop's gear. Older Rank III recruits can choose a path for free.
+
+A solid gold ring shows attack range. Dashed rings show nearby effects. Camp rings use the distances between troops when they deploy. Select **Record** to see the range key, kills, damage, healing and shield hits. A fighter's record covers its current deployment. A recruit in camp keeps its record across marches, moves and promotions. Selling the recruit ends that record. Old saves start collecting history when first resumed.
+
+Press **Tab** or click **Scores** under the clock to compare all six commanders without stopping the battle. Enemy army value, income and training reflect the last march. Army value includes promotions. Damage counts actual health removed, including damage to structures. Absorbed damage includes both health lost and shield hits. Summons contribute damage but their deaths do not award kills. Towers and castles receive no commander credit.
+
+After the match, **Full battle report** shows the most valuable commander, the strongest troop type under one commander, damage per 100 net gold spent, cumulative damage by wave and the times defenses fell. Scores add damage dealt, health restored and half the damage absorbed.
+
 ## Reading the battle
 
 Select an occupied formation square to see the troop's stats for its next march, including promotions, training and formation bonuses. Click a friendly or enemy fighter on the road to track its current health, shields, combat effects and special cooldown. You can also pause with **Space** and inspect the field. Attack and DPS reflect ordinary hits before target armor and matchup bonuses.

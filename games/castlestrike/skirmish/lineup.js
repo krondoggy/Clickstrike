@@ -1,3 +1,5 @@
+import { veteran, validPath, veteranStats, modifyHits } from './veterans.js';
+import { createLedger, validateLedger, fighterRecord, armyInfo, valueOf } from './ledger.js';
 import { planMarch } from './march.js';
 import { SPECIALS, MAX_SKILL, costOf, castSpecial } from './specials.js';
 import { createGame, restoreGame } from '../src/engine.js';
@@ -16,7 +18,7 @@ export const SIDES = ['player','enemy'];
 export const COLORS = ['#59c6ff','#81edc6','#c997ff','#ff6460','#ffaf59','#ff81ad'];
 export const NAMES = ['You','Rowan','Vale','Magnus','Rook','Ash'];
 export const upgrade = p => Math.ceil(price(p.id)*(p.rank===1?.7:1));
-export const spent = p => price(p.id)+(p.rank>1?Math.ceil(price(p.id)*.7):0)+(p.rank>2?price(p.id):0);
+export const spent = valueOf;
 export const refund = (s,p) => Math.floor(spent(p)*(s.status==='preparation'?1:.75));
 export const factionOf = (s,i) => s.muster.leaders[i].faction;
 export const side = i => i<3?'player':'enemy';
@@ -174,10 +176,11 @@ function validate(s) {
     }
     check(Array.isArray(l.slots)&&l.slots.length===CAPACITY);
     check(l.slots.filter(p=>p&&UNIT_MAP[p.id]?.hero).length<=1);
-    for(const p of l.slots)if(p!==null)check(p&&typeof p.id==='string'&&TROOPS[factionOf(s,i)].some(d=>d.id===p.id)&&int(p.rank,3)&&p.rank>0&&unlock(UNIT_MAP[p.id])<=l.keep);
+    for(const p of l.slots)if(p!==null)check(p&&typeof p.id==='string'&&TROOPS[factionOf(s,i)].some(d=>d.id===p.id)&&int(p.rank,3)&&p.rank>0&&unlock(UNIT_MAP[p.id])<=l.keep&&validPath(p));
   }
   check(s.gold===m.leaders[0].gold&&s.enemy.gold===m.leaders[3].gold);
-  for(const u of s.units)check(int(u.commander,5)&&int(u.specialLevel,MAX_SKILL)&&
+  validateLedger(s,check);
+  for(const u of s.units)check(validPath(u)&&int(u.commander,5)&&int(u.specialLevel,MAX_SKILL)&&
     u.specialLevel<=(m.leaders[u.commander].skills[u.unitId]||0)&&(!u.summonedBy||!u.specialLevel)&&
     Number.isFinite(u.specialReady)&&u.specialReady>=0&&u.specialReady<=s.time+12&&
     Number.isFinite(u.castAt)&&u.castAt>=0&&u.castAt<=s.time+.41&&side(u.commander)===u.team&&isSlot(u.slot)&&(!u.summonedBy||u.unitId==='skeleton')&&int(u.rank,3)&&u.rank>0&&
@@ -186,11 +189,16 @@ function validate(s) {
 
 function attach({state:s,spawn,teamLimit}) {
   const m=s.muster, leaders=m.leaders;
+  const ledger=createLedger(s);
   const updateFunds=()=>{s.gold=leaders[0].gold;s.enemy.gold=leaders[3].gold;};
   function act(i,cmd){
     if(!['playing','preparation'].includes(s.status))return no('This match is over.');
     const leader=leaders[i],slots=leader.slots, {type,slot}=cmd;
-    const pay=cost=>{leader.gold=Math.min(99999,leader.gold-cost); updateFunds();};
+    const pay=cost=>{
+      leader.gold=Math.min(99999,leader.gold-cost);
+      ledger.rows[i].spent=Math.max(0,ledger.rows[i].spent+cost);
+      updateFunds();
+    };
     if(type==='keep'){
       const cost=KEEP_COST[leader.keep];
       if(!cost)return no('Keep already at maximum tier.');
@@ -249,14 +257,20 @@ function attach({state:s,spawn,teamLimit}) {
       return success('Formation updated');
     }
     if(type==='sell'){
-      const amount=refund(s,unit);slots[slot]=null;pay(-amount);
+      const amount=refund(s,unit);ledger.dismiss(unit);slots[slot]=null;pay(-amount);
       return success('Dismissed for '+amount+' gold');
     }
     if(type==='upgrade'){
-      if(unit.rank>=3)return no('Already at maximum rank.');
-      const cost=upgrade(unit);
+      if(unit.branch)return no('This veteran already chose a path.');
+      if(unit.rank===1&&cmd.branch!==undefined)return no('Promote to Rank II first.');
+      if(unit.rank>=2&&!veteran(unit.id,cmd.branch))return no('Choose a veteran path.');
+      // Rank III recruits from older saves already paid for this promotion.
+      const cost=unit.rank===3?0:upgrade(unit);
       if(cost>leader.gold)return no('Need '+(cost-leader.gold)+' more gold.');
-      pay(cost);unit.rank++;return success('Promoted to rank '+unit.rank);
+      pay(cost);
+      unit.rank=Math.min(3,unit.rank+1);
+      if(unit.rank===3)unit.branch=cmd.branch;
+      return success(veteran(unit.id,unit.branch)?.name||'Promoted to rank II');
     }
     return no('Unknown command.');
   }
@@ -301,7 +315,10 @@ function attach({state:s,spawn,teamLimit}) {
     const promote=()=>{
       const options=l.slots.map((p,slot)=>p&&p.rank<3?{p,slot}:null).filter(Boolean)
         .sort((a,b)=>a.p.rank-b.p.rank||Number(front(UNIT_MAP[b.p.id]))-Number(front(UNIT_MAP[a.p.id]))||a.slot-b.slot);
-      return options.length && act(i,{type:'upgrade',slot:options[0].slot}).ok;
+      if(!options.length)return false;
+      const {slot,p}=options[0];
+      const branch=p.rank===2?1+((slot+i+l.plan)%2):undefined;
+      return act(i,{type:'upgrade',slot,branch}).ok;
     };
     if(full || count>=7 && l.plan%4===3 && !easy){
       if(promote()){l.plan++;return;}
@@ -334,9 +351,10 @@ function attach({state:s,spawn,teamLimit}) {
 
   function deploy(){
     const pair=nextPair(s);
-    s.wave++;s.stats.waves=s.wave;
+    s.wave++;s.stats.waves=s.wave;ledger.wave();
     for(const i of [pair,pair+3]){
       const l=leaders[i],team=side(i);
+      ledger.rows[i].march={...armyInfo(l),income:earnings(s,i)};
       // Record only troops that actually made it onto the lane. A commander
       // can immediately change their next formation without revealing it.
       const troops=[];
@@ -353,7 +371,9 @@ function attach({state:s,spawn,teamLimit}) {
         if(i>=3)troops.push({id:p.id,rank:p.rank});
         Object.assign(u,{commander:i,slot,rank:p.rank,rankZ:z,formed:true,
           specialLevel:l.skills[p.id]||0,specialReady:0,castAt:0});
-        Object.assign(u,profile(p.id,p.rank,s.wave,pack(l.slots,slot),l.forge));
+        if(p.branch)u.branch=p.branch;
+        Object.assign(u,veteranStats(profile(p.id,p.rank,s.wave,pack(l.slots,slot),l.forge),veteran(p.id,p.branch)));
+        ledger.deploy(u,p);
         u.hp=u.maxHp;
         if(covered(l.slots,slot)){u.shield=70;u.escortUntil=s.time+SHIELD_SECONDS;}
       }
@@ -370,15 +390,18 @@ function attach({state:s,spawn,teamLimit}) {
       const entry={tick:m.tick,type:cmd.type};
       const fields={keep:[],skill:['id'],forge:['tech'],mine:['site'],move:['slot','to'],recruit:['slot','id'],sell:['slot'],upgrade:['slot'],start:[]};
       for(const key of fields[cmd.type])entry[key]=cmd[key];
+      if(cmd.type==='upgrade'&&cmd.branch)entry.branch=cmd.branch;
       m.log.push(entry);
     }
     return result;
   }
   function tick(){
     m.tick++;
+    if(m.tick%10===0)ledger.cleanup();
     if(m.tick%100===0){
       for(let i=0;i<6;i++){
         const gain=Math.min(99999-leaders[i].gold,earnings(s,i));leaders[i].gold+=gain;
+        ledger.rows[i].earned+=gain;
         if(i===0)s.stats.goldEarned+=gain;
         if(i===3)s.enemy.goldEarned+=gain;
       }
@@ -397,8 +420,10 @@ function attach({state:s,spawn,teamLimit}) {
     // A raised guard may outlive its caster. Persist ownership on the guard.
     const {commander,slot,rankZ}=caster;
     Object.assign(u,{commander,slot,rankZ,formed:false,rank:1,specialLevel:0,specialReady:0,castAt:0});
+    ledger.deploy(u);
   }
-  function onDeath(u,nearby,healGroup){
+  function onDeath(u,nearby,healGroup,source){
+    ledger.death(u,source);
     if(UNIT_MAP[u.unitId].faction==='oath'){
       const allies=nearby(u,u.team,VOW.radius).sort((a,b)=>a.hp/a.maxHp-b.hp/b.maxHp||a.id.localeCompare(b.id));
       for(const ally of allies.slice(0,2)){
@@ -415,7 +440,8 @@ function attach({state:s,spawn,teamLimit}) {
     if(attack.unitId==='graveengine')target.curseTime=Math.max(target.curseTime,3);
   }
   const cast=(u,target,tools)=>castSpecial(s,u,target,tools);
-  return {command,tick,planMarch,cast,onSummon,onDeath,onImpact,structureDamage:1,towerPower:()=>.85,fortressVictoryOnly:true,controlMessage:'Bridge secured · +4 gold per commander every 10s.'};
+  const hits=(packets,nearby)=>modifyHits(packets,nearby,id=>fighterRecord(s,id),UNIT_MAP);
+  return {command,tick,planMarch,cast,onSummon,onDeath,onImpact,record:ledger.record,modifyHits:hits,structureDamage:1,towerPower:()=>.85,fortressVictoryOnly:true,controlMessage:'Bridge secured · +4 gold per commander every 10s.'};
 }
 
 function ownsUnit(s,team,faction,commander){

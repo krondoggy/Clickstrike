@@ -1,3 +1,4 @@
+import { equip } from './regalia.js';
 import { specialPose } from './gestures.js';
 import { paintCast } from './spell-effects.js';
 import { createUnitModel, animateUnit } from '../src/unit-models.js';
@@ -102,9 +103,9 @@ export function createDisplay(dialog,canvas,buttons,listen){
     }
   };
   dialog.addEventListener('close',()=>{cancelAnimationFrame(request);drag=null;});
-  return (d,team)=>{
+  return (d,team,focus)=>{
     playCue=dialog.open&&action==='special'&&!reduce.matches;
-    card=d;figure=createUnitModel(d.model,team);
+    card=d;figure=createUnitModel(d.model,team);equip(figure,focus||{});
     clock=0;scale=null;
     figure.userData.phase=.4;
     angle=figure.userData.type==='mounted'?.839:d.id==='archer'?-.839:.468;

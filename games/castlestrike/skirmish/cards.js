@@ -1,3 +1,4 @@
+import { veteran, benefits, cooldownOf } from './veterans.js';
 import { keepName } from './lineup.js';
 import { SPECIALS, skillText } from './specials.js';
 import { createDisplay } from './display.js';
@@ -38,11 +39,12 @@ const life=p=>Math.ceil(p.health)+' / '+p.maxHp+' HP'+(p.shield?'  +'+Math.ceil(
 const skillRank=tier=>tier?'Lv '+tier:'Base';
 const stat=(label,value,detail)=>'<span><small>'+label+'</small><b>'+value+'</b><small>'+detail+'</small></span>';
 
-export function inspectionCard({id,rank,stats:p,live,tier,readiness}){
+export function inspectionCard({id,rank,stats:p,live,tier,readiness,branch,record}){
+  const path=veteran(id,branch);
   const d=CARDS[id],skill=SPECIALS[id],summon=tier===null;
   const role=d.job+(d.hero?' Lv '+p.level:'')+(summon?' · Summoned':' · Rank '+rank);
   const effects=p.statuses.length?p.statuses.join(' · '):'Weak to '+d.counter.toLowerCase();
-  const subtitle=summon?'Cannot cast':skillRank(tier)+' · '+(live?readiness:skill.seconds+'s cooldown');
+  const subtitle=summon?'Cannot cast':skillRank(tier)+' · '+(live?readiness:cooldownOf(skill.seconds,path)+'s cooldown');
   return '<span class="likeness">'+portrait(id)+frame(d.faction)+'<em>Guide ↗</em></span>'+
     '<span class="combat-sheet">'+
       '<span class="standing"><b>'+role+'</b><span>'+effects+'</span></span>'+
@@ -55,19 +57,22 @@ export function inspectionCard({id,rank,stats:p,live,tier,readiness}){
       '<span><b>'+d.ability+'</b><small>'+d.text+'</small></span>'+
       '<span><b>'+(summon?'Raised guard':skill.name)+'</b> <em>'+subtitle+'</em>'+
       (summon?'':'<small>'+skillText(id,tier)+'</small>')+'</span>'+
+      (record?'<span class="quick-tally">'+record.kills+(record.kills===1?' kill · ':' kills · ')+Math.round(record.damage)+' damage · '+Math.round(record.healing)+' healed</span>':'')+
     '</span>';
 }
 
 export function description(id,wave,rank=1,paired=false,forge,tier=0,inspection){
   const skill=SPECIALS[id];
   const d=CARDS[id], p=inspection?.stats||profile(id,rank,wave,paired,forge);
+  const path=veteran(id,inspection?.branch);
   const health=inspection?life(p):p.maxHp+' HP';
   const status=inspection?[inspection.live?'In battle':'Wave '+inspection.wave, 'Rank '+inspection.rank,...p.statuses].join(' · '):'';
   return '<div class="unit-info"><small>'+d.job+' · '+ARMIES[d.faction].name+'</small>'+
     '<strong>'+d.name+'</strong><div class="vitals">'+health+' · '+decimal(p.damage)+' ATK · '+p.armor+' armor</div>'+
     (status?'<small>'+status+'</small>':'')+
+    (path?'<span class="path-note"><b>'+path.name+'</b> · '+benefits(path).join(' · ')+'</span>':'')+
     '<span><b>'+d.ability+'</b> · '+d.text+'</span>'+
-    '<div class="skill-copy" style="--spell:'+skill.color+'"><b>'+skill.name+'</b> · '+(tier==null?'Summons cannot cast':(tier?'Lv '+tier:'Base')+' · '+skill.seconds+'s cooldown<br>'+skillText(id,tier))+'</div>'+
+    '<div class="skill-copy" style="--spell:'+skill.color+'"><b>'+skill.name+'</b> · '+(tier==null?'Summons cannot cast':(tier?'Lv '+tier:'Base')+' · '+cooldownOf(skill.seconds,path)+'s cooldown<br>'+skillText(id,tier))+'</div>'+
     '<small>'+d.attackType+' · '+(d.canHitAir?'Air & ground':'Ground only')+' · Range '+p.range+' · '+decimal(p.attackInterval??p.attackSpeed)+'s per hit</small>'+
     '<div class="counter">Weak to '+d.counter.toLowerCase()+'</div></div>';
 }
@@ -81,7 +86,7 @@ export function initBook(show,listen){
     for(const b of units.children)b.setAttribute('aria-pressed',b.dataset.entry===id);
     const d=CARDS[id];
     const counter=CARDS[COUNTERS[id]];
-    display(d,id===inspectedId?inspectedTeam:undefined);
+    display(d,id===inspectedId?inspectedTeam:undefined,id===inspectedId?training?.inspection:null);
     const own=d.faction===training?.faction;
     const chosen=own&&training.unit?.id===id;
     const focus=id===inspectedId?training?.inspection:null;

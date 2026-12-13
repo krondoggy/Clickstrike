@@ -1,0 +1,99 @@
+import { CARDS, ARMIES } from './armies.js';
+import { NAMES, COLORS, earnings, keepName } from './lineup.js';
+import { impact, armyInfo } from './ledger.js';
+import { PATHS, benefits, veteran, veteranStats, cooldownOf } from './veterans.js';
+import { SPECIALS } from './specials.js';
+import { ranges } from './ranges.js';
+import { portrait,frame } from './cards.js';
+
+const fmt=n=>Math.round(n).toLocaleString('en-US');
+const stamp=t=>[Math.floor(t/60),Math.floor(t%60)].map(x=>String(x).padStart(2,'0')).join(':');
+const face=id=>'<span class="honor-face">'+portrait(id)+frame(CARDS[id].faction)+'</span>';
+const tally=(label,n)=>'<span><b>'+fmt(n)+'</b>'+label+'</span>';
+const reduced=(t,k)=>t.reduce((sum,r)=>sum+r[k],0);
+
+export function serviceSheet(focus){
+  const {id,stats:p,record:r,rank,branch,live}=focus,d=CARDS[id],path=veteran(id,branch);
+  const legend=ranges(id,p.range).map(r=>'<span style="--ring:'+r.color+'">'+r.name+' · '+r.radius+'m</span>').join('');
+  return '<header>'+face(id)+'<div><small>'+d.job+' · Rank '+rank+'</small><h2 id="service-name">'+(path?.name||d.name)+'</h2>'+
+    '<p>'+(live?'This fighter · '+NAMES[focus.commander]:'Recruit history · '+(r?.marches||0)+(r?.marches===1?' march':' marches'))+'</p></div></header>'+
+    '<div class="ring-key">'+legend+'</div>'+
+    '<div class="honor-stats">'+tally('Kills',r?.kills||0)+tally('Damage dealt',r?.damage||0)+tally('Healing',r?.healing||0)+
+      tally('Damage taken',r?.taken||0)+tally('Shield blocked',r?.blocked||0)+tally('Absorbed',r?r.taken+r.blocked:0)+'</div>'+
+    (path?'<p class="path-note">'+benefits(path).join(' · ')+'</p>':'')+
+    '<p>'+(live?'Only this deployment counts here. Select the recruit in camp to see all its marches.':
+      'The record follows this recruit when moved or promoted. Absorbed damage includes health lost and shield hits.')+'</p>';
+}
+
+export function pathChoices({id,rank},cost,base){
+  const d=CARDS[id];
+  return '<header>'+face(id)+'<div><small>'+d.name+' · Rank III</small><h2 id="paths-title">Choose a path</h2>'+
+    '<p>'+(rank===3?'Promotion already paid':fmt(cost)+' gold · Includes promotion')+'</p></div></header>'+
+    '<div class="path-options">'+PATHS[id].map((v,i)=>{
+      const p=veteranStats(base,v);
+      return '<button data-branch="'+(i+1)+'"><span class="path-mark" aria-hidden="true">'+pathMark(i)+'</span><b>'+v.name+'</b>'+
+        '<span class="path-stats">'+fmt(p.maxHp)+' HP · '+p.damage+' ATK · '+p.armor+' armor</span>'+
+        '<span>'+benefits(v).join('</span><span>')+'</span>'+
+        '<small>'+p.range+'m · '+Number(p.attackSpeed.toFixed(2))+'s per hit · '+cooldownOf(SPECIALS[id].seconds,v)+'s special</small></button>';
+    }).join('')+'</div><p>Choose once for this '+d.name+'. Other copies can follow a different path. Changes take effect on the next march.</p>';
+}
+function pathMark(i){
+  return '<svg viewBox="0 0 48 48"><path d="'+(i?
+    'M23 3 32 16 27 32 40 27 42 31 27 38 24 46 20 38 6 31 8 27 21 32 16 16Z M24 10v18':
+    'M24 3 42 10 39 28 24 45 9 28 6 10Z M24 11 33 16 31 25 24 34 17 25 15 16Z')+'"/></svg>';
+}
+function honors(s){
+  const entries=s.muster.ledger.rows.map((row,i)=>({row,i}));
+  const mvp=entries.sort((a,b)=>impact(b.row)-impact(a.row))[0];
+  const best=entries.flatMap(({row,i})=>Object.entries(row.units).map(([id,r])=>({r,id,i})))
+    .sort((a,b)=>impact(b.r)-impact(a.r))[0];
+  if(!best||!impact(best.r))return '';
+  return '<div class="honors"><div><i class="crest '+s.muster.leaders[mvp.i].faction+'"></i><span>MVP<b>'+NAMES[mvp.i]+'</b>'+fmt(impact(mvp.row))+' points</span></div>'+
+    '<div>'+face(best.id)+'<span>Top troop · '+NAMES[best.i]+'<b>'+CARDS[best.id].name+'</b>'+fmt(impact(best.r))+' points</span></div></div>';
+}
+export function matchHonors(s){
+  return honors(s)+'<button id="show-report">Full battle report</button>';
+}
+function battleHistory(s){
+  const events=s.muster.ledger.timeline;
+  const falls=events.filter(e=>e.kind);
+  const waves=events.filter(e=>!e.kind);
+  const rows=s.muster.ledger.rows;
+  const series=[...waves,{time:s.time,west:reduced(rows.slice(0,3),'damage'),east:reduced(rows.slice(3),'damage')}];
+  const max=Math.max(1,...series.map(e=>Math.max(e.west,e.east)));
+  const X=t=>Math.round(600*t/Math.max(1,s.time)),Y=n=>Math.round(95-87*n/max);
+  const lines=['west','east'].map((k,i)=>'<polyline stroke="'+COLORS[i*3]+'" points="'+series.map(e=>X(e.time)+','+Y(e[k])).join(' ')+'"/>').join('');
+  const chart='<svg class="history-plot" role="img" aria-label="Cumulative troop damage by wave" viewBox="0 0 600 100" preserveAspectRatio="none">'+lines+'</svg>';
+  return '<section class="battle-history"><h3>Battle timeline</h3><p>Troop damage by wave · <b>West '+fmt(series.at(-1).west)+'</b> · <b>East '+fmt(series.at(-1).east)+'</b></p>'+
+    chart+'<div class="history-time"><span>'+stamp(s.muster.ledger.since)+'</span><span>'+s.wave+' waves</span><span>'+stamp(s.time)+'</span></div>'+
+    (falls.length?'<ol>'+falls.map(e=>'<li><time>'+stamp(e.time)+'</time> · '+(e.team==='player'?'West':'East')+' '+e.kind+' fell · Wave '+e.wave+'</li>').join('')+'</ol>':'')+'</section>';
+}
+const cell=(label,html)=>'<span data-label="'+label+'">'+html+'</span>';
+export function scoreboard(s,final){
+  const {rows,since}=s.muster.ledger;
+  const max=Math.max(1,...rows.map(r=>r.damage));
+  const headings=['Commander','K / L','Damage','Healed','Absorbed','Army','Income','Upgrades'];
+  if(final)headings.push('Dmg / 100g');
+  const groups=['West','East'].map((name,k)=>{
+    const side=rows.slice(3*k,3*k+3);
+    const members=side.map((r,j)=>{
+      const i=k*3+j,l=s.muster.leaders[i];
+      // While the match is active, only publish the enemy's last launch.
+      const a=k&&!final?r.march:{...armyInfo(l),income:earnings(s,i)};
+      const upgrades=a?a.armory+' / '+a.academy+' / '+a.veterans:'—';
+      return '<div class="score-row" style="--flag:'+COLORS[i]+'">'+
+        '<span class="lord">'+(a?'<i class="crest '+l.faction+'"></i>':'<i class="unknown">?</i>')+
+        '<span><b>'+NAMES[i]+'</b><small>'+(a?ARMIES[l.faction].name+' · '+keepName(a.keep):'Unrevealed')+'</small></span></span>'+
+        cell('K / L',r.kills+' / '+r.losses)+cell('Damage','<b>'+fmt(r.damage)+'</b><i class="damage-strip" style="width:'+100*r.damage/max+'%"></i>')+
+        cell('Healed',fmt(r.healing))+cell('Absorbed',fmt(r.blocked+r.taken))+
+        cell('Army',a?fmt(a.value)+'g':'—')+cell('Income',a?'+'+a.income+'g':'—')+cell('Upgrades',upgrades)+
+        (final?cell('Dmg / 100g',r.spent?fmt(100*r.damage/r.spent):'—'):'')+'</div>';
+    }).join('');
+    return '<section class="host"><h3>'+name+' castle <small>'+fmt(reduced(side,'damage'))+' damage · '+reduced(side,'kills')+(reduced(side,'kills')===1?' kill':' kills')+'</small></h3>'+members+'</section>';
+  }).join('');
+  const notes='<p class="ledger-key">K / L counts troop kills and losses. Absorbed includes shield hits. Army value includes promotions. Income pays every 10s. Upgrades show Armory / Academy / veterans.'+
+    (final?' Efficiency uses net gold spent, including buildings.':' Enemy economy and upgrades reflect the last march.')+
+    (since?' Records start at '+stamp(since)+' in this older save.':'')+'</p>';
+  return (final?honors(s):'')+'<div class="score-labels">'+headings.map(h=>'<span>'+h+'</span>').join('')+'</div>'+groups+notes+
+    (final?'<p class="ledger-key">MVP and top troop earn one point per damage dealt or healed and half a point per damage absorbed. Troop scores combine all copies under one commander.</p>'+battleHistory(s):'');
+}

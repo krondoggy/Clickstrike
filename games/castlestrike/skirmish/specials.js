@@ -1,3 +1,4 @@
+import { veteran, cooldownOf } from './veterans.js';
 import { BLOOM, CARDS } from './armies.js';
 
 // Each entry describes a SECOND ability. The original traits, attacks,
@@ -248,7 +249,7 @@ export function castSpecial(s,u,target,tools){
       return depth>0&&Math.abs(a*z-b*x)<(fan?depth:width);
     }),max);
   };
-  d.cast({
+  const spell={
     u,target,
     area:(r,k)=>includeTarget(foes(target,r),k),
     circle:(r,k)=>includeTarget(foes(u,r),k),
@@ -271,7 +272,15 @@ export function castSpecial(s,u,target,tools){
       t.shield=n;t.escortUntil=s.time+seconds;
       t.shieldSource={id:u.id,team:u.team};
     },
-  },skillValue(id,u.specialLevel));
+  };
+  d.cast(spell,skillValue(id,u.specialLevel));
+  const path=veteran(id,u.branch);
+  if(path?.burst)spell.hit(target,path.burst);
+  if(path?.guard||path?.mend){
+    const ally=spell.allies(10)[0];
+    if(ally&&path.guard)spell.shield(ally,path.guard,6);
+    if(ally&&path.mend)spell.mend(ally,path.mend);
+  }
   if(card.faction==='grove'){
     const ally=nearby(u,u.team,BLOOM.radius).filter(t=>t.hp<t.maxHp).sort((a,b)=>a.hp/a.maxHp-b.hp/b.maxHp||a.id.localeCompare(b.id))[0];
     if(ally){friends.add(ally);heal(ally,BLOOM.heal,u);}
@@ -280,7 +289,7 @@ export function castSpecial(s,u,target,tools){
     const next=foes(target,4).find(t=>!victims.has(t));
     if(next){victims.add(next);abilityHits.push({target:next,damage:22,type:'magic',source:u});}
   }
-  u.specialReady=s.time+d.seconds;
+  u.specialReady=s.time+cooldownOf(d.seconds,path);
   const queue=cues.get(s)||[];
   if(queue.length>=96)queue.shift();
   queue.push({unitId:id,sourceId:u.id,at:s.time,source:point(u),tier:u.specialLevel,

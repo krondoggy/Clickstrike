@@ -243,6 +243,7 @@ function makeEngine(state, rules) {
   const trace = (kind, source, target, amount, time = state.time) => {
     if (!(amount > EPSILON)) return;
     const team = source?.team || target.team;
+    mode?.record?.(kind, source, target, amount);
     const telemetry = state.telemetry;
     const event = { time, kind, sourceId: source?.id || null, targetId: target.id, unitId: source?.unitId || null, team, amount };
     telemetry.events.push(event);
@@ -346,7 +347,7 @@ function makeEngine(state, rules) {
         effect('magic', target, target, .7, null, { semanticKind: 'revive' });
       } else {
         target.action = 'dead'; sound('death', target);
-        if (!target.summonedBy) mode?.onDeath?.(target, nearby, healGroup);
+        if (!target.summonedBy) mode?.onDeath?.(target, nearby, healGroup, source);
         if (!target.summonedBy) { if (target.team === 'enemy') state.stats.kills++; else state.stats.losses++; }
       }
     } else if (target.hp <= 0 && target.kind) {
@@ -474,6 +475,7 @@ function makeEngine(state, rules) {
     return packets;
   };
   const resolvePackets = packets => {
+    if (packets.length) mode?.modifyHits?.(packets, nearby);
     // Snapshot mitigation before applying any simultaneous damage. A dead aura
     // source or the array order cannot change another hit in this same instant.
     for (const packet of packets) packet.resolvedDamage = mitigatedDamage(packet.target, packet.damage, packet.type, packet.source);

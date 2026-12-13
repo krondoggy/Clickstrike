@@ -1,3 +1,6 @@
+import { serviceSheet, pathChoices, scoreboard, matchHonors } from './reports.js';
+import { veteran } from './veterans.js';
+import { ranges } from './ranges.js';
 import { costOf } from './specials.js';
 import { initSmithy } from './smithy.js';
 import { COSTS, TECH } from './forge.js';
@@ -357,7 +360,42 @@ function choose(j,shift=false){
   audio.play('select');updateHud();
 }
 $('march').onclick=()=>game.state.status==='preparation'?order('start'):toggleView();
-$('rank').onclick=()=>order('upgrade',{slot:selected});
+const scores=$('scores');
+function refreshScores(final=false){
+  const s=game.state;
+  changeText('score-time',(final?'Final':s.paused?'Paused':s.status==='preparation'?'Formation':'Live')+
+    ' · Wave '+s.wave+' · '+clock(s.time));
+  setHTML($('score-content'),scoreboard(s,final));
+}
+function openScores(final=false){
+  scores.classList.toggle('final',final);
+  changeText('score-title',final?'Battle report':'Scoreboard');
+  refreshScores(final);
+  // A live scoreboard leaves the match clock running.
+  scores.showModal();scores.scrollTop=0;
+}
+$('score-toggle').onclick=()=>openScores();
+$('service-button').onclick=()=>{
+  const focus=selectedUnit();
+  if(!focus)return;
+  $('service').dataset.house=UNIT_MAP[focus.id].faction;
+  $('service-content').innerHTML=serviceSheet(focus);
+  show($('service'));
+};
+$('rank').onclick=()=>{
+  const focus=selectedUnit();
+  if(!focus||selected===null)return;
+  if(focus.rank===1){order('upgrade',{slot:selected});return;}
+  const s=game.state,p=me()[selected];
+  const promoted=profile(focus.id,3,focus.wave,pack(me(),selected),s.muster.leaders[0].forge);
+  $('paths').dataset.house=s.faction;
+  $('path-list').innerHTML=pathChoices(focus,upgrade(p),promoted);
+  show($('paths'));
+};
+$('path-list').onclick=e=>{
+  const b=e.target.closest('[data-branch]');
+  if(b&&order('upgrade',{slot:selected,branch:Number(b.dataset.branch)}))$('paths').close();
+};
 $('dismiss').onclick=()=>{
   const slot=selected;
   if(game.state.status==='preparation')order('sell',{slot});
@@ -378,6 +416,12 @@ function details(){
   setHTML(box,'<div class="book-portrait">'+portrait(hover)+'</div>'+description(hover,nextTurnWave(game.state),1,false,game.state.muster.leaders[0].forge,game.state.muster.leaders[0].skills[hover]));
 }
 document.addEventListener('keydown',e=>{
+  if(e.key==='Tab'&&!e.shiftKey&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&!menuOpen()&&!finished&&
+    (scores.open||!document.querySelector('dialog[open]'))){
+    e.preventDefault();
+    if(!e.repeat){if(scores.open)scores.close();else openScores();}
+    return;
+  }
   // A shortcut may arrive after the dialog closed but before its close event.
   if(e.repeat||e.ctrlKey||e.altKey||e.metaKey||menuOpen()||document.querySelector('dialog[open]')||finished)return;
   if(e.code==='Escape')clearSelection();
@@ -476,7 +520,8 @@ function formation(s){
   const army=ARMIES[s.faction];
   const focus=selectedUnit(),panel=$('inspection');
   if(!focus&&inspected!==null)inspected=field.selected=null;
-  panel.hidden=$('close-unit').hidden=!focus;
+  panel.hidden=$('service-button').hidden=$('close-unit').hidden=!focus;
+  field.rangeFocus=focus?{key:focus.key,circles:ranges(focus.id,focus.stats.range)}:null;
   $('repeat').hidden=!!focus||!edit||field.baseOnly;
   const guide=$('line').querySelector('.codex');
   guide.hidden=!!focus;
@@ -486,7 +531,7 @@ function formation(s){
     const d=UNIT_MAP[focus.id];
     const side=focus.team==='enemy'?'Enemy':focus.commander?'Ally':'You';
     const owner=focus.commander?side+' · '+NAMES[focus.commander]:side;
-    changeText('line-title',d.name);
+    changeText('line-title',veteran(d.id,focus.branch)?.name||d.name);
     changeText('line-tip',p?'Next march · Tap a square to move or swap':
       owner+' · '+name(d.faction)+(focus.live?'':' · Next march'));
     if(panel.dataset.house!==d.faction)panel.dataset.house=d.faction;
@@ -500,7 +545,7 @@ function formation(s){
     changeText('line-title',def?def.name:army.name);
     changeText('line-tip',!total?'Choose a card, then place the troop on the field':count?count+' protected · '+total+'/'+CAPACITY+' deployed':paired?paired+' in packs · +15% attack speed':army.tip);
   }
-  $('scout').hidden=prep;
+  $('scout').hidden=prep||!!focus&&field.viewWidth<550;
   $('follow').hidden=prep||edit;
   $('follow').setAttribute('aria-pressed',String(!!field.following));
   changeText('follow',field.following?'Following':'Follow');
@@ -549,9 +594,10 @@ function formation(s){
   }
   $('actions').hidden=!p;$('mini').hidden=!!p;
   if(p){
-    $('rank').title='Promote for +32% base health and damage';
-    $('rank').disabled=p.rank===3||s.gold<upgrade(p);
-    changeText('rank',p.rank===3?'Max rank':'Promote · '+upgrade(p)+'g');
+    const path=veteran(p.id,p.branch),cost=p.rank===3?0:upgrade(p);
+    $('rank').title=path?path.name:p.rank>=2?'Choose a permanent veteran path':'Promote for +32% base health and damage';
+    $('rank').disabled=!!path||s.gold<cost;
+    changeText('rank',path?'Veteran':p.rank===3?'Choose path':(p.rank===2?'Evolve':'Promote')+' · '+cost+'g');
     changeText('dismiss','Dismiss · +'+refund(s,p)+'g');
   }
   $('march').disabled=prep&&!total;
@@ -628,6 +674,7 @@ function updateHud(){
   changeText('owner',prep?'3 vs 3  ·  King’s Crossing':'Wave '+s.wave+' · '+(s.control>.7?'Allies +4 gold':s.control<-.7?'Enemy +4 gold':'Bridge contested'));
   $('influence').style.cssText='background:'+(s.control>0?'#6acbfa':'#f48265')+';left:'+(50+Math.min(s.control,0)*50)+'%;width:'+Math.abs(s.control)*50+'%';
   formation(s);layout();radar(s,field);
+  if(scores.open)refreshScores();
 }
 function conclude() {
   finished=true;save();
@@ -645,6 +692,9 @@ function conclude() {
         '<small>'+name(l.faction)+' · '+keepName(l.keep)+'</small></span><b>'+fmt(l.sent)+'</b></div>';
     }).join('')+'</section>';
   }).join('')+'<p>Troops sent by each commander, excluding summons.</p>';
+  if(scores.open)scores.close();
+  $('laurels').innerHTML=matchHonors(s);
+  $('show-report').onclick=()=>openScores(true);
   audio.play(s.status);show($('result'));
 }
 function frame(now) {

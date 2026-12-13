@@ -1,3 +1,5 @@
+import { fighterRecord } from './ledger.js';
+import { veteran,veteranStats } from './veterans.js';
 import { getUnitStats } from '../src/unit-stats.js';
 import { CARDS, covered, pack, profile } from './armies.js';
 import { nextPair } from './lineup.js';
@@ -14,6 +16,7 @@ export function inspectUnit(s,target){
     const stats=getUnitStats(s,u.unitId,{team:u.team,live:u});
     const seconds=Math.max(0,Math.ceil(u.specialReady-s.time));
     return {id:u.unitId,commander:u.commander,team:u.team,rank:u.rank,wave:s.wave,live:true,
+      branch:u.branch,record:fighterRecord(s,u.id),key:u.id,
       tier:u.summonedBy?null:u.specialLevel,stats,
       readiness:u.summonedBy?'Summoned':u.castAt?'Casting':seconds?seconds+'s':'Ready'};
   }
@@ -25,8 +28,9 @@ export function inspectUnit(s,target){
   if(!unit)return null;
   const {id,rank}=unit,d=CARDS[id],wave=marchWave(s,commander);
   const paired=pack(leader.slots,slot),shield=covered(leader.slots,slot)?70:0;
-  const p=profile(id,rank,wave,paired,leader.forge);
+  const p=veteranStats(profile(id,rank,wave,paired,leader.forge),veteran(id,unit.branch));
   return {id,commander,team:'player',rank,wave,live:false,tier:leader.skills[id]||0,
+    branch:unit.branch,record:unit.service,key:'plan-'+commander+'-'+slot,
     stats:{
       health:p.maxHp,maxHp:p.maxHp,damage:p.damage,armor:p.armor,range:p.range,
       attackInterval:p.attackSpeed,attackType:d.attackType,armorType:d.armorType,

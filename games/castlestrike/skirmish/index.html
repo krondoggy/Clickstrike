@@ -15,7 +15,7 @@
       <div class="side" id="player"></div>
       <div class="time">
         <button class="icon" id="pause" aria-label="Pause" title="Pause (Space)" data-icon="pause"></button>
-        <strong id="clock">00:00</strong>
+        <button id="score-toggle" title="Scoreboard (Tab)" aria-label="Open scoreboard" aria-haspopup="dialog"><strong id="clock">00:00</strong><small>Scores</small></button>
         <button class="icon" id="speed" title="Change speed" aria-label="Change speed">1×</button>
       </div>
       <div class="side" id="enemy"></div>
@@ -67,7 +67,7 @@
         </div>
       </aside>
       <section id="line">
-        <header><h2 id="line-title">Recruit troops</h2><span id="line-tip"></span><button id="close-unit" title="Clear selection (Esc)" hidden>← Recruits</button><button id="repeat" aria-pressed="false" title="Keep placing the same recruit (Shift)">Repeat</button><button id="scout" aria-haspopup="dialog" title="Scout enemy waves (R)" hidden>Scout</button><button class="codex" aria-label="Open unit guide">Units</button></header>
+        <header><h2 id="line-title">Recruit troops</h2><span id="line-tip"></span><button id="service-button" aria-haspopup="dialog" title="Service record" hidden>Record</button><button id="close-unit" title="Clear selection (Esc)" hidden>← Recruits</button><button id="repeat" aria-pressed="false" title="Keep placing the same recruit (Shift)">Repeat</button><button id="scout" aria-haspopup="dialog" title="Scout enemy waves (R)" hidden>Scout</button><button class="codex" aria-label="Open unit guide">Units</button></header>
         <div class="command-deck">
           <button id="inspection" aria-haspopup="dialog" aria-labelledby="line-title" aria-describedby="inspect-stats" hidden><span id="inspect-stats"></span></button>
           <div id="roster"></div>
@@ -224,13 +224,28 @@
     <p>Use Army upgrades to improve attack damage, health or attack speed for your future waves. Each has six levels with rising gold costs. Your allies and opponents buy upgrades separately. Research purchases are permanent for the match.</p>
     <p>Tap a fighter to see live stats, even while paused. Tap the stats to open the unit guide. Press Esc or choose Recruits to go back.</p>
     <p>Select a placed troop to check its next march, promote or dismiss it. Each promotion adds 32% base health and damage. Dismissals refund the full cost in preparation and 75% during battle. Edits apply on your next turn. After launch, the battle continues while you edit.</p>
-    <p class="tip">F for formation · Space to pause · 1–9 and 0 to recruit · Esc to cancel · Scroll to zoom · Right-drag or swipe to pan</p>
+    <p>Choose a permanent path at Rank III. Gold rings show attack range. Dashed rings show nearby effects. Open Record for the distances and the troop’s career. Click the clock to compare all six commanders.</p>
+    <p class="tip">Tab for scores · F for formation · Space to pause · 1–9 and 0 to recruit · Esc to cancel · Scroll to zoom · Right-drag or swipe to pan</p>
     <button class="gold">Understood</button></form>
+  </dialog>
+  <dialog id="paths" class="chronicle" aria-labelledby="paths-title">
+    <form method="dialog"><button class="icon close" aria-label="Cancel promotion">×</button></form>
+    <div id="path-list"></div>
+  </dialog>
+  <dialog id="service" class="chronicle" aria-labelledby="service-name">
+    <form method="dialog"><button class="icon close" aria-label="Close service record">×</button></form>
+    <div id="service-content"></div>
+  </dialog>
+  <dialog id="scores" class="chronicle" aria-labelledby="score-title">
+    <form method="dialog"><button class="icon close" aria-label="Close scoreboard">×</button></form>
+    <div class="eyebrow" id="score-time"></div><h2 id="score-title">Scoreboard</h2>
+    <div id="score-content"></div>
   </dialog>
   <dialog id="result">
     <div class="eyebrow">The King’s Crossing</div><h2 id="outcome"></h2><p id="reason"></p>
     <div id="numbers"></div>
     <div id="debrief"></div>
+    <div id="laurels"></div>
     <button class="gold" id="rematch">Rematch</button><button id="back">Main menu</button>
   </dialog>
   <dialog id="confirm"><form method="dialog"><h2 id="question"></h2><p id="consequence"></p><button class="gold" value="yes" id="accept"></button><button value="no">Cancel</button></form></dialog>

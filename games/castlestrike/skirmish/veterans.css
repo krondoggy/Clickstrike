@@ -1,0 +1,134 @@
+#arena .time #score-toggle{
+  width:auto;height:auto;border:0;box-shadow:none;padding:0;background:none;
+  display:grid;justify-items:center;grid-column:1/-1;grid-row:1;gap:1px;
+}
+#arena #score-toggle #clock{line-height:1.06}
+#score-toggle small{
+  font:750 10px/1 var(--serif);color:#cdb589;letter-spacing:1px;text-shadow:var(--chisel)
+}
+#score-toggle:hover small{color:#fff1ae;text-decoration:underline}
+#arena #line header #service-button{border-image:var(--oak);padding-inline:1.6em;color:#fff1c0}
+#inspection .quick-tally{display:none;color:#dac59c;font-size:11px}
+@container (min-width:755px) and (min-height:158px){
+  #inspection .techniques .quick-tally{display:block;border-top:1px solid #9a784a85;padding-top:4px}
+  #inspection .techniques{gap:4px}
+}
+@media (max-width:700px){
+  #arena #line:has(#inspection:not([hidden])) #line-title{
+    flex:1;min-width:0;overflow:hidden;white-space:nowrap;display:block;text-overflow:ellipsis
+  }
+  #arena #line header #service-button,#arena #line header #close-unit{padding-inline:12px}
+  #arena #score-toggle small{font-size:9px;letter-spacing:.5px}
+}
+.chronicle{
+  --frame-width:22px;
+  border:1px solid #bd9251;border-image:var(--frame);
+  background:radial-gradient(ellipse at 25% 0%,var(--shade,#263954),transparent 75%),linear-gradient(#111017b8,#080910ed),var(--slate);
+  box-shadow:inset 0 0 24px 6px #08070b,0 18px 70px #000c;
+  max-height:94dvh;padding:26px 29px;overflow:auto;
+  scrollbar-width:thin;scrollbar-color:#cca56b #141219;
+  text-align:left;font:500 13px Inter,system-ui,sans-serif;color:#f9edda;font-variant-numeric:tabular-nums
+}
+.chronicle h2{margin:4px 0 8px;color:var(--gilt);text-shadow:var(--chisel);font-size:clamp(21px,3vw,30px)}
+.chronicle header{display:flex;align-items:center;gap:17px}
+.chronicle header small{font:700 14px var(--serif);color:var(--shine)}
+.chronicle p{font-size:13px;color:#e0d4be}
+.chronicle header h2{margin-bottom:2px}
+.chronicle .close{position:sticky;top:0;z-index:3}
+.honor-face{display:inline-block;width:72px;height:72px;position:relative;flex:none;border:1px solid #e3be7d;box-shadow:0 0 0 2px #080709,0 4px 10px #0c090a}
+.honor-face .art{position:absolute;inset:0}
+#paths{width:min(95vw,670px)}
+.path-options{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:6px 0 14px}
+#paths [data-branch]{
+  --jewel:#94dcfe;--enamel-ink:#214565;
+  display:flex;align-items:center;flex-direction:column;gap:7px;
+  border:2px ridge #b0905d;color:#f3e9d8;font:550 13px/1.4 Inter,sans-serif;
+  padding:14px;white-space:normal;box-shadow:var(--socket),inset 0 0 18px 3px #050305;
+  background:radial-gradient(ellipse at 50% 0%,var(--enamel-ink),transparent 84%),linear-gradient(#0a0b11b8,#0d0911de),var(--slate)
+}
+#paths [data-branch="2"]{--jewel:#ffb97b;--enamel-ink:#69261b}
+#paths [data-branch]:is(:hover,:focus-visible){border-color:var(--jewel);box-shadow:inset 0 0 21px var(--enamel-ink),0 0 7px #c98f45}
+.path-options b{font:800 19px var(--serif);color:var(--gilt);text-shadow:var(--chisel)}
+.path-options .path-stats{font-size:12px;color:var(--jewel);padding-bottom:8px;border-bottom:1px solid #a486568c;width:100%}
+.path-options small{margin-top:auto;font-size:11px;color:#ceb998;padding-top:6px}
+.path-mark svg{width:45px;height:45px;stroke:var(--jewel);stroke-width:1.9;fill:#09090eb0;filter:drop-shadow(0 2px 5px #000b)}
+.honor-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:#9c7b496b;margin:12px 0;padding:1px}
+.honor-stats span{display:grid;text-align:center;background:#0d111b;padding:12px 4px;font-size:12px;color:#d2c8b7}
+.honor-stats b{font:750 22px var(--serif);color:var(--gilt)}
+.ring-key{display:flex;flex-wrap:wrap;gap:8px 17px;margin:17px 0}
+.ring-key span{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--ring)}
+.ring-key span:before{content:'';width:14px;height:10px;border:2px dashed var(--ring);border-radius:100%}
+.ring-key span:first-child:before{border-style:solid}
+#service .path-note{font-weight:bold;color:var(--shine)}
+#scores{width:min(97vw,1020px);--columns:minmax(163px,1.85fr) repeat(7,minmax(0,1fr))}
+#scores.final{--columns:minmax(163px,1.85fr) repeat(8,minmax(0,1fr))}
+#scores .score-labels,#scores .score-row{
+  display:grid;grid-template-columns:var(--columns);text-align:right;align-items:center;gap:7px;
+  padding:7px 13px
+}
+#scores .score-labels{color:#e7ce9b;font-weight:700;font-size:12px}
+.score-labels span:first-child{text-align:left}
+#scores .host h3{
+  font-size:16px;letter-spacing:.5px;margin:0;background:linear-gradient(90deg,#11365dce,#151824a8),var(--timber) 50% / auto 100%;
+  padding:7px 13px;display:flex;justify-content:space-between;color:#abdfff;
+  border-block:1px solid #caa96ea8;text-shadow:var(--chisel)
+}
+#scores .host + .host h3{color:#ffb499;background:linear-gradient(90deg,#66221adb,#24171cbb),var(--timber) 50% / auto 100%}
+#scores h3 small{font:600 12px Inter,sans-serif;color:#f0dfc4;letter-spacing:0;align-self:center}
+.score-row{background:#10131ca6;border-bottom:1px solid #9575503d}
+.score-row:nth-child(even){background:#0004}
+.score-row>span{position:relative;white-space:nowrap}
+.damage-strip{position:absolute;right:0;bottom:-5px;background:var(--flag);height:2px}
+.lord{display:flex;align-items:center;gap:8px;text-align:left}
+.lord .crest,.lord .unknown{height:32px;width:32px;flex:none;display:grid;place-items:center}
+.lord .unknown{border:1px solid #81724f;color:#9d948a;font:700 16px var(--serif)}
+.lord b{display:block;color:var(--flag);font:700 16px var(--serif)}
+.lord small{display:block;color:#d8cbb9;font-size:10.5px}
+#scores .ledger-key{font-size:12px;color:#cbbfae;line-height:1.5;margin:10px 0 0}
+.honors{display:flex;justify-content:space-evenly;gap:12px;margin:12px 0;padding:10px 0;border-block:1px solid #a7894b96;background:linear-gradient(90deg,transparent,#9c712b21,transparent)}
+.honors>div{display:flex;gap:12px;text-align:left;align-items:center;color:#d5c3a6;font-size:11px}
+.honors b{display:block;font:750 18px var(--serif);color:var(--gilt)}
+.honors .crest,.honors .honor-face{width:44px;height:44px}
+#result #show-report{margin:0;background:none;border-image:var(--lapis);color:#ffebba;min-height:36px}
+.battle-history h3{font-size:19px}
+.battle-history b{color:#8ed1ff}
+.battle-history b+b{color:#ff9882}
+.history-plot{width:100%;height:115px;margin-top:8px;background:repeating-linear-gradient(0deg,#af91532e 0 1px,transparent 1px 25%),#05081396}
+.history-plot polyline{fill:none;stroke-width:2.5px;vector-effect:non-scaling-stroke;stroke-linejoin:round}
+.history-time{display:flex;justify-content:space-between;color:#d5c396;font-size:12px}
+.battle-history ol{list-style:none;columns:2;padding:0;margin:10px 0}
+.battle-history li{font-size:12px;break-inside:avoid}
+.battle-history time{color:var(--gilt)}
+
+@media(max-width:920px){
+  #scores .score-labels{display:none}
+  #scores .score-row{grid-template-columns:minmax(145px,1.5fr) repeat(4,1fr);row-gap:6px;padding:8px;font-size:12px}
+  .score-row .lord{grid-row:span 2}
+  .score-row>span[data-label]:before{content:attr(data-label);display:block;font-weight:500;color:#c4b69e;font-size:10px}
+  .damage-strip{bottom:-3px}
+}
+@media(max-width:600px){
+  .chronicle{padding:18px 14px;--frame-width:13px}
+  .chronicle .honor-face{width:54px;height:54px}
+  .chronicle header{gap:10px}
+  .chronicle h2{font-size:20px;line-height:1.12}
+  .chronicle p{font-size:12px}
+  .path-options{grid-template-columns:1fr;gap:6px;margin-top:12px}
+  #paths [data-branch]{padding:10px;gap:4px;font-size:12px;margin:0}
+  .path-options b{font-size:17px}
+  .path-options .path-stats{padding-bottom:4px}
+  .path-mark{position:absolute;left:26px}
+  .path-mark svg{width:22px;height:22px}
+  .honor-stats span{font-size:10px}
+  #scores .score-row{grid-template-columns:repeat(4,1fr);gap:5px 1px;text-align:center}
+  #scores .score-row .lord{grid-column:1/-1;grid-row:auto}
+  .lord small,.lord b{display:inline;margin-right:6px}
+  .lord .crest,.lord .unknown{width:23px;height:23px}
+  #scores .host h3{padding:7px 6px;font-size:14px}
+  #scores h3 small{font-size:10px}
+  .honors{gap:4px}
+  .honors>div{gap:6px;font-size:10px}
+  .honors b{font-size:14px}
+  .honors .crest,.chronicle .honors .honor-face,#laurels .honor-face{height:30px;width:30px}
+  .battle-history ol{columns:1}
+}
