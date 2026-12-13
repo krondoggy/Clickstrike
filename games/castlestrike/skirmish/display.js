@@ -2,19 +2,21 @@ import { specialPose } from './gestures.js';
 import { paintCast } from './spell-effects.js';
 import { createUnitModel, animateUnit } from '../src/unit-models.js';
 import { miniature } from '../src/figure-view.js';
+import { ease, lerp } from '../src/render-motion.js';
 
 // A separate clock lets players inspect the game rig while the match is paused.
 export function createDisplay(dialog,canvas,buttons,listen){
   let draw,playCue=false;
   const reduce=matchMedia('(prefers-reduced-motion: reduce)');
   let action=reduce.matches?'idle':'attack',angle=-.51,drag=null;
-  let figure,card,request,last=0,elapsed=0,dirty=true;
+  let figure,card,request,last=0,elapsed=0,clock=0,dirty=true;
+  let transition,scale;
   function paint(now){
     if(!dialog.open)return;
     request=requestAnimationFrame(paint);
-    if(!dirty&&(now-last<1000/32||reduce.matches&&action==='idle'))return;
+    if(!dirty&&reduce.matches&&action==='idle')return;
     const dt=last?Math.min(.08,(now-last)/1000):0;
-    last=now;elapsed+=dt;dirty=false;
+    last=now;elapsed+=dt;clock+=dt;dirty=false;
     const {baseScale,type}=figure.userData;
     const flying=type==='flying',riding=type==='mounted',siege=type==='siege';
     const duration=Math.max(.85,Math.min(1.43,card.attackSpeed*.76));
@@ -24,7 +26,7 @@ export function createDisplay(dialog,canvas,buttons,listen){
     animateUnit(figure,{attacks:2,motion:{
       delta:dt,walk:march?1:0,speed:card.speed,death:0,spawn:1,hit:0,
       attack:action==='attack'&&progress<1?progress:Infinity,
-    }},elapsed,reduce.matches&&action==='idle');
+    }},clock,reduce.matches&&action==='idle');
     const special=action==='special',phase=elapsed%2.15-.46;
     if(special){
       specialPose(figure,phase);
@@ -50,7 +52,19 @@ export function createDisplay(dialog,canvas,buttons,listen){
     // On narrow touch screens the taller units can use more of the stage
     // when seen head-on. Keep space for wings throughout the turn.
     const span=flying||type==='spider'?reach:reach*(.78+.22*Math.abs(Math.sin(angle)));
-    draw(figure,pitch,Math.min(canvas.height/framing,width/span)/baseScale*(special?.88:1),canvas.height*baseline);
+    scale=Math.min(canvas.height/framing,width/span)/baseScale*(special?.88:1);
+    if(transition){
+      // Blend articulated poses and framing, keeping drag rotation live.
+      const remaining=1-ease(elapsed/.18);
+      for(const {joint,rotation,position} of transition.joints){
+        joint.quaternion.slerp(rotation,remaining);
+        joint.position.lerp(position,remaining);
+      }
+      figure.position.y=lerp(figure.position.y,transition.y,remaining);
+      scale=lerp(scale,transition.scale,remaining);
+      if(!remaining)transition=null;
+    }
+    draw(figure,pitch,scale,canvas.height*baseline);
     if(special&&phase>=0&&phase<.86){
       const source={x:width*.5,y:canvas.height*.55},d=Math.sin(angle)<0?-1:1;
       const target={x:source.x+d*width*.28,y:source.y+canvas.height*.09};
@@ -61,6 +75,12 @@ export function createDisplay(dialog,canvas,buttons,listen){
 
   }
   function play(mode){
+    transition=scale&&!reduce.matches?{
+      y:figure.position.y,scale,
+      joints:figure.userData.joints.map(joint=>({
+        joint,rotation:joint.quaternion.clone(),position:joint.position.clone(),
+      })),
+    }:null;
     action=mode;elapsed=last=0;dirty=true;
     figure.userData.walkBlend=mode==='march'?1:0;
     for(const b of buttons.children)b.setAttribute('aria-pressed',b.dataset.pose===mode);
@@ -85,6 +105,7 @@ export function createDisplay(dialog,canvas,buttons,listen){
   return (d,team)=>{
     playCue=dialog.open&&action==='special'&&!reduce.matches;
     card=d;figure=createUnitModel(d.model,team);
+    clock=0;scale=null;
     figure.userData.phase=.4;
     angle=figure.userData.type==='mounted'?.839:d.id==='archer'?-.839:.468;
     canvas.parentElement.dataset.type=figure.userData.type;

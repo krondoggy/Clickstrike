@@ -2,7 +2,7 @@ import * as THREE from '../vendor/three.module.js';
 import { geometry } from './unit-models.js';
 import { UNIT_MAP } from './data.js';
 import { COMBAT_STATUSES, activeStatuses } from './combat-status.js';
-import { bridgeHeight } from './render-motion.js';
+import { bridgeHeight, isPreview } from './render-motion.js';
 
 const clamp = n => Math.max(0,Math.min(1,n));
 const colors = { heal:'#9bffac',rally:'#ffd173',root:'#e7c597',stun:'#ffeaa2',poison:'#a1df62',slow:'#91e1ff',armorBreak:'#ffb079',revive:'#92eab3',meteor:'#ffb05f',collapse:'#e2be89',chain:'#c3eaff' };
@@ -143,7 +143,7 @@ export class StatusMarkers {
     for(const mesh of this.layers.values())mesh.count=0;this.shields.count=0;
     this.right.set(1,0,0).applyQuaternion(camera.quaternion);
     for(const object of models.values()){
-      const unit=object.userData.unit;if(!unit||unit.hp<=0||unit.rosterId)continue;
+      const unit=object.userData.unit;if(!unit||unit.hp<=0||isPreview(unit))continue;
       const statuses=activeStatuses(unit).slice(0,quality==='low'?2:3),d=this.dummy;
       statuses.forEach((status,index)=>{
         const mesh=this.layers.get(status.id);if(mesh.count>=mesh.instanceMatrix.count)return;

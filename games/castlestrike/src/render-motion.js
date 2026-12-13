@@ -10,6 +10,8 @@ export const angleBetween = (a, b, t) => a + Math.atan2(Math.sin(b - a), Math.co
 export const bridgeHeight = (x, z) => .28 * (1 - ease((Math.abs(x) - 5.9) / .8)) * (1 - ease((Math.abs(z) - 9) / .5));
 
 const snapshot = unit => ({ ...unit });
+// Deployed troops can retain the roster ID of their formation slot.
+export const isPreview = unit => unit.rosterId === 'plan' || unit.id?.startsWith('preview:');
 const heading = unit => Number.isFinite(unit.heading) ? unit.heading : unit.team === 'player' ? Math.PI / 2 : -Math.PI / 2;
 const contactHeight = unit => unit?.flying || UNIT_MAP[unit?.unitId]?.role === 'flying' ? 5.5 : 1.5;
 
@@ -33,7 +35,7 @@ export class BattleMotion {
       seen.add(source.id);
       let record = this.units.get(source.id);
       if (!record || record.current.unitId !== source.unitId || record.deathAt !== null) {
-        record = { previous: snapshot(source), current: snapshot(source), previousTick: tick, tick, attackAt: -Infinity, hitAt: -Infinity, bornAt: reset || source.rosterId ? -Infinity : this.authoritative ? tick : this.time, deathAt: null };
+        record = { previous: snapshot(source), current: snapshot(source), previousTick: tick, tick, attackAt: -Infinity, hitAt: -Infinity, bornAt: reset || isPreview(source) ? -Infinity : this.authoritative ? tick : this.time, deathAt: null };
         this.units.set(source.id, record);
       } else if (tick > record.tick + 1e-6 || preparation) {
         if ((source.attacks || 0) > (record.current.attacks || 0)) record.attackAt = tick - SIMULATION_STEP;
@@ -45,7 +47,7 @@ export class BattleMotion {
     }
     for (const [id, record] of this.units) {
       if (seen.has(id)) continue;
-      if (record.current.rosterId || preparation || reset) { this.units.delete(id); continue; }
+      if (isPreview(record.current) || preparation || reset) { this.units.delete(id); continue; }
       if (record.deathAt === null) record.deathAt = this.authoritative ? tick : tick - SIMULATION_STEP;
       if (this.time - record.deathAt >= .85) { this.units.delete(id); continue; }
       const dead = this.time + 1e-8 >= record.deathAt;
@@ -103,6 +105,16 @@ export class BattleMotion {
     const a = record.previous, b = record.current;
     const teleported = Math.hypot(b.x - a.x, b.z - a.z) > Math.max(3, (b.speed || 3) * Math.max(span, .1) * 3);
     const blend = teleported ? 1 : alpha;
+    const x=lerp(a.x,b.x,blend), z=lerp(a.z,b.z,blend);
+    const distance=teleported || !delta || record.x===undefined ? 0 : Math.hypot(x-record.x,z-record.z);
+    record.x=x; record.z=z;
+    // Dampen abrupt path corrections on the shortest arc. The remaining
+    // yaw gives the head a lead and banks the body into the turn.
+    const aim=angleBetween(heading(a),heading(b),blend);
+    if (teleported || preparation || record.facing===undefined) record.facing=aim;
+    const response=b.action==='attack'?22:12;
+    record.facing=angleBetween(record.facing,aim,1-Math.exp(-response*delta));
+    const turn=Math.sin(aim-record.facing);
     const attackDuration = Math.max(.4, Math.min(.72, (b.attackSpeed || 1.2) * .65));
     const discrete = this.authoritative && this.time + 1e-8 < record.tick ? a : source;
     const pose = this.time + 1e-8 < record.tick ? (b.attackPose || a.attackPose) : b.attackPose;
@@ -122,9 +134,9 @@ export class BattleMotion {
       slowTime: discrete.slowTime, stunTime: discrete.stunTime, rootTime: discrete.rootTime,
       hasteTime: discrete.hasteTime, rallyTime: discrete.rallyTime, armorBreakTime: discrete.armorBreakTime,
       armorBreak: discrete.armorBreak,
-      x: lerp(a.x, b.x, blend), z: lerp(a.z, b.z, blend), heading: angleBetween(heading(a), heading(b), blend),
+      x, z, heading:record.facing,
       motion: {
-        delta, walk: this.ended ? 0 : lerp(a.action === 'walk' ? 1 : 0, b.action === 'walk' ? 1 : 0, alpha),
+        delta, distance, turn, walk: this.ended ? 0 : lerp(a.action === 'walk' ? 1 : 0, b.action === 'walk' ? 1 : 0, alpha),
         speed: span > 1e-6 && !teleported ? Math.hypot(b.x - a.x, b.z - a.z) / span : b.speed || 2,
         attack,
         hit: Math.max(0, 1 - Math.max(0, this.time - record.hitAt) / .24) * (this.time >= record.hitAt ? 1 : 0),
@@ -135,11 +147,14 @@ export class BattleMotion {
   }
 }
 
-// Continuous pose curve with a deliberate windup, quick strike and long recovery.
+// The grip reaches full extension at .44. The torso starts driving earlier,
+// and a separate follow-through carries the mass past contact before settling.
 export function attackPose(progress) {
-  if (!Number.isFinite(progress) || progress < 0 || progress >= 1) return { windup: 0, strike: 0, strength: 0 };
-  if (progress < .26) { const windup = ease(progress / .26); return { windup, strike: 0, strength: windup }; }
-  if (progress < .44) { const strike = ease((progress - .26) / .18); return { windup: 1 - strike, strike, strength: 1 }; }
-  const strike = 1 - ease((progress - .44) / .56);
-  return { windup: 0, strike, strength: strike };
+  if (!(progress>0 && progress<1)) return { windup:0, strike:0, strength:0, drive:0, follow:0 };
+  const release=ease((progress-.24)/.2);
+  const windup=ease(progress/.24)*(1-release);
+  const strike=release*(1-ease((progress-.44)/.56));
+  const drive=ease((progress-.18)/.24)*(1-ease((progress-.44)/.46));
+  const follow=ease((progress-.44)/.13)*(1-ease((progress-.57)/.36));
+  return { windup, strike, strength:windup+strike, drive, follow };
 }

@@ -252,7 +252,10 @@ function infantry(id,add,c) {
     const boot=heavy?.506:.391;
     put(leg,'armor',boneguard?bone:plate,0,-.209,.021,boneguard?.176:boot,.545,boot*.96);
     put(shin,'armor',boneguard?bone:'#503034',0,-.181,-.024,boot*.91,.476,boot*.906);
-    put(shin,'armor',plate,0,-.356,.069,boot*1.109,.289,boot*1.652);
+    // Riders keep their feet in the stirrups. Walkers articulate the ankle
+    // separately so the sole can stay flat while the knee bends.
+    const foot=mounted?shin:add('boot'+s,'shin'+s,0,-.356,.069);
+    put(foot,'armor',plate,0,mounted?-.356:0,mounted?.069:0,boot*1.109,.289,boot*1.652);
     put(shin,'armor',trim,0,-.087,0,boot*1.065,.101,boot*1.1);
   }
   if(id==='archer'){

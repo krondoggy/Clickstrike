@@ -9,6 +9,7 @@ import { paintRoad, fortifications } from './kingdom.js';
 import { Contacts } from './contacts.js';
 import { Aftermath } from './aftermath.js';
 import { Battlefield } from '../src/battlefield.js';
+import { ease, lerp } from '../src/render-motion.js';
 import { part, bakedMesh } from '../src/unit-models.js';
 import { COLORS, MINES, CAMPS, KEEP_X, FILE_SPACING, ROW_SPACING, previewPosition, covered } from './lineup.js';
 
@@ -180,10 +181,13 @@ export class WarField extends Battlefield {
   _updateCamera(){
     if(!this.camera)return;
     this._clearHover();
-    const close=!this.editing&&!this.overview&&this.width<100;
-    this.camera.position.set(this.center.x,close?63:74,this.center.z+(close?74:63));
+    this.tilt=this.cameraTarget?.tilt??this.cameraTilt(this.width);
+    this.camera.position.set(this.center.x,74-this.tilt*11,this.center.z+63+this.tilt*11);
     this.camera.lookAt(this.center.x,0,this.center.z);this.camera.updateMatrixWorld();
     this.barRight.set(1,0,0);
+  }
+  cameraTilt(width){
+    return this.editing||this.overview?0:1-ease((width-78)/42);
   }
   project(x,z,y=0){
     if(this.fallback){
@@ -215,13 +219,14 @@ export class WarField extends Battlefield {
   follow(s){
     this.view(false,false,false);
     this.following=true;
+    this.followX=null;
     this.track(s,1);
   }
   track(s,dt){
     // Stay with the front rather than jumping back to the keep on each wave.
     let front=null,foe=null;
     for(const unit of s.units){
-      if(unit.hp<=0)continue;
+      if(unit.hp<=0||unit.rosterId==='plan')continue;
       if(unit.team==='player'){
         if(!front||front.x<unit.x)front=unit;
       }else if(!foe||foe.x>unit.x)foe=unit;
@@ -229,20 +234,22 @@ export class WarField extends Battlefield {
     const lead=front||foe;
     if(!lead)return;
     // Frame both front lines on contact and retain the rear ranks on a march.
-    const gapToFoe=front&&foe?foe.x-front.x:Infinity;
-    const x=gapToFoe<20&&gapToFoe>-16?(front.x+foe.x)/2:
-      lead.x+(front?1:-1)*Math.min(3,this.width*.085);
+    let x=lead.x+(front?1:-1)*Math.min(3,this.width*.085);
+    if(front&&foe){
+      const gap=foe.x-front.x;
+      const contact=ease((26-gap)/16)*ease((gap+18)/12);
+      x=lerp(x,(front.x+foe.x)/2,contact);
+    }
+    // Filter leader changes before moving the camera. A single casualty
+    // shouldn't whip the view back to a different wave.
+    this.followX=lerp(this.followX??x,x,this.reducedMotion?1:1-Math.exp(-10*dt));
     if(this.cameraTarget){
-      this.cameraTarget.x=x;
-      // A moving target may never reach the stationary fly-to tolerance.
-      // Hand off to steady tracking once zoom and elevation have settled.
-      if(Math.abs(this.width-this.cameraTarget.width)+Math.abs(this.center.z)<.08 &&
-        Math.abs(x-this.center.x)<1)this.fly(1);
+      this.cameraTarget.x=this.followX;
       return;
     }
-    const gap=x-this.center.x;
+    const gap=this.followX-this.center.x;
     if(this.reducedMotion && Math.abs(gap)<this.width*.3)return;
-    const step=this.reducedMotion?1:1-Math.exp(-5*dt);
+    const step=this.reducedMotion?1:1-Math.exp(-9*dt);
     this.center.x+=gap*step;
     this._updateCamera();
   }
@@ -252,10 +259,15 @@ export class WarField extends Battlefield {
   }
   fly(dt){
     const target=this.cameraTarget;if(!target)return;
-    const k=dt>=1?1:1-Math.exp(-13*dt);
-    const near=Math.abs(this.width-target.width)+Math.abs(this.center.x-target.x)+Math.abs(this.center.z-target.z)<.08;
-    if(near||k===1){this.center.set(target.x,0,target.z);this.width=target.width;this.cameraTarget=null;}
-    else{this.center.x+=(target.x-this.center.x)*k;this.center.z+=(target.z-this.center.z)*k;this.width+=(target.width-this.width)*k;}
+    // Interpolate from a fixed start even when the destination keeps moving.
+    // Easing the zoom and pitch together also avoids a cut at width 100.
+    const start=target.start??={x:this.center.x,z:this.center.z,width:this.width,tilt:this.tilt??0,elapsed:0};
+    start.elapsed+=dt;
+    const k=this.reducedMotion?1:ease(start.elapsed/.52);
+    this.center.set(lerp(start.x,target.x,k),0,lerp(start.z,target.z,k));
+    this.width=lerp(start.width,target.width,k);
+    target.tilt=lerp(start.tilt,this.cameraTilt(target.width),k);
+    if(k===1)this.cameraTarget=null;
     if(this.fallback)return;
     const h=this.width*this.viewHeight/this.viewWidth;
     Object.assign(this.camera,{left:-this.width/2,right:this.width/2,top:h/2,bottom:-h/2});
@@ -336,6 +348,10 @@ export class WarField extends Battlefield {
     }
   }
   onFrame(frame){
+    if(frame.reset)this.dust.length=0;
+    // Track interpolated fighters on the same frame as their rings and bars.
+    if(this.following)this.track(frame,this.viewDelta);
+    this.fly(this.viewDelta);
     const cues=this.contacts.read(frame,frame.time,this.audioEvents);
     this.audioEvents=[];
     this.cues=cues.sounds;
@@ -400,17 +416,25 @@ export class WarField extends Battlefield {
       if(keep>=2)this.glow(works.armory.x,camp.z+works.armory.z+2.4,1.52,'#ff7414',scale*1.8,.55+.13*Math.sin(t*9));
       if(keep>=3)this.glow(works.academy.x,camp.z+works.academy.z,5,'#68afff',scale*2,.45+.18*Math.sin(t*3));
     }
-    if(dt>0)for(const u of s.units){
-      if(u.action==='walk'&&Math.random()<dt*(u.speed>3?2:.55)&&this.dust.length<96){
-        this.dust.push({x:u.x,z:u.z,born:t});
-      }
+    // A light puff at toe-off, using the articulated foot after rendering.
+    // Keep it at the contact point as the formation moves on.
+    if(this.reducedMotion)this.dust.length=0;
+    if(dt>0&&scale>7)for(const u of s.units){
+      if(this.dust.length>=96)break;
+      if(u.hp<=0||Math.abs(u.x-this.center.x)>this.width*.55)continue;
+      const data=this.units.get(u.id)?.userData;
+      const foot=data?.pushOff?.matrixWorld.elements;
+      if(!foot)continue;
+      this.dust.push({x:foot[12],y:foot[13],z:foot[14],born:this.time,
+        size:((data.heavy||data.limbs.horse) ? .52 : .36)*(.9+.2*noise(t+u.z))});
     }
-    this.dust=this.dust.filter(e=>t-e.born<.55);
+    this.dust=this.dust.filter(e=>this.time-e.born<.43);
     for(const e of this.dust){
-      const progress=(t-e.born)/.55;
-      const pt=this.project(e.x,e.z,.13+progress*.32);
-      c.fillStyle='#e7c68c';c.globalAlpha=(1-progress)*.19;
-      c.beginPath();c.arc(pt.x,pt.y,(progress+.3)*scale*.43,0,Math.PI*2);c.fill();
+      const progress=(this.time-e.born)/.43;
+      const pt=this.project(e.x,e.z,e.y+progress*.25);
+      c.fillStyle='#e7c68c';c.globalAlpha=ease(progress/.13)*(1-progress)**2*.21;
+      const radius=(progress+.35)*scale*e.size;
+      c.beginPath();c.ellipse(pt.x,pt.y,radius,radius*.68,0,0,Math.PI*2);c.fill();
     }
     c.restore();
   }
@@ -421,8 +445,7 @@ export class WarField extends Battlefield {
     this.audioEvents=events;
     const delta=s.paused||this.reducedMotion?0:dt;
     this.clock+=delta;
-    if(this.following)this.track(s,dt);
-    this.fly(dt);
+    this.viewDelta=dt;
     // Keep the camera and the formation overlay in sync during a view change.
     this.seal?.(s.control,this.clock);
     this.bases?.forEach((draw,i)=>{

@@ -37,7 +37,8 @@ export function addMount(id,add,{plate,cloth,trim,glow}){
     put(thigh,'armor',fur,0,-.163,.024,.36,.75,.437);
     const shin=add('hock'+key,'hoof'+key,0,-.448,.066);
     put(shin,'taper',fur,0,-.209,-.052,.247,.561,.302,.26);
-    put(shin,'armor',plate,0,-.436,.014,.366,.292,wolf?.551:.405);
+    const foot=add('foot'+key,'hock'+key,0,-.436,.014);
+    put(foot,'armor',plate,0,0,0,.366,.292,wolf?.551:.405);
     put(shin,'armor',trim,0,-.351,.014,.38,.108,.42);
   }
 }

@@ -6,10 +6,18 @@ const ease=v=>{v=min(1,max(0,v));return v*v*(3-2*v);};
 export function specialPose(model,t){
   if(t<-.4||t>.64)return;
   const {limbs:l,model:id}=model.userData;
-  const w=ease((t+.4)/.29)*(1-ease((t+.11)/.14)); // gather
-  const k=ease((t+.11)/.14)*(1-ease((t-.07)/.49)); // contact and recoil
-  const a=sin(PI*(t+.4)/1.04),spin=ease((t+.22)/.56);
+  const release=ease((t+.16)/.16);
+  const w=ease((t+.4)/.24)*(1-release);
+  const k=release*(1-ease((t-.04)/.52));
+  const a=sin(PI*(t+.4)/1.04)**2,spin=ease((t+.22)/.56);
   const b=l.body||l.horse;
+  // The glow and cloth outlast the drive, then fade into the underlying pose.
+  if(l.spark){
+    const glow=a+.82*w+k;
+    l.spark.visible=l.spark.visible||glow>.001;
+    l.spark.scale.setScalar(max(l.spark.scale.x,glow));
+  }
+  if(l.cape)l.cape.rotation.x+=.28*ease((t+.04)/.2)*(1-ease((t-.16)/.48));
   const d=EXPANSION[id];
   if(d){
     const power=d.hero?1.38:1, swing=(d.index%5-2)*.14, lift=.18+.016*d.index;
@@ -35,7 +43,6 @@ export function specialPose(model,t){
     }
     return;
   }
-  if(l.spark){l.spark.visible=true;l.spark.scale.setScalar(1+w*.8+k);}
   switch(id){
     case 'footman': // Brace, then lead with the shield shoulder.
       b.rotation.y+=.63*w-.9*k;b.position.z+=k*.51;
@@ -81,7 +88,9 @@ export function specialPose(model,t){
       b.rotation.x+=.67*k-.34*w;b.position.y+=.18*w-.31*k;break;
     case 'demolisher':
       l.weapon.rotation.x+=2.24*k-.53*w;b.rotation.x+=.18*k;
-      b.position.z-=.36*k;l.ammo.visible=t<0;break;
+      b.position.z-=.36*k;
+      if(t>=0){l.ammo.visible=l.ammo.visible&&t>.42;l.ammo.scale.multiplyScalar(ease((t-.42)/.21));}
+      break;
     case 'tauren':
       b.position.y+=.47*w-.37*k;l.legL.rotation.x-=.94*w;
       l.armL.rotation.z-=.71*w;l.armR.rotation.x-=1.43*w;b.rotation.x+=.63*k;break;

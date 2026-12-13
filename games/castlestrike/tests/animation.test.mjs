@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BattleMotion, attackPose, angleBetween } from '../src/render-motion.js';
 import { createUnitModel, animateUnit } from '../src/unit-models.js';
-import { UNITS } from '../src/data.js';
+import { UNIT_MAP } from '../src/data.js';
+import { WarField } from '../skirmish/theatre.js';
 
 const makeUnit = (extra = {}) => ({ id: 'u1', unitId: 'footman', team: 'player', x: 0, z: 0, hp: 390, maxHp: 390, action: 'walk', speed: 3, attackSpeed: 1.2, attacks: 0, heading: Math.PI / 2, ...extra });
 const makeState = () => ({ status: 'playing', time: 0, accumulator: 0, paused: false, units: [makeUnit()], effects: [] });
@@ -149,7 +150,7 @@ test('new matches, save restores, backward time and large scripted advances rese
 });
 
 test('every unit model produces finite articulated walk, attack, idle and death poses', () => {
-  for (const spec of UNITS) {
+  for (const spec of Object.values(UNIT_MAP)) {
     const object = createUnitModel(spec.model);
     for (const progress of [Infinity, 0, .15, .3, .44, .8, 1]) {
       for (const death of [0, .3, 1]) {
@@ -157,6 +158,97 @@ test('every unit model produces finite articulated walk, attack, idle and death 
         object.traverse(part => assert.ok([...part.position, part.rotation.x, part.rotation.y, part.rotation.z, ...part.scale].every(Number.isFinite), `${spec.id} has a valid pose`));
       }
     }
+  }
+});
+
+test('a planted foot stays level and fixed in the world at different marching speeds', () => {
+  for (const id of ['footman','tauren','ghoul','knight','nightcat']) {
+    const root=createUnitModel(id),data=root.userData;
+    data.phase=0;
+    const foot=data.limbs.bootL||data.limbs.footLB;
+    let plant,raised=false,pushed=false;
+    for (let frame=0;frame<50;frame++) {
+      const distance=frame===0?0:frame<10?.016:.035;
+      root.position.z+=distance;
+      animateUnit(root,{motion:{distance,delta:1/60,walk:1,speed:2,attack:Infinity,death:0,spawn:1,hit:0}},frame/60);
+      root.updateMatrixWorld(true);
+      const matrix=foot.matrixWorld.elements;
+      if(data.pushOff===foot){
+        assert.ok(!pushed,id+' emits only one puff per push-off');
+        pushed=true;
+      }
+      if (data.stridePhase<Math.PI) {
+        plant??=matrix[14];
+        assert.ok(Math.abs(matrix[14]-plant)<1e-6,id+' stance does not slide');
+        assert.ok(Math.abs(matrix[13]/data.baseScale-.145)<1e-6,id+' touches the ground');
+        assert.ok(Math.abs(matrix[5]/data.baseScale-1)<1e-6,id+' sole stays flat');
+      } else if(matrix[13]/data.baseScale>.29)raised=true;
+    }
+    assert.ok(raised,id+' lifts the returning foot');
+    assert.ok(pushed,id+' signals the end of stance');
+  }
+});
+
+test('turning eases through the wrap, pauses in place and skips teleports',()=>{
+  const state=makeState(),motion=new BattleMotion(),unit=state.units[0];
+  unit.heading=Math.PI-.4;
+  sample(motion,state);
+  state.time=.1; state.accumulator=.05; unit.heading=-Math.PI+.4; unit.x=.3;
+  const midway=sample(motion,state).units[0];
+  assert.ok(midway.heading>Math.PI-.4&&midway.heading<Math.PI);
+  assert.ok(midway.motion.turn>0);
+  assert.ok(Math.abs(midway.motion.distance-.15)<1e-7);
+  state.paused=true;
+  const paused=sample(motion,state).units[0];
+  assert.equal(paused.heading,midway.heading);
+  assert.equal(paused.motion.distance,0);
+  state.paused=false;state.time=.2;unit.x=77;unit.heading=0;
+  const jumped=sample(motion,state).units[0];
+  assert.equal(jumped.motion.distance,0);
+  assert.equal(jumped.heading,0);
+});
+
+test('deployed roster troops finish falling when their formation previews disappear',()=>{
+  const state=makeState(),motion=new BattleMotion();
+  state.units=[makeUnit({rosterId:'r1'}),makeUnit({rosterId:'r1',id:'preview:player:r1'}),makeUnit({rosterId:'plan',id:'plan-0-1'})];
+  sample(motion,state);
+  state.units=[];state.time=.2;
+  const frame=sample(motion,state);
+  assert.deepEqual(frame.units.map(u=>u.id),['u1']);
+  assert.equal(frame.units[0].action,'dead');
+});
+
+test('tracking follows the approaching front continuously and ignores camp previews',()=>{
+  const field=Object.assign(Object.create(WarField.prototype),{
+    width:40,center:{x:0},fallback:true,following:true,
+  });
+  const state={units:[makeUnit({x:100,rosterId:'plan'}),makeUnit({x:0}),makeUnit({x:20.01,team:'enemy'})]};
+  field.track(state,1);
+  const before=field.center.x;
+  state.units[2].x=19.99;
+  field.track(state,1);
+  assert.ok(before>3 && before<10);
+  assert.ok(Math.abs(field.center.x-before)<.03);
+  state.units.splice(1,1);state.units[1].x=90;
+  const previous=field.center.x;
+  field.track(state,1/60);
+  assert.ok(field.center.x-previous<2,'losing the front rank eases into a pan');
+});
+
+test('the camera eases into its flight and settles on a moving destination at different frame rates',()=>{
+  for(const fps of [25,60,120]){
+    const field=Object.assign(Object.create(WarField.prototype),{
+      width:260,center:{x:-99,z:0,set(x,y,z){this.x=x;this.z=z;}},
+      fallback:true,cameraTarget:{x:0,z:0,width:40},
+    });
+    for(let i=1;i<=Math.ceil(fps*.52);i++){
+      field.cameraTarget.x=2*i/fps;
+      field.fly(1/fps);
+      if(i===1)assert.ok(field.center.x<-97);
+    }
+    assert.equal(field.cameraTarget,null);
+    assert.equal(field.width,40);
+    assert.ok(Math.abs(field.center.x-2*Math.ceil(fps*.52)/fps)<1e-6);
   }
 });
 

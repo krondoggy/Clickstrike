@@ -3,7 +3,7 @@ import * as THREE from '../vendor/three.module.js';
 import { UNIT_MAP, SPELLS } from './data.js';
 import { createUnitModel, animateUnit, geometry } from './unit-models.js';
 import { createWorld, makeCastle, animateFlags } from './world-model.js';
-import { BattleMotion, ease, bridgeHeight } from './render-motion.js';
+import { BattleMotion, ease, bridgeHeight, isPreview } from './render-motion.js';
 import { createCombatEffect, updateCombatEffect, disposeCombatEffect, StatusMarkers, drawFallbackStatuses, effectKind } from './combat-effects.js';
 
 const UNIT = new Map(Object.entries(UNIT_MAP));
@@ -372,7 +372,7 @@ export class Battlefield {
       this.teamRings.setMatrixAt(rings, d.matrix); this.teamRings.setColorAt(rings, this.color.set(TEAM[unit.team] || TEAM.player));
       d.position.y -= .01; d.scale.setScalar(object.userData.type === 'flying' ? 1.55 : 1.0); d.updateMatrix(); this.blobs.setMatrixAt(rings, d.matrix); rings++;
       const selected = this.selected === unit.id;
-      if (!unit.rosterId || selected || this.mode === 'formation') {
+      if (!isPreview(unit) || selected || this.mode === 'formation') {
         this._bar(bars++, unit.x, object.position.y + object.userData.height + .25, unit.z, unit.hero ? 1.65 : 1.2, clamp(unit.hp / unit.maxHp, 0, 1), unit.team);
       }
     }
