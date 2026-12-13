@@ -15,7 +15,11 @@
       <div class="side" id="player"></div>
       <div class="time">
         <button class="icon" id="pause" aria-label="Pause" title="Pause (Space)" data-icon="pause"></button>
-        <button id="score-toggle" title="Scoreboard (Tab)" aria-label="Open scoreboard" aria-haspopup="dialog"><strong id="clock">00:00</strong><small id="clock-label">Scores</small></button>
+        <button id="score-toggle" title="Scoreboard (Tab)" aria-label="Open scoreboard" aria-describedby="wave-seal next-clock" aria-haspopup="dialog">
+          <span id="wave-seal"><small>Wave</small><b id="wave-number">1</b></span>
+          <span id="next-clock" role="timer"><small id="clock-label">Starts in</small><strong id="clock">00:35</strong></span>
+          <span id="match-clock"><small>Scores</small><span id="elapsed">00:00</span></span>
+        </button>
         <button class="icon" id="speed" title="Change speed" aria-label="Change speed">1×</button>
       </div>
       <div class="side" id="enemy"></div>

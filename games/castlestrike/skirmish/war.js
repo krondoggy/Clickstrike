@@ -382,7 +382,7 @@ function pickCard(id,toggle=true){
   if(!me().includes(null)){notify('Formation full. Select a troop to move, promote or dismiss.');return;}
   if(s.gold<price(id)){notify('Need '+(price(id)-s.gold)+' more gold for '+u.name+'.');audio.play('deny');return;}
   if(spendableGold(s.muster.leaders[0])<price(id)){
-    base.openKeep('You have '+PEASANT_COST+' gold set aside for your first peasant.');return;
+    base.openKeep('You have '+PEASANT_COST+' gold set aside for your first peasant.',false);return;
   }
   if(frontier&&s.muster.leaders[0].lumber<lumberPrice(id)){
     notify('Need '+(lumberPrice(id)-s.muster.leaders[0].lumber)+' more lumber for '+u.name+'.');audio.play('deny');return;
@@ -724,8 +724,15 @@ function updateHud(){
   const payment=frontier?leaders[0].delivery?.tick:Math.floor(m.tick/100);
   if(payment!==paid){paid=payment;audio.play('pay');}
   const first=opening(s),eta=Math.ceil(timeToWave(s));
-  changeText('clock',clock(first?eta:s.time));changeText('speed',s.speed+'×');
-  changeText('clock-label',first?'First wave':'Scores');
+  // The seal counts launched waves. While preparing, it previews wave one.
+  changeText('wave-number',s.wave||1);
+  changeText('clock-label',finished?'Final':prep?'Formation':s.paused?'Paused':first?'Starts in':'Next in');
+  changeText('clock',prep?'Ready':finished?clock(s.time):clock(eta));
+  changeText('elapsed',clock(s.time));
+  changeText('speed',s.speed+'×');
+  const urgent=!prep&&!s.paused&&!finished&&eta<=10;
+  $('score-toggle').classList.toggle('urgent',urgent);
+  $('keep-wave').classList.toggle('urgent',urgent);
   $('arena').classList.toggle('opening',first);
   $('break').hidden=!s.paused||field.editing;
   $('pause').disabled=prep||first||finished;
@@ -802,7 +809,7 @@ function updateHud(){
   $('crossing').querySelector('.track').hidden=prep;
   const crossing=contested?'Bridge contested':owner>0?'Allies +4 gold':owner<0?'Enemy +4 gold':
     pressure>0?'Allies capturing':pressure<0?'Enemy capturing':'Bridge neutral';
-  changeText('owner',first?'First wave in '+eta+'s':prep?'3 vs 3  ·  King’s Crossing':'Wave '+s.wave+' · '+crossing);
+  changeText('owner',first||prep?'3 vs 3  ·  King’s Crossing':crossing);
   $('influence').style.cssText='background:'+(contested?'#e1bc75':s.control>0?'#6acbfa':'#f48265')+';left:'+(50+Math.min(s.control,0)*50)+'%;width:'+Math.abs(s.control)*50+'%';
   formation(s);layout();radar(s,field,owner);
   if(scores.open)refreshScores();

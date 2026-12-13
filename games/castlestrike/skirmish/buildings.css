@@ -7,7 +7,7 @@ body dialog.building[id]{
 body dialog.building[open]{display:flex;flex-direction:column}
 body dialog.building[id]::backdrop{background:#05061065;backdrop-filter:none}
 body #keep-panel.building{width:min(510px,96vw)}
-body.frontier #keep-panel.building{width:min(861px,96vw)}
+body.frontier #keep-panel.building{width:min(680px,96vw)}
 .building .building-content{min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:13px var(--pad)}
 .building .banner{
   display:flex;align-items:center;gap:14px;padding:11px var(--pad);flex:none;
@@ -45,12 +45,10 @@ body dialog.building[id] .banner .close{width:35px;height:35px;font-size:24px}
   margin:0;height:31px;text-shadow:var(--chisel)
 }
 .building .rule-title:after{content:'';flex:1;height:1px;background:linear-gradient(90deg,#b38e51,#b38e5122)}
-#staff{font:650 13px Inter;color:#ffefc7}
-body #keep-panel #refund-worker{width:auto;order:1;min-height:27px;padding:2px 8px;font-size:11px;margin:0;color:#fbe5ae}
 #keep-layout{display:grid;gap:20px}
-.frontier #keep-layout{grid-template-columns:1fr 1fr}
+.frontier #keep-layout{grid-template-columns:minmax(0,1fr)}
 #keep-panel #keep-note{margin:0 0 8px;color:#ffe2a0}
-#keep-panel #keep-levels section,.work-site,#smithy .tech,#smithy #skill-detail{
+#keep-panel #keep-levels section,#smithy .tech,#smithy #skill-detail{
   border:1px solid #8b6b42;border-radius:1px;box-shadow:0 0 0 1px #0b0806,inset 0 0 0 2px #0b0d1388,0 2px 5px #03020777;
   background:linear-gradient(110deg,#26313a99,#0c0c13db),var(--slate);padding:12px;margin-top:var(--gap)
 }
@@ -78,44 +76,14 @@ body #keep-panel #refund-worker{width:auto;order:1;min-height:27px;padding:2px 8
 body #keep-panel #upgrade-keep{min-height:44px;margin:var(--gap) 0 0;font-size:15px;letter-spacing:.03em;flex-wrap:wrap;gap:3px 12px}
 body #keep-panel #upgrade-keep small{font:600 12px Inter;color:#ffc79f;text-transform:none;letter-spacing:0}
 body #keep-panel #upgrade-keep:disabled{color:#e4dac7;border-color:#706049;filter:none;background:linear-gradient(#312e29aa,#181818),var(--slate)}
-.work-site{--yield:#ffda79}
-[data-resource=lumber]{--yield:#bbeb99}
-.work-head{display:flex;align-items:center;gap:11px}
-.site-art{
-  display:block;width:56px;height:56px;flex:none;border:1px solid #dbb770;box-shadow:0 0 0 2px #0f0a09;
-  background:var(--seals) 50% 100% / 300% 300% no-repeat
-}
-[data-resource=lumber] .site-art{background:url(../assets/ui/gate-realms.webp) 87.5% 50% / 306% 306% no-repeat}
-.route{flex:1;color:var(--yield)}
-.route b{font:750 16px var(--serif);text-shadow:var(--chisel)}
-.route small{display:block;font:550 12px/1.46 Inter;color:#f7ecda}
-.route .due{color:var(--yield);font-variant-numeric:tabular-nums}
-.ranks{display:inline-flex;gap:5px;vertical-align:2px;margin-left:8px}
-.ranks i{height:7px;width:7px;background:#0c1018;border:1px solid #a59979;transform:rotate(45deg)}
-.ranks .lit{background:var(--yield);box-shadow:0 0 5px var(--yield);border-color:#fff5c7}
-.staffing{display:flex;align-items:center;background:#09090c;border:1px solid #634d35}
-.staffing strong{font:700 18px Inter;text-align:center;min-width:31px;color:#fff1d3}
-body #keep-panel #crew .staffing button{margin:0;width:32px;min-height:32px;font:700 18px Inter;color:var(--gilt);padding:0}
-.work-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px;position:relative}
-.work-actions:before{
-  content:'';position:absolute;top:-8px;left:0;right:0;height:2px;
-  background:linear-gradient(to right,var(--yield) var(--progress,0%),#080806 var(--progress,0%))
-}
-body #keep-panel #crew .work-actions button{
-  margin:0;min-height:47px;display:flex;flex-direction:column;align-items:center;justify-content:center;
-  font:700 13px Inter;gap:2px;padding:3px
-}
-body #keep-panel #crew [data-hire]:enabled,body #keep-panel #keep-levels [data-open],body #smithy #tech button:enabled,body #smithy #train-skill:enabled,
-body #keep-panel #crew [data-industry]:enabled{
+body #keep-panel #keep-levels [data-open],body #smithy #tech button:enabled,body #smithy #train-skill:enabled{
   background:none;border:0;border-image:var(--lapis);border-radius:0;box-shadow:none;color:#fff2cc;text-shadow:var(--chisel)
 }
-body #keep-panel #crew [data-industry]:enabled{border-image:var(--oak)}
 body #keep-panel #crew button:disabled,body #smithy #tech button:disabled,body #smithy #train-skill:disabled{
   filter:none;color:#b9b2a6;border:1px solid #554939;background:#14151ac7;box-shadow:inset 0 1px 5px #0006
 }
 body #keep-panel #crew button:disabled .price{opacity:.88}
 body #keep-panel #crew button .price .short{color:#ffa68e}
-#keep-panel #crew-note{margin:9px 0 0;color:#e0d5be;font-size:12px}
 #forecast{border:1px solid #87663c;justify-content:space-between;gap:7px}
 #forecast>span:first-child{font:700 15px var(--serif)}
 #forecast #march-eta{margin-left:6px;color:#ffefc6;font:650 13px Inter}
@@ -222,14 +190,12 @@ body #smithy #tech button small{font:600 12px Inter}
 @media(max-width:835px){
   body dialog.building[id]{--pad:11px;--gap:8px}
   #keep-layout{gap:13px}
-  .work-head{gap:8px}
-  .site-art{width:48px;height:48px}
-  #keep-panel #keep-levels section,.work-site{padding:9px}
+  #keep-panel #keep-levels section{padding:9px}
   #keep-panel .unlocks{gap:5px 9px}
   #keep-panel .unlocks span{font-size:10px}
 }
 @media(max-width:745px){
-  body.frontier #keep-panel.building,body #smithy.building:has(#skill-shop:not([hidden])){width:min(525px,96vw)}
+  body #smithy.building:has(#skill-shop:not([hidden])){width:min(525px,96vw)}
   .frontier #keep-layout,#smithy #skill-shop{grid-template-columns:minmax(0,1fr);gap:7px}
   #smithy #skill-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
   #smithy #skill-grid button{gap:4px;padding:3px}
@@ -258,8 +224,6 @@ body #smithy #tech button small{font:600 12px Inter}
   .building :is(.gold-stock,.wood-stock) b{font-size:14px}
   .building :is(.gold-stock,.wood-stock) small{font-size:11px}
   .building :is(#keep-wave,#forge-wave){font-size:11px}
-  .building #keep-wave:not(:empty){text-align:center;width:100%;padding-top:3px;border-top:1px solid #b8934559}
-  .building .forge-wallet:has(#keep-wave) {justify-content:space-around}
   #smithy #forge-tabs{margin-top:8px;gap:4px}
   #smithy #forge-tabs button{font-size:12px;padding:2px;min-height:34px}
   #smithy #army-shop>p{font-size:12px;margin-bottom:7px}
@@ -272,20 +236,10 @@ body #smithy #tech button small{font:600 12px Inter}
   #smithy #skill-unit{font-size:10px}
   #smithy #skill-grid span{overflow-wrap:anywhere}
   #smithy>form{padding-bottom:7px}
-  .work-head{gap:8px}
-  .route b{font-size:14px}
-  .route small{font-size:11px;line-height:1.32}
-  .ranks{gap:4px;margin-left:5px}
-  .ranks i{height:6px;width:6px}
-  .site-art{width:44px;height:44px}
-  .work-actions{margin-top:10px}
-  .work-actions:before{top:-6px}
-  body #keep-panel #crew .work-actions button{font-size:12px;min-height:42px;gap:1px}
-  #keep-panel #crew-note{margin-top:6px;font-size:11px}
   #keep-panel #keep-levels p{font-size:11px;margin:3px 0 4px}
   #keep-panel #keep-levels header{font-size:15px}
   #keep-panel #keep-levels header>span{font-size:11px}
-  #keep-panel #keep-levels section,.work-site{padding:8px}
+  #keep-panel #keep-levels section{padding:8px}
   #keep-panel .price{font-size:12px}
   body #keep-panel #upgrade-keep{min-height:38px;font-size:13px}
   body #keep-panel #upgrade-keep small{font-size:11px}
@@ -297,7 +251,6 @@ body #smithy #tech button small{font:600 12px Inter}
   #forecast :is(.gold-stock,.wood-stock) small{font-size:10px}
 }
 @media(max-width:370px){
-  .site-art{display:none}
   #keep-panel #keep-levels header>span{gap:3px;padding:3px}
   #keep-panel .price{gap:7px}
   #keep-panel .rule-title{font-size:14px}

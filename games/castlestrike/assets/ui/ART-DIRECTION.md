@@ -36,6 +36,7 @@ New original paintings were generated for this interface and exported as WebP. N
 - gate-seals.webp contains three columns. The top row holds Sunward, Cinderclan and Veilbound. The middle row holds Briarwild, Stormkin and Oathbound. The last row holds coins, a mine and a keep.
 - gate-realms.webp has two columns and three rows, in the same faction order. Each setting appears behind the selected commander and the live model in the unit guide.
 - gate-red.webp, gate-blue.webp, gate-oak.webp, gate-plank.webp and gate-rod.webp are parts of one painted control sheet. The button end caps have fixed widths so the metalwork keeps its proportions.
+- keep-workers.webp is an original generated painting exported as a 1440 × 480 WebP. The miner and woodcutter line up with their hiring controls in the Frontier keep. Both faces stay visible when the view is cropped in landscape.
 - gate-frame.webp is a compact copy of the original command-frame.png. Its corners are 110 pixels wide before scaling.
 
 The 3v3 style rules live in skirmish/gatehouse.css. The shared Duel stylesheet stays separate. The selection sounds reuse the skirmish mixer, volume controls and original short effects.

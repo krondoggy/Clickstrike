@@ -45,7 +45,9 @@ async function check(width,height,touch){
   await page.evaluate(key=>localStorage.setItem(key,'untouched'),KEY);
   await click('#new');
   await ready();
-  assert.equal(await page.textContent('#clock-label'),'First wave');
+  assert.equal(await page.textContent('#clock-label'),'Starts in');
+  assert.equal(await page.textContent('#wave-number'),'1');
+  assert.match(await page.textContent('#clock'),/^00:[0-3]\d$/);
   assert.equal(await page.textContent('#march'),'Set formation');
   assert.ok(await page.isDisabled('#pause'));
   assert.equal(await page.evaluate(()=>castleStrike.state.wave),0);
@@ -58,6 +60,10 @@ async function check(width,height,touch){
   await live('#keep-panel');
   assert.match(await page.textContent('#keep-wave'),/First wave in 00:/);
   assert.equal(await page.textContent('#staff'),'0 / 10');
+  await click('#keep-page');
+  assert.ok(await page.isVisible('#expansion'));
+  await click('#crew-page');
+  assert.ok(await page.isVisible('#crew'));
   assert.equal(await page.textContent('#gold-total'),'300');
   assert.equal(await page.textContent('#lumber-total'),'100');
   for(const job of ['gold','lumber']){
@@ -98,6 +104,8 @@ async function check(width,height,touch){
   assert.deepEqual(await crew(),['gold']);
   await click('[data-unit=footman]');
   await ready();
+  assert.ok(await page.isVisible('#wave-number'));
+  assert.ok(await page.isVisible('#clock'));
   const board=await page.locator('#board').boundingBox();
   const x=board.x+board.width*.75,y=board.y+board.height*.47;
   if(touch)await page.touchscreen.tap(x,y);
@@ -122,6 +130,9 @@ async function check(width,height,touch){
   assert.equal(await page.evaluate(()=>castleStrike.state.muster.leaders[0].sent),1);
   assert.ok(await page.isHidden('#refund-worker'));
   await click('#keep-panel .close');
+  assert.ok(await page.isHidden('#score-toggle.urgent'));
+  assert.equal(await page.textContent('#clock-label'),'Next in');
+  assert.equal(await page.textContent('#wave-number'),'1');
   assert.ok(await page.isDisabled('#undo'));
   await click('#pause');
   assert.ok(await page.evaluate(()=>castleStrike.state.paused));
@@ -140,7 +151,8 @@ async function check(width,height,touch){
   await click('#accept');
   await ready();
   // Wait past a full trip. Without a purchase neither resource increases.
-  await advance(24);
+  await advance(26);
+  await page.waitForSelector('#score-toggle.urgent');
   assert.deepEqual(await crew(),[]);
   assert.equal(await page.evaluate(()=>castleStrike.state.stats.goldEarned),0);
   assert.equal(await page.textContent('#lumber'),'100');
@@ -169,6 +181,9 @@ async function check(width,height,touch){
   // Seed the wallet one load short of each purchase to exercise live updates.
   await fund(312);
   await click('[data-work=hall]');
+  await click('#keep-page');
+  assert.ok(await page.isVisible('#expansion'));
+  assert.ok(await page.isHidden('#crew'));
   assert.ok(await page.isDisabled('#upgrade-keep'));
   await advance(firstLoad);
   await page.waitForFunction(()=>!document.getElementById('upgrade-keep').disabled,null,{timeout:6500});
@@ -184,6 +199,7 @@ async function check(width,height,touch){
   await page.waitForFunction(()=>castleStrike.state.wave===2,null,{timeout:6500});
   await live('#smithy');
   assert.match(await page.textContent('#forge-wave'),/Wave 4 in/);
+  assert.equal(await page.textContent('#wave-number'),'2');
   assert.ok(await page.isEnabled('[data-tech=power]'));
   await shot('armory');
   await click('[data-tech=power]');
@@ -192,6 +208,7 @@ async function check(width,height,touch){
   // Give this empty army enough funds to exercise Academy and its nested preview.
   await fund(1250,800);
   await click('#keep');
+  await click('#keep-page');
   await click('#upgrade-keep');
   await click('[data-work=academy]');
   await live('#smithy');
@@ -214,6 +231,7 @@ async function check(width,height,touch){
   assert.equal(await page.locator('[data-resource=gold] .ranks .lit').count(),3);
   assert.ok(await page.isDisabled('[data-industry=gold]'));
   await shot('industry');
+  await click('#keep-page');
   await click('[data-open=armory]');
   assert.equal(await page.textContent('#forge-title'),'Armory');
   await click('#smithy .close');

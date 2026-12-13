@@ -41,8 +41,9 @@ export function initBase({show,order,match,openForge,workforce}){
     const need=[budget<cost&&(cost-budget)+' gold',lumber<wood&&(wood-lumber)+' lumber'].filter(Boolean);
     buy.innerHTML=cost?'Upgrade to '+keepName(keep+1)+(need.length?'<small>Need '+need.join(' and ')+'</small>':price(cost,wood)):'Keep fully upgraded';
   }
-  function openKeep(reason){
+  function openKeep(reason,upgrades=!!reason){
     renderKeep(reason);
+    workforce?.showPage(upgrades);
     show(panel);panel.querySelector('.building-content').scrollTop=0;
   }
   buy.onclick=()=>{if(order('keep'))panel.close();};
@@ -52,7 +53,7 @@ export function initBase({show,order,match,openForge,workforce}){
   };
   $('return-keep').onclick=()=>{$('smithy').close();openKeep();};
   $('keep').onclick=site('hall').onclick=()=>openKeep();
-  $('forge').onclick=()=>leader().keep<2?openKeep():openForge();
+  $('forge').onclick=()=>leader().keep<2?openKeep('',true):openForge();
   for(const b of buildings)site(b.key).onclick=()=>leader().keep>=b.tier?openForge(b.key):
     openKeep('The '+b.name+' opens automatically at '+keepName(b.tier)+'.');
   let last='',wallet='';
@@ -63,6 +64,7 @@ export function initBase({show,order,match,openForge,workforce}){
       const key=[gold,lumber,keep,canBuy].join('/');
       if(wallet!==key){wallet=key;refreshWallet();}
     }
+    if(workforce)$('keep-page').classList.toggle('ready',canBuy);
     const key=keep+'-'+canBuy;
     if(last===key)return;
     last=key;

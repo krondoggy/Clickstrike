@@ -10,6 +10,8 @@ The first wave marches automatically after **35 seconds** of game time, even if 
 
 Each of the six commanders has a base measuring 96 by 60 meters behind the formation yard. Two mine entrances and a forest sit roughly 50 meters behind the keep. All six commanders start with **300 gold, 100 lumber and zero peasants**. Select the keep, either resource site or press **K** to hire a miner or woodcutter. Each costs **75 gold**, with room for ten peasants. Until you hire one, the keep reserves 75 of your starting gold so you can always start gathering. You can refund the last hire until that peasant delivers a load or the first wave marches, whichever comes first.
 
+Open **Peasants** to hire workers, change jobs with **+** and **−**, or improve the mine and sawmill. Switch to **Keep upgrades** to unlock the Armory and Academy.
+
 The timer, workers and battles keep running while you visit the keep, Armory or Academy. The balances, countdowns and purchase buttons update as deliveries arrive. After the opening countdown, use **Space** or **Pause** to stop the clock.
 
 ### Funding your army
@@ -51,7 +53,7 @@ Select a recruit in camp and promote it to Rank II. Choose **Evolve** and pick o
 
 A solid gold ring shows attack range. Dashed rings show nearby effects. Camp rings use the distances between troops when they deploy. Select **Record** to see the range key, kills, damage, healing and shield hits. A fighter's record covers its current deployment. A recruit in camp keeps its record across marches, moves and promotions. Selling the recruit ends that record. Old saves start collecting history when first resumed.
 
-Press **Tab** or click **Scores** under the clock to compare all six commanders without stopping the battle. Enemy army value, income and training reflect the last march. Army value includes promotions. Damage counts actual health removed, including damage to structures. Absorbed damage includes both health lost and shield hits. Summons contribute damage but their deaths do not award kills. Towers and castles receive no commander credit.
+The shield between the castles shows the current wave. The countdown beside it turns amber with ten seconds left before the next wave. Your own march time appears separately. Press **Tab** or tap the shield or countdown to compare all six commanders without stopping the battle. Enemy army value, income and training reflect the last march. Army value includes promotions. Damage counts actual health removed, including damage to structures. Absorbed damage includes both health lost and shield hits. Summons contribute damage but their deaths do not award kills. Towers and castles receive no commander credit.
 
 After the match, **Full battle report** shows the most valuable commander, the strongest troop type under one commander, damage per 100 net gold spent, cumulative damage by wave and the times defenses fell. Scores add damage dealt, health restored and half the damage absorbed.
 
