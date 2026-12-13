@@ -12,7 +12,7 @@ const flanker = unit => !!def(unit).targeting?.flanker;
 const interceptRadius = unit => ABILITY_RULES[def(unit).abilityId]?.interceptRadius || 0;
 const backliner = unit => !unit.kind && !airborne(unit) && !melee(unit);
 const living = unit => unit && unit.hp > 0;
-const bodyRadius = unit => unit.kind ? unit.kind === 'castle' ? 3 : 1.2 : def(unit).role === 'siege' ? .66 : def(unit).role === 'cavalry' || ['tauren', 'abomination'].includes(unit.unitId) ? .57 : .46;
+export const bodyRadius = unit => unit.kind ? unit.kind === 'castle' ? 3 : 1.2 : def(unit).role === 'siege' ? .66 : def(unit).role === 'cavalry' || ['tauren', 'abomination'].includes(unit.unitId) ? .57 : .46;
 const legal = (unit, target) => living(target) && target.team !== unit.team && (!airborne(target) || def(unit).canHitAir);
 const bucketKey = (x, z) => ((x + 64) << 8) | (z + 64);
 const compareIds = (a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
@@ -218,6 +218,12 @@ function sweepClear(unit, end, context, neighbors) {
     if (other.id === unit.id || !living(other) || airborne(other) !== airborne(unit)) continue;
     const p = context.positions.get(other.id) || other, separation = radius + bodyRadius(other), startDistance = dist(start, p);
     if (p.x < Math.min(start.x, end.x) - separation || p.x > Math.max(start.x, end.x) + separation || p.z < Math.min(start.z, end.z) - separation || p.z > Math.max(start.z, end.z) + separation) continue;
+    // A tight column advances simultaneously. Only ignore the previous
+    // location of a marching neighbor translating by the same vector.
+    const step=context.march?.get(unit.id),otherStep=context.march?.get(other.id);
+    if(step&&otherStep&&unit.team===other.team&&unit.commander===other.commander&&unit.age===other.age&&
+      Math.abs(step.pace-otherStep.pace)<.00001&&Math.abs(step.z-start.z)<.00001&&Math.abs(otherStep.z-p.z)<.00001&&
+      Math.abs(end.z-start.z)<.00001&&!(unit.slowTime>0||other.slowTime>0||other.stunTime>0||other.rootTime>0))continue;
     const nearest = segmentDistance(p, start, end);
     if (nearest.distance < separation - .015) {
       // Spawn overlaps can escape but cannot move deeper through another body.

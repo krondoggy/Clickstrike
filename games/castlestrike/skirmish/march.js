@@ -1,5 +1,5 @@
 import { UNIT_MAP } from '../src/data.js';
-import { getAttackReach } from '../src/tactics.js';
+import { getAttackReach, bodyRadius } from '../src/tactics.js';
 import { TOWER_Z, ROW_SPACING, direction, position, pointOf, gridSlot, rankOf } from './board.js';
 
 const PACE = 2.15;
@@ -9,10 +9,10 @@ const PACE = 2.15;
 function roadZ(u, structures, shift) {
   const goal = u.rankZ + shift;
   let width = Math.abs(goal);
-  if (width <= TOWER_Z - 1.88 || UNIT_MAP[u.unitId].role === 'flying') return goal;
+  if (width <= TOWER_Z - 1.22 - bodyRadius(u) || UNIT_MAP[u.unitId].role === 'flying') return goal;
   for (const tower of structures) {
     if (tower.team !== u.team || tower.kind !== 'tower') continue;
-    const clearance = Math.abs(tower.z) - 1.2 - .66 - .02;
+    const clearance = Math.abs(tower.z) - 1.22 - bodyRadius(u);
     width = Math.min(width, clearance + .1 * Math.max(0, Math.abs(u.x - tower.x) - 1.5));
   }
   return Math.sign(goal) * width;

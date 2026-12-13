@@ -1,6 +1,7 @@
 // Run after npm run build:castle. Exercise the real offline bundles with no network.
 import assert from 'node:assert/strict';
 import { pathToFileURL } from 'node:url';
+import { YARD_WIDTH,YARD_DEPTH } from '../skirmish/board.js';
 import { KEY } from '../skirmish/lineup.js';
 import { SAVE_KEY as DUEL } from '../skirmish/muster.js';
 
@@ -152,7 +153,30 @@ try {
   await click('#grid-toggle');
   assert.equal(await page.locator('#grid-toggle').getAttribute('aria-pressed'),'false');
   const yard=await page.locator('#board').boundingBox();
-  const at=(x,z)=>[yard.x+yard.width*(.5+x/22.5),yard.y+yard.height*(.5+z/24.96)];
+  const at=(x,z)=>[yard.x+yard.width*(.5+x/YARD_WIDTH),yard.y+yard.height*(.5+z/YARD_DEPTH)];
+  // Drag a recruit from the card rack. Fine adjustments and history work
+  // with the visual guide turned off, including a full pre-battle refund.
+  const cardBox=await page.locator('[data-unit=footman]').boundingBox();
+  await page.mouse.move(cardBox.x+cardBox.width/2,cardBox.y+cardBox.height/2);
+  await page.mouse.down();
+  await page.mouse.move(...at(0,0),{steps:8});
+  await page.mouse.up();
+  assert.equal(await page.locator('#gold').textContent(),'205');
+  await click('#tokens');
+  assert.ok(await page.isVisible('#board.tokens .occupied .art'));
+  await page.mouse.click(...at(0,0));
+  await page.keyboard.press('ArrowRight');
+  const singlePoint=()=>page.evaluate(()=>castleStrike.state.muster.leaders[0].slots.find(Boolean).point);
+  const adjusted=await singlePoint();
+  assert.ok(Math.abs(adjusted.x-.1)<.04);
+  await page.keyboard.press('Control+z');
+  assert.ok(Math.abs((await singlePoint()).x)<.04);
+  await click('#redo');
+  assert.deepEqual(await singlePoint(),adjusted);
+  await click('#tokens');
+  await click('#undo');await click('#undo');
+  assert.equal(await page.locator('#gold').textContent(),'300');
+  assert.equal(await page.locator('#board .occupied').count(),0);
   const first=at(8.15,-5.55),second=at(10.05,-3.39);
   await click('[data-unit=footman]');
   await page.mouse.click(...first);
@@ -457,7 +481,7 @@ try {
   const mobileYard=await phone.locator('#board').boundingBox();
   await phone.touchscreen.tap(mobileYard.x+mobileYard.width*.875,mobileYard.y+mobileYard.height*.9);
   const tapped=await phone.evaluate(()=>castleStrike.state.muster.leaders[0].slots[47].point);
-  assert.ok(Math.abs(tapped.x-8.4375)<.15&&Math.abs(tapped.z-9.984)<.15);
+  assert.ok(Math.abs(tapped.x-8.4375)<.15&&Math.abs(tapped.z-YARD_DEPTH*.4)<.15);
   await tap(cell(47));
   assert.match(await phone.innerText('#inspection'),/Armor/);
   assert.ok(await phone.locator('#inspect-stats').evaluate(el=>el.scrollWidth<=el.clientWidth&&el.scrollHeight<=el.clientHeight));

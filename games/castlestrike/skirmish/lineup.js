@@ -10,7 +10,7 @@ export { FACTION, TROOPS, SHIELD_SECONDS, front, price, unlock, covered } from '
 
 export const KEY = 'castle-strike-teams-v1';
 export const WAVE = 350; // tenths of a second, one opposing pair per turn
-import { FIELD, TOWER_Z, fileOf, KEEP_X, OUTER_X, INNER_X, MINES, position, CAPACITY, RANKS, FILES, isSlot, direction, deploymentOrder, oldSlot, pointOf, setPoint, fits, validPoint } from './board.js';
+import { FIELD, TOWER_Z, fileOf, KEEP_X, OUTER_X, INNER_X, MINES, position, CAPACITY, RANKS, FILES, isSlot, direction, deploymentOrder, oldSlot, pointOf, setPoint, fits, validPoint, canSwap } from './board.js';
 export { KEEP_X, OUTER_X, INNER_X, MINES, position, CAMPS, previewPosition, FILE_SPACING, ROW_SPACING, direction } from './board.js';
 export const KEEP_COST=[0,320,540];
 export const keepName=tier=>'Keep '+['','I','II','III'][tier];
@@ -193,7 +193,7 @@ function validate(s) {
     for(const p of l.slots)if(p!==null)check(p&&typeof p.id==='string'&&TROOPS[factionOf(s,i)].some(d=>d.id===p.id)&&int(p.rank,3)&&p.rank>0&&unlock(UNIT_MAP[p.id])<=l.keep&&validPath(p));
     if(l.slots.some(p=>p?.point!==undefined)){
       for(const [j,p] of l.slots.entries())if(p){
-        check((p.point===undefined||validPoint(p.point))&&fits(l.slots,pointOf(j,p),j));
+        check((p.point===undefined||validPoint(p.point,p.id))&&fits(l.slots,pointOf(j,p),j));
       }
     }
   }
@@ -203,7 +203,7 @@ function validate(s) {
     u.specialLevel<=(m.leaders[u.commander].skills[u.unitId]||0)&&(!u.summonedBy||!u.specialLevel)&&
     Number.isFinite(u.specialReady)&&u.specialReady>=0&&u.specialReady<=s.time+12&&
     Number.isFinite(u.castAt)&&u.castAt>=0&&u.castAt<=s.time+.41&&side(u.commander)===u.team&&isSlot(u.slot)&&(!u.summonedBy||u.unitId==='skeleton')&&int(u.rank,3)&&u.rank>0&&
-    (u.point===undefined||validPoint(u.point))&&u.rankZ===position(u.commander,u.slot,u).z&&typeof u.formed==='boolean'&&(!u.escortUntil||Number.isFinite(u.escortUntil)&&u.escortUntil<=s.time+SHIELD_SECONDS));
+    (u.point===undefined||validPoint(u.point,u.unitId))&&u.rankZ===position(u.commander,u.slot,u).z&&typeof u.formed==='boolean'&&(!u.escortUntil||Number.isFinite(u.escortUntil)&&u.escortUntil<=s.time+SHIELD_SECONDS));
 }
 
 function attach({state:s,spawn,teamLimit}) {
@@ -267,7 +267,7 @@ function attach({state:s,spawn,teamLimit}) {
       if(def.hero&&slots.some(p=>p&&UNIT_MAP[p.id].hero))return no('One hero per commander.');
       const cost=price(def.id);
       if(cost>leader.gold)return no('Need '+(cost-leader.gold)+' more gold.');
-      if(!fits(slots,cmd.point===undefined?pointOf(slot):cmd.point))return no('Leave a little more room for this troop.');
+      if(!fits(slots,cmd.point===undefined?pointOf(slot):cmd.point,-1,def.id))return no('Troop footprints must not overlap.');
       pay(cost); slots[slot]={id:def.id,rank:1};
       setPoint(slots[slot],cmd.point);
       return success(def.name+' recruited');
@@ -277,12 +277,13 @@ function attach({state:s,spawn,teamLimit}) {
       const other=cmd.to===slot?null:slots[cmd.to];
       if(other){
         if(cmd.point!==undefined)return no('Choose a clear spot or swap troops.');
+        if(!canSwap(slots,slot,cmd.to))return no('No room to swap these troops.');
         // Swap places. Service records, rank and path stay with the recruit.
         const from=unit.point;
         setPoint(unit,other.point);setPoint(other,from);
       }else{
         const point=cmd.point===undefined?pointOf(cmd.to):cmd.point;
-        if(!fits(slots,point,slot))return no('Leave a little more room for this troop.');
+        if(!fits(slots,point,slot))return no('Troop footprints must not overlap.');
         setPoint(unit,cmd.point);
       }
       slots[slot]=other;slots[cmd.to]=unit;

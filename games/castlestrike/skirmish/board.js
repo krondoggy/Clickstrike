@@ -1,3 +1,5 @@
+import { bodyRadius } from '../src/tactics.js';
+
 // Row-major in the editor, tactical view and save file. Rank 0 is the rear.
 // All eight lanes run west to east. The far side mirrors only the X axis.
 export const RANKS=6, FILES=8, CAPACITY=RANKS*FILES;
@@ -8,7 +10,7 @@ export const FILE_SPACING=3.75, ROW_SPACING=3.12;
 // at its actual camp spacing, including the two outermost siege engines.
 export const TOWER_Z=13;
 export const FIELD=Object.freeze({bridgeZ:15.3,battlefieldZ:16,rowSpacing:ROW_SPACING});
-export const YARD_WIDTH=RANKS*FILE_SPACING,YARD_DEPTH=FILES*ROW_SPACING;
+export const YARD_WIDTH=RANKS*FILE_SPACING,YARD_DEPTH=2*(TOWER_Z-1.22);
 export const rankOf=slot=>slot%RANKS;
 export const fileOf=slot=>Math.floor(slot/RANKS);
 export const isSlot=slot=>Number.isInteger(slot)&&slot>=0&&slot<CAPACITY;
@@ -16,21 +18,26 @@ export const direction=i=>i<3?1:-1;
 // Slots identify recruits for orders and saves. A point is a continuous
 // offset from the center of camp, independent of its storage slot.
 const roadStep=12.6/(RANKS-1);
-const depthScale=roadStep/FILE_SPACING;
-const maxX=YARD_WIDTH/2-1.05, maxZ=TOWER_Z-1.9;
+export const depthScale=roadStep/FILE_SPACING;
+// The camp is a projection of the lane. These are the same ground circles
+// the simulation uses, stretched on the horizontal axis in the editor.
+export const radius=id=>bodyRadius({unitId:id});
+export const distance=(p,q)=>Math.hypot((q.x-p.x)*depthScale,q.z-p.z);
+const maxX=id=>YARD_WIDTH/2-radius(id)/depthScale;
+const maxZ=id=>YARD_DEPTH/2-radius(id);
 const limit=(n,bound)=>Math.min(bound,Math.max(-bound,n));
 export const centerOf=slot=>({
   x:(rankOf(slot)-(RANKS-1)/2)*FILE_SPACING,
   z:(fileOf(slot)-(FILES-1)/2)*ROW_SPACING,
 });
-export const validPoint=p=>!!p&&Number.isFinite(p.x)&&Number.isFinite(p.z)&&
-  Math.abs(p.x)<=maxX&&Math.abs(p.z)<=maxZ;
+export const validPoint=(p,id)=>!!p&&Number.isFinite(p.x)&&Number.isFinite(p.z)&&
+  Math.abs(p.x)<=maxX(id)&&Math.abs(p.z)<=maxZ(id);
 export const pointOf=(slot,unit)=>unit?.point??centerOf(slot);
-export const pointAt=(x,y)=>({
-  x:limit(Math.round((x-.5)*YARD_WIDTH*1000)/1000,maxX),
-  z:limit(Math.round((y-.5)*YARD_DEPTH*1000)/1000,maxZ),
+export const pointAt=(x,y,id)=>({
+  x:limit(Math.round((x-.5)*YARD_WIDTH*1000)/1000,maxX(id)),
+  z:limit(Math.round((y-.5)*YARD_DEPTH*1000)/1000,maxZ(id)),
 });
-export const gridSlot=p=>Math.floor((p.z+YARD_DEPTH/2)/ROW_SPACING)*RANKS+
+export const gridSlot=p=>Math.floor((p.z/YARD_DEPTH+.5)*FILES)*RANKS+
   Math.floor((p.x+YARD_WIDTH/2)/FILE_SPACING);
 export const previewPosition=(i,slot,unit)=>{
   const p=pointOf(slot,unit);
@@ -41,14 +48,15 @@ export const position=(i,slot,unit)=>{
   const p=pointOf(slot,unit);
   return {x:direction(i)*(-KEEP_X+8+(p.x/FILE_SPACING+(RANKS-1)/2)*roadStep),z:p.z};
 };
-export function fits(slots,p,except=-1){
-  // Check spacing *after* compression onto the lane, including the room a
-  // siege engine needs to take the first step without pushing its neighbor.
-  return validPoint(p)&&slots.every((u,j)=>{
-    if(!u||j===except)return true;
-    const q=pointOf(j,u);
-    return Math.hypot((q.x-p.x)*depthScale,q.z-p.z)>=1.62;
-  });
+export function fits(slots,p,except=-1,id=slots[except]?.id,skip=-1){
+  const r=radius(id);
+  return validPoint(p,id)&&slots.every((u,j)=>!u||j===except||j===skip||
+    distance(p,pointOf(j,u))+1e-8>=r+radius(u.id));
+}
+export function canSwap(slots,a,b){
+  const first=slots[a],second=slots[b];
+  return !!first&&!!second&&a!==b&&fits(slots,pointOf(b,second),a,first.id,b)&&
+    fits(slots,pointOf(a,first),b,second.id,a);
 }
 // A free point may share a guide square with another recruit.
 export function openSlot(slots,p,from=-1){

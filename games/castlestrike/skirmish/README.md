@@ -4,11 +4,11 @@
 
 ## Formations and bases
 
-Your board sits behind the shared castle. Choose a card and place up to 48 troops anywhere inside the gold border. The right edge faces the enemy. **Grid** shows or hides the guide lines. Two troops can share a guide square if their bodies have enough room. A red cross means the spot is too close to another troop.
+Your formation table sits behind the shared castle. Drag a troop card onto the table, or choose a card and click or tap any open spot. Position up to 48 troops. The right edge faces the enemy. Each ring shows the space that troop needs on the march. Rings can touch, even in the same guide square. A red cross means the footprints overlap.
 
 Put a frontliner near the gold edge and a ranged unit behind it. Stagger a second line, leave a gap between squads to limit splash damage, or send a group down one flank. Troops keep their spacing on a clear march, close on nearby enemies, then regroup when the road clears.
 
-Drag a troop or tap it and then tap its destination. Drop it on another troop to swap their positions. Changes apply to your next wave. Open **My base** to focus on the buildings behind your board. Select **Formation** to return.
+Drag a troop or tap it and then tap its destination. Drop it on another troop to swap if both fit. Use the arrow keys for fine adjustments and hold Shift to take larger steps. **Grid** toggles the guide without snapping. **Tokens** switches between models and portraits. **Undo** and **Redo** reverse moves, swaps and pre-battle recruitment. Once battle starts, changes affect your next wave. Open **My base** to focus on the buildings behind the table. Select **Formation** to return.
 
 Each commander buys their own mines and keep tiers. Select the keep or press **K** to preview the next tier and its recruits. Selecting a locked card also opens that preview. A keep purchase immediately opens its building. Only the team's shared castle counts toward victory.
 
@@ -95,7 +95,10 @@ You earn 40 gold every ten seconds and another four when you control the crossin
 | --- | --- |
 | 1–9 or troop card | Choose a recruit |
 | Click or tap in camp | Place, select, move or swap a troop |
-| Grid | Show or hide the formation guide. Troops stay in place. |
+| Grid | Show or hide guide lines |
+| Tokens | Switch between models and portrait markers |
+| Arrow keys | Nudge the selected troop. Shift increases the step size. |
+| Ctrl+Z / Ctrl+Y | Undo or redo a formation change |
 | Full map | See both castles and all three friendly camps |
 | Your camp banner | Return to your formation |
 | R | Open the Scout report |

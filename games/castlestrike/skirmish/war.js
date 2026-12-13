@@ -1,4 +1,4 @@
-import { bindPlacement, locateMarker } from './placement.js';
+import { bindPlacement, bindRecruitDrag, formationHistory, locateMarker } from './placement.js';
 import { serviceSheet, pathChoices, scoreboard, matchHonors } from './reports.js';
 import { veteran } from './veterans.js';
 import { ranges } from './ranges.js';
@@ -8,7 +8,7 @@ import { COSTS, TECH } from './forge.js';
 import { initRadar } from './radar.js';
 import { initScout } from './scout.js';
 import { initBase } from './base.js';
-import { CAPACITY, RANKS, FILES, rankOf, fileOf, pointOf, gridSlot, fits, YARD_WIDTH, YARD_DEPTH, works } from './board.js';
+import { CAPACITY, RANKS, FILES, rankOf, fileOf, pointOf, gridSlot, fits, pointAt, YARD_WIDTH, YARD_DEPTH, works } from './board.js';
 import { WarField } from './theatre.js';
 import { locate } from './contacts.js';
 import { SkirmishAudio } from './score.js';
@@ -214,7 +214,9 @@ const glyphs={
 const glyph=k=>'<svg class="'+k+'" viewBox="0 0 24 24" aria-hidden="true"><path d="'+glyphs[k]+'"/></svg>';
 const setHTML=(node,html)=>{if(node._html!==html){node.innerHTML=html;node._html=html;}};
 const changeText=(id,t)=>{if($(id).textContent!==String(t))$(id).textContent=t;};
+const edits=formationHistory();
 function enter(match){
+  edits.reset();
   game=match;finished=false;returnToLive=true;repeat=false;
   $('repeat').setAttribute('aria-pressed','false');clearDrag();const s=game.state;
   $('menu').hidden=true;$('arena').inert=false;
@@ -249,6 +251,7 @@ function enter(match){
     field.canvas.addEventListener('wheel',()=>{field.cameraTarget=null;},{passive:true});
   }
   field.aftermath.setBlood(blood);field.combatText.enabled=feedback;
+  field.tokens=$('tokens').getAttribute('aria-pressed')==='true';
   field.selected=null;field.dust=[];field.resize();
   field.view(s.status==='preparation',true,s.status!=='preparation'&&field.viewWidth>=700);
   if(s.status==='playing')field.follow(s);
@@ -322,9 +325,13 @@ $('map-view').onclick=()=>{
   if(field.editing||!field.overview)setView(false,true);
   else setView(game.state.status==='preparation',false);
 };
-function order(type,params={}){
-  const res=game.command({type,...params});
+function order(type,params={},reversing=false){
+  const cmd={type,...params},slots=me();
+  const old=type==='move'&&pointOf(cmd.slot,slots[cmd.slot]);
+  const swapped=type==='move'&&cmd.slot!==cmd.to&&!!slots[cmd.to];
+  const res=game.command(cmd);
   if(!res.ok){audio.play('deny');notify(res.message);return false;}
+  if(!reversing)edits.record(cmd,old,swapped,game.state.status==='preparation');
   if(type==='start')watch();
   if(type==='recruit'||type==='sell'||type==='move')selected=recruit=null;
   hover=null;
@@ -407,15 +414,16 @@ $('dismiss').onclick=()=>{
 };
 all('[data-site],[data-mine]').forEach(b=>b.onclick=()=>order('mine',{site:Number(b.dataset.site??b.dataset.mine)}));
 $('roster').onclick=e=>{const b=e.target.closest('[data-unit]');if(b)pickCard(b.dataset.unit);};
-$('roster').onpointerover=e=>{
-  if(e.pointerType==='touch')return;
-  const b=e.target.closest('[data-unit]');hover=b?.dataset.unit||null;details();
+$('roster').onpointermove=e=>{
+  if(e.pointerType==='touch'||e.buttons)return;
+  const next=e.target.closest('[data-unit]')?.dataset.unit||null;
+  if(hover!==next){hover=next;details();}
 };
 $('roster').onpointerleave=()=>{hover=null;details();};
 $('roster').onfocusin=e=>{if(e.target.matches(':focus-visible')){hover=e.target.dataset.unit;details();}};
 $('roster').onfocusout=()=>{hover=null;details();};
 function details(){
-  const box=$('details');box.hidden=!hover||!$('inspection').hidden;
+  const box=$('details');box.hidden=!hover||!$('inspection').hidden||$('roster').classList.contains('carrying');
   if(box.hidden)return;
   setHTML(box,'<div class="book-portrait">'+portrait(hover)+'</div>'+description(hover,nextTurnWave(game.state),1,false,game.state.muster.leaders[0].forge,game.state.muster.leaders[0].skills[hover]));
 }
@@ -427,6 +435,19 @@ document.addEventListener('keydown',e=>{
     return;
   }
   // A shortcut may arrive after the dialog closed but before its close event.
+  if(!menuOpen()&&!finished&&field?.editing&&!field.baseOnly&&!document.querySelector('dialog[open]')){
+    if((e.ctrlKey||e.metaKey)&&['KeyZ','KeyY'].includes(e.code)){
+      e.preventDefault();if(!e.repeat)reverse(e.shiftKey||e.code==='KeyY');return;
+    }
+    if(selected!==null&&e.key.startsWith('Arrow')){
+      e.preventDefault();
+      const slot=selected,u=me()[slot],p=pointOf(slot,u),step=e.shiftKey ? .5 : .1;
+      const dx=(e.key==='ArrowRight')-(e.key==='ArrowLeft'),dz=(e.key==='ArrowDown')-(e.key==='ArrowUp');
+      const point=pointAt(.5+(p.x+dx*step)/YARD_WIDTH,.5+(p.z+dz*step)/YARD_DEPTH,u.id);
+      if((point.x!==p.x||point.z!==p.z)&&order('move',{slot,to:slot,point})){selected=slot;updateHud();}
+      return;
+    }
+  }
   if(e.repeat||e.ctrlKey||e.altKey||e.metaKey||menuOpen()||document.querySelector('dialog[open]')||finished)return;
   if(e.code==='Escape')clearSelection();
   if(e.code==='Space'){e.preventDefault();$('pause').click();}
@@ -450,12 +471,32 @@ for(let j=0;j<CAPACITY;j++){
 }
 const placementOrders={
   slots:me,recruit:()=>recruit,selected:()=>selected,choose,
-  blocked:()=>{audio.play('deny');notify('Leave a little more room for this troop.');},
+  blocked:swap=>{audio.play('deny');notify(swap?'No room to swap these troops.':'Troop footprints overlap.');},
   move:(slot,to,point)=>order('move',{slot,to,point}),
 };
 const placement=bindPlacement($('board'),placementOrders);
 const miniature=bindPlacement($('mini'),placementOrders);
 function clearDrag(){placement.clear();miniature.clear();}
+bindRecruitDrag($('roster'),placement,{
+  enabled:()=>field?.editing&&!field.baseOnly,
+  pick:id=>pickCard(id,false),chosen:()=>recruit,cancel:clearSelection,
+});
+function reverse(redo){
+  clearDrag();edits.apply(redo,order);updateHud();
+}
+$('undo').onclick=()=>reverse(false);
+$('redo').onclick=()=>reverse(true);
+function setTokens(active){
+  if(field)field.tokens=active;
+  $('board').classList.toggle('tokens',active);
+  $('tokens').setAttribute('aria-pressed',String(active));
+}
+setTokens(read(SAVE_KEY+'-tokens')==='on');
+$('tokens').onclick=()=>{
+  const active=!field.tokens;
+  setTokens(active);
+  try{localStorage.setItem(SAVE_KEY+'-tokens',active?'on':'off');}catch{}
+};
 function setGrid(visible){
   $('grid-toggle').setAttribute('aria-pressed',String(visible));
   $('board').classList.toggle('guided',visible);
@@ -473,9 +514,9 @@ function layout(){
   field.layoutKey=key;
   const edit=field.editing;
   const board=edit&&!field.baseOnly;
-  $('board').hidden=!board;
+  $('board').hidden=$('formation-trim').hidden=!board;
   $('field').classList.toggle('editing',edit);
-  $('preview-label').hidden=!edit||field.viewHeight<310;
+  $('preview-label').hidden=!field.baseOnly||field.viewHeight<310;
   $('base-view').hidden=!edit;
   changeText('base-view',field.baseOnly?'Formation':'My base');
   $('crossing').hidden=edit;
@@ -489,9 +530,15 @@ function layout(){
   const project=(x,z)=>field.project(x,z);
   const at=(node,x,y)=>{node.style.left=x+'px';node.style.top=y+'px';};
   const p=project(CAMPS[0].x,CAMPS[0].z);
-  at($('board'),p.x,p.y);
-  $('board').style.width=YARD_WIDTH*scale+'px';
-  $('board').style.height=project(0,YARD_DEPTH/2).y-project(0,-YARD_DEPTH/2).y+'px';
+  const depth=project(0,YARD_DEPTH/2).y-project(0,-YARD_DEPTH/2).y;
+  for(const node of [$('board'),$('formation-trim')]){
+    at(node,p.x,p.y);node.style.width=YARD_WIDTH*scale+'px';node.style.height=depth+'px';
+  }
+  const headroom=p.y-depth/2-(field.viewWidth<560?74:44);
+  $('formation-trim').style.setProperty('--lift',Math.max(0,Math.min(17,headroom))+'px');
+  $('formation-trim').classList.toggle('compact',YARD_WIDTH*scale<390);
+  $('formation-trim').classList.toggle('slim',YARD_WIDTH*scale<287);
+  $('formation-trim').classList.toggle('tight',field.viewHeight-depth<116);
   for(const [i,camp] of CAMPS.entries()){
     const label=$('camps').children[i],q=project(camp.x,camp.z);
     at(label,q.x,q.y+8);
@@ -524,7 +571,9 @@ function formation(s){
   if(!focus&&inspected!==null)inspected=field.selected=null;
   panel.hidden=$('service-button').hidden=$('close-unit').hidden=!focus;
   field.rangeFocus=focus?{key:focus.key,circles:ranges(focus.id,focus.stats.range)}:null;
-  $('repeat').hidden=!!focus||!edit||field.baseOnly;
+  $('repeat').disabled=!!focus;
+  $('undo').disabled=!edits.canUndo;
+  $('redo').disabled=!edits.canRedo;
   $('grid-toggle').hidden=!edit||field.baseOnly;
   const guide=$('line').querySelector('.codex');
   guide.hidden=!!focus;
@@ -546,40 +595,43 @@ function formation(s){
   }else{
     if($('line-title').dataset.house)delete $('line-title').dataset.house;
     changeText('line-title',def?def.name:army.name);
-    changeText('line-tip',!total?'Choose a card, then tap anywhere in camp':count?count+' protected · '+total+'/'+CAPACITY+' deployed':paired?paired+' in packs · +15% attack speed':army.tip);
+    changeText('line-tip',!total?'Drag a card here or select it and tap the ground':count?count+' protected · '+total+'/'+CAPACITY+' deployed':paired?paired+' in packs · +15% attack speed':army.tip);
   }
   $('scout').hidden=prep||field.viewWidth<550&&(edit||!!focus);
   $('follow').hidden=prep||edit;
   $('follow').setAttribute('aria-pressed',String(!!field.following));
   changeText('follow',field.following?'Following':'Follow');
   changeText('map-view',edit||!field.overview?'Full map':prep?'My camp':'Bridge view');
-  changeText('preview-label',field.baseOnly?'Your base  ·  Select a building':recruit&&field.viewWidth<=960?def.ability+' · Tap to place':prep?'Your formation   ·   '+total+' / '+CAPACITY:(s.paused?'Paused':'Battle in progress')+'   ·   You march in '+clock(Math.ceil(timeToTurn(s))));
+  if(field.baseOnly)changeText('preview-label','Your base  ·  Select a building');
   $('board').classList.toggle('placing',!!recruit||!!p);
   const hints={guard:'Sunwall · +70 shield',pack:'Pack hunt · +15% speed',harvest:'In Soul Harvest range at launch',
     bloom:'In Wild Bloom range at launch',vow:'In Last Vow range at launch'};
   const hoverHint=placement.hint||miniature.hint;
-  const bonus=hints[hoverHint]||(hoverHint==='blocked'?'Leave a little more room':'');
+  const bonus=hints[hoverHint]||(hoverHint==='blocked'?'Footprints overlap':'');
+  const trim=$('formation-trim');
+  const cue=hoverHint==='blocked'?'Overlap':hoverHint==='swap'?'Swap':bonus?bonus.split(' ·')[0].split(' range')[0]:'';
+  if(trim.dataset.cue!==hoverHint)trim.dataset.cue=hoverHint;
+  changeText('formation-caption',cue||(recruit?def.name+'  ·  '+price(recruit)+'g':p?def.name:('Formation  '+total+'/'+CAPACITY)));
+  if(bonus)changeText('line-tip',bonus);
   slots.forEach((unit,j)=>{
     const cell=$('board').children[j],mini=$('mini').children[j];
     const point=pointOf(j,unit),guide=gridSlot(point);
     const label='Row '+(1+fileOf(guide))+', rank '+(1+rankOf(guide))+(rankOf(guide)===0?' rear':rankOf(guide)===RANKS-1?' front':'')+', '+(unit?UNIT_MAP[unit.id].name+' rank '+unit.rank:'empty');
     const shield=covered(slots,j),hasPack=pack(slots,j);
-    const hint=recruit&&!unit&&fits(slots,point)?placementHint(slots,j,recruit):'';
+    const hint=recruit&&!unit&&fits(slots,point,-1,recruit)?placementHint(slots,j,recruit):'';
     const tags=(hint?' hint '+hint:'')+(rankOf(guide)===RANKS-1?' front':'')+(unit?' occupied':'')+(j===selected?' active':'')+(shield?' covered':hasPack?' paired':'');
     for(const b of [cell,mini]){
-      locateMarker(b,point);
+      locateMarker(b,point,unit?.id);
       const css='square'+tags;
       if(b.className!==css)b.className=css;
       const title=label+(hint?' · '+hints[hint]:'')+(shield?' · 70 shield':hasPack?' · +15% attack speed':'');
       if(b.getAttribute('aria-label')!==title){b.title=unit?title:'';b.setAttribute('aria-label',title);}
     }
-    setHTML(cell,unit?(shield?glyph('shield'):hasPack?glyph('rank'):'')+(unit.rank>1?'<b>'+('★'.repeat(unit.rank))+'</b>':''):'');
+    setHTML(cell,unit?portrait(unit.id)+(shield?glyph('shield'):hasPack?glyph('rank'):'')+(unit.rank>1?'<b>'+('★'.repeat(unit.rank))+'</b>':''):'');
     setHTML(mini,unit?portrait(unit.id):'');
   });
   if(recruit){
-    const afford=Math.min(CAPACITY-total,Math.floor(s.gold/price(recruit)));
     changeText('line-tip',bonus||((repeat?'Repeat · ':'')+'Place '+def.name+' · '+price(recruit)+'g'));
-    changeText('preview-label',bonus||((repeat?'Repeat · ':'')+'Place '+def.name+' · '+(def.hero?1:afford)+' available'));
   }
   for(const card of $('roster').children){
     const u=UNIT_MAP[card.dataset.unit],lock=unlock(u)>s.muster.leaders[0].keep,max=u.hero&&units.some(p=>p.id===u.id);

@@ -1,3 +1,4 @@
+import { warTable } from './war-table.js';
 import { equip } from './regalia.js';
 import { paintRanges } from './ranges.js';
 import { veteran, cooldownOf } from './veterans.js';
@@ -56,7 +57,7 @@ function yard(p,{x,z},index){
   const w=YARD_WIDTH,h=YARD_DEPTH,trim=COLORS[index];
   part(p,'box','#524e44',x,-.09,z,w+1.3,.22,h+1.3);
   // One continuous drill yard. The optional guide is painted by the editor.
-  part(p,'box','#47545a',x,.005,z,w,.09,h);
+  part(p,'box','#284344',x,.005,z,w,.09,h);
   for(const d of [-1,1]){
     part(p,'box','#97825a',x,.062,z+d*(h/2-.26),w-.44,.015,.055);
     part(p,'box',d>0?gold:'#97825a',x+d*(w/2-.26),.062,z,.06,.015,h-.44);
@@ -114,11 +115,19 @@ function weatherBridge(scene){
   wear.rotation.x=-Math.PI/2;wear.position.y=.292;wear.renderOrder=-3;scene.add(wear);
 }
 
-function landscape(world,scene){
+function landscape(world,scene,table){
   weatherBridge(scene);
   // Weathered pavers, wildflower banks and banners are batched into one mesh.
   const p=[];
-  CAMPS.forEach((camp,i)=>yard(p,camp,i));
+  const leather=new THREE.CanvasTexture(table);leather.colorSpace=THREE.SRGBColorSpace;
+  const top=new THREE.Mesh(new THREE.PlaneGeometry(YARD_WIDTH,YARD_DEPTH),
+    new THREE.MeshBasicMaterial({map:leather,toneMapped:false}));
+  top.rotation.x=-Math.PI/2;
+  CAMPS.forEach((camp,i)=>{
+    yard(p,camp,i);
+    const surface=top.clone();
+    surface.position.set(camp.x,.081,camp.z);scene.add(surface);
+  });
   for(const sign of [-1,1]){
     for(let n=0;n<160;n++){
       const x=(7.8+noise(n+213)*(KEEP_X-14))*(n%2?1:-1),z=sign*(bridgeZ+noise(n)*6);
@@ -158,6 +167,7 @@ export class WarField extends Battlefield {
     this.minWidth=20;this.maxWidth=410;this.panLimit=154;this.panDepth=52;
     this.combatText=new CombatText();
     this.clock=0;this.dust=[];this.cameraTarget=null;
+    this.table=warTable();
     this.projection=new THREE.Vector3();
     this.fx=document.createElement('canvas');this.fx.className='atmosphere';this.fx.setAttribute('aria-hidden','true');
     container.appendChild(this.fx);this.ink=this.fx.getContext('2d');
@@ -171,7 +181,7 @@ export class WarField extends Battlefield {
     this.renderer.toneMappingExposure=1.05;
     this.scene.children.find(x=>x.isHemisphereLight)?.color.set('#a7bfeb');
     const rim = new THREE.DirectionalLight('#8fc8ff',.98);rim.position.set(10,15,-33);this.scene.add(rim);
-    this.fires=landscape(this.world,this.scene);
+    this.fires=landscape(this.world,this.scene,this.table);
     this.seal=crossing(this.scene,this.world);
     this.bases=CAMPS.map((camp,i)=>settlement(this.scene,camp,COLORS[i]));
     this.shafts=CAMPS.flatMap(camp=>MINES.map(site=>{
@@ -208,8 +218,10 @@ export class WarField extends Battlefield {
     const wide=Math.min(this.maxWidth,Math.max(270,ratio*85));
     if(editing){
       const single=baseOnly||this.split;
-      const height=this.split&&!baseOnly&&this.viewHeight<390?25.5:27;
-      const width=Math.max(single?29:62,ratio*height);
+      // Reserve a rail above and below the yard for the title and tools.
+      const rails=this.viewWidth<560?Math.min(140,Math.max(112,this.viewHeight*.4)):this.viewHeight<270?86:106;
+      const height=baseOnly?27:Math.max(22.6,YARD_DEPTH*.77*this.viewHeight/Math.max(96,this.viewHeight-rails));
+      const width=Math.max(single?baseOnly?29:26:58,ratio*height);
       this.cameraTarget={x:baseOnly?works.hall.x:this.split?CAMPS[0].x:-128.6,z:0,width};
     }else{
       // Fit both wings plus headroom for health bars even on wide screens.
@@ -284,7 +296,7 @@ export class WarField extends Battlefield {
     for(const [i,camp] of CAMPS.entries()){
       const l=state.muster.leaders[i],p=this.project(camp.x,camp.z);
       c.save();c.translate(p.x,p.y);c.scale(k,.75*k);
-      c.fillStyle='#47545a';c.fillRect(-YARD_WIDTH/2,-YARD_DEPTH/2,YARD_WIDTH,YARD_DEPTH);
+      c.drawImage(this.table,-YARD_WIDTH/2,-YARD_DEPTH/2,YARD_WIDTH,YARD_DEPTH);
       c.lineWidth=.15;c.strokeStyle=COLORS[i];
       c.strokeRect(-YARD_WIDTH/2,-YARD_DEPTH/2,YARD_WIDTH,YARD_DEPTH);
       for(const [name,site] of Object.entries(works)){
@@ -302,7 +314,8 @@ export class WarField extends Battlefield {
       c.restore();
     }
     for(const u of state.units)if(u.rosterId==='plan'){
-      const p=this.project(u.x,u.z+.84);
+      if(this.tokens&&this.editing&&u.commander===0)continue;
+      const p=this.project(u.x,u.z+.26);
       this.paintFigure(c,UNIT_MAP[u.unitId],u,p,k*.66,this.time,this.reducedMotion);
     }
   }
@@ -362,9 +375,10 @@ export class WarField extends Battlefield {
       }
       const {type}=root.userData;
       if(u.rosterId==='plan'){
+        root.visible=!(this.tokens&&this.editing&&u.commander===0);
         // Keep silhouettes inside the selectable rank, even for airborne troops.
         root.scale.multiplyScalar(type==='flying'?.48:type==='mounted'?.55:.65);
-        root.position.z+=.63;
+        root.position.z+=.08;
         if(type==='flying')root.position.y=.4;
       }else if(this.viewWidth<700)root.scale.multiplyScalar(1.1);
     }

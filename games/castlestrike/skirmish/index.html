@@ -24,6 +24,20 @@
     <section id="field" aria-label="Battlefield">
       <div id="crossing"><strong id="owner"></strong><div class="track"><i id="influence"></i></div></div>
       <div id="board" aria-label="Formation facing right. Place up to 48 troops freely. The right edge marches first."></div>
+      <div id="formation-trim" hidden>
+        <div class="formation-head">
+          <span class="rear-label">Rear</span>
+          <strong><i aria-hidden="true"></i><span id="formation-caption"></span></strong>
+          <span class="front-label">Front <svg viewBox="0 0 24 16" aria-hidden="true"><path d="M0 6h12L8 0l16 8-16 8 4-6H0z"/></svg></span>
+        </div>
+        <div id="formation-tools" role="group" aria-label="Formation tools">
+          <button id="grid-toggle" aria-pressed="true" title="Toggle guide lines without snapping"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18"/><path d="M9 3v18m6-18v18M3 9h18M3 15h18"/></svg>Grid</button>
+          <button id="repeat" aria-pressed="false" title="Keep placing this troop (Shift)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11V8q0-3 4-3h13m-4-4 4 4-4 4m5 4v3q0 3-4 3H4m4 4-4-4 4-4"/></svg>Repeat</button>
+          <button id="tokens" aria-pressed="false" title="Use portrait tokens for tight formations"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M5 19c.5-6 4-4 5-6-5-8 9-8 4 0 1 2 4.5 0 5 6"/></svg>Tokens</button>
+          <button id="undo" aria-label="Undo" title="Undo placement (Ctrl+Z)" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3 2 10l7 7M3 10h11q7 0 7 10"/></svg></button>
+          <button id="redo" aria-label="Redo" title="Redo placement (Ctrl+Y)" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 3 7 7-7 7m6-7H10q-7 0-7 10"/></svg></button>
+        </div>
+      </div>
       <button id="map-view">Full map</button>
       <button id="base-view" hidden>My base</button>
       <button id="follow" hidden aria-pressed="false" title="Follow the leading army">Follow</button>
@@ -67,7 +81,7 @@
         </div>
       </aside>
       <section id="line">
-        <header><h2 id="line-title">Recruit troops</h2><span id="line-tip"></span><button id="service-button" aria-haspopup="dialog" title="Service record" hidden>Record</button><button id="close-unit" title="Clear selection (Esc)" hidden>← Recruits</button><button id="grid-toggle" aria-pressed="true" title="Show guide lines without snapping troops">Grid</button><button id="repeat" aria-pressed="false" title="Keep placing the same recruit (Shift)">Repeat</button><button id="scout" aria-haspopup="dialog" title="Scout enemy waves (R)" hidden>Scout</button><button class="codex" aria-label="Open unit guide">Units</button></header>
+        <header><h2 id="line-title">Recruit troops</h2><span id="line-tip"></span><button id="service-button" aria-haspopup="dialog" title="Service record" hidden>Record</button><button id="close-unit" title="Clear selection (Esc)" hidden>← Recruits</button><button id="scout" aria-haspopup="dialog" title="Scout enemy waves (R)" hidden>Scout</button><button class="codex" aria-label="Open unit guide">Units</button></header>
         <div class="command-deck">
           <button id="inspection" aria-haspopup="dialog" aria-labelledby="line-title" aria-describedby="inspect-stats" hidden><span id="inspect-stats"></span></button>
           <div id="roster"></div>
@@ -208,7 +222,7 @@
     <button type="button" id="credits-button">Credits</button>
     <p>Three commanders defend one castle on each side of the crossing. Break through two forward towers and two inner towers to destroy the enemy castle.</p>
     <h3>Set your line</h3>
-    <p>Choose a card, then place up to 48 troops anywhere in camp. Grid toggles the guide lines. Your troops stay where you place them. The gold edge on your right marches first. Keep ranged troops to the left. The top and bottom rows march along the flanks. Troops favor enemies in their own row. Spread out to avoid splash damage or group up to share healing. Survivors regroup when the road clears. Drag troops or tap a troop and its destination to move or swap. Turn on Repeat or hold Shift to place several copies. A star on the placement marker shows a faction bonus. A red cross means the troops are too close. Open Units for abilities and counters.</p>
+    <p>Drag a card into camp, or choose a card and tap any clear spot. Up to 48 troops can march. Their rings can touch. Grid shows guide lines without snapping. Tokens switches to portraits for precise placement. Undo and Redo reverse moves and pre-battle recruitment. Arrow keys nudge a selected troop. The gold edge on your right marches first. Keep ranged troops to the left. The top and bottom rows march along the flanks. Troops favor enemies in their own row. Spread out to avoid splash damage or group up to share healing. Survivors regroup when the road clears. Drag troops or tap a troop and its destination to move or swap. Turn on Repeat or hold Shift to place several copies. A star on the placement marker shows a faction bonus. A red cross means the troops are too close. Open Units for abilities and counters.</p>
     <h3>Mix your armies</h3>
     <p>Each commander leads a faction. Auto gives each commander a different faction. You can also choose Rowan’s and Vale’s armies before battle, including duplicates.</p>
     <div id="guide-factions"></div>
