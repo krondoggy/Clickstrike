@@ -11,6 +11,7 @@ export { FACTION, TROOPS, SHIELD_SECONDS, front, price, unlock, covered } from '
 
 export const KEY = 'castle-strike-teams-v1';
 export const WAVE = 350; // tenths of a second, one opposing pair per turn
+const MAX_COMMANDS = 25000;
 import { FIELD, TOWER_Z, fileOf, KEEP_X, OUTER_X, INNER_X, MINES, position, CAPACITY, RANKS, FILES, isSlot, direction, deploymentOrder, oldSlot, pointOf, setPoint, fits, validPoint, canSwap } from './board.js';
 export { KEEP_X, OUTER_X, INNER_X, MINES, position, CAMPS, previewPosition, FILE_SPACING, ROW_SPACING, direction } from './board.js';
 export const KEEP_COST=[0,320,540];
@@ -206,7 +207,14 @@ function validate(s) {
   check(FACTION.includes(s.faction)&&FACTION.includes(s.enemyFaction)&&!s.roster.length&&!s.enemyRoster.length);
   check(s.wave===(s.status==='preparation'?0:Math.floor(m.tick/WAVE)+(m.timedStart?0:1)));
   if(opening(s))check(s.status==='playing'&&!s.paused&&!s.units.length);
-  check(Array.isArray(m.leaders)&&m.leaders.length===6&&Array.isArray(m.log)&&m.log.length<=25000);
+  check(Array.isArray(m.leaders)&&m.leaders.length===6&&Array.isArray(m.log));
+  check(m.logTruncated===undefined||m.logTruncated===true);
+  // Previous builds could write more history than they could read back.
+  // Recover the current army from its snapshot and keep recent orders.
+  if(m.log.length>MAX_COMMANDS){
+    m.log=m.log.slice(-MAX_COMMANDS/2);
+    m.logTruncated=true;
+  }
   check(Array.isArray(m.picks)&&m.picks.length===2&&m.picks.every(f=>f===''||FACTION.includes(f)));
   for(const [i,l] of m.leaders.entries()){
     check(FACTION.includes(l.faction) && (i%3!==0||l.faction===(i===0?s.faction:s.enemyFaction)));
@@ -498,6 +506,12 @@ function attach({state:s,spawn,teamLimit}) {
       for(const key of fields[cmd.type])entry[key]=cmd[key];
       if(cmd.type==='upgrade'&&cmd.branch)entry.branch=cmd.branch;
       if(cmd.type==='move'||cmd.type==='recruit')setPoint(entry,cmd.point);
+      // Resume uses the match snapshot. Only a full replay needs every order.
+      // Drop the oldest half in one batch before exceeding the save limit.
+      if(m.log.length===MAX_COMMANDS){
+        m.log.splice(0,MAX_COMMANDS/2);
+        m.logTruncated=true;
+      }
       m.log.push(entry);
     }
     return result;

@@ -217,6 +217,8 @@ function peasant(tint){
     for(const d of [-1,1])part(logs,'cylinder',cut,d*.74,1.48+(i?0:.26),-.54+i*.17,.29,.045,.29,0,0,Math.PI/2);
   }
   root.add(bakedMesh(ore),bakedMesh(logs));
+  // Workers and their loads must never leave a silhouette on the cached ground.
+  root.traverse(mesh=>{mesh.castShadow=false;});
   return root;
 }
 
@@ -252,17 +254,22 @@ export function homesteads(scene,shaft,colors){
   return (field,s)=>{
     const scale=field.viewWidth/field.width;
     for(const [i,{base,crew,wheels,sites,model}] of districts.entries()){
-      base.visible=Math.abs(field.center.x-direction(i)*ESTATE_X)<field.width*.53+66;
+      const visible=Math.abs(field.center.x-direction(i)*ESTATE_X)<field.width*.53+66 &&
+        Math.abs(field.center.z-base.position.z)<field.viewHeight/scale*.8+ESTATE_DEPTH/2+12;
+      if(visible!==base.visible)field.sun.shadow.needsUpdate=true;
+      base.visible=visible;
       if(!base.visible)continue;
       const l=s.muster.leaders[i];
       const moving=!field.reducedMotion&&s.status!=='preparation'&&l.peasants.some(p=>p.site==='gold');
       for(const wheel of wheels)wheel.rotation.z=moving?s.time*1.4:0;
       for(const site of sites){
         const {job,root}=site,rank=l.industry?.[job];
-        root.visible=Number.isInteger(rank)&&rank>0&&rank<=3&&
+        const shown=Number.isInteger(rank)&&rank>0&&rank<=3&&
           Math.abs(field.center.x-base.scale.x*root.position.x)<field.width*.5+7&&
           Math.abs(field.center.z-base.position.z-root.position.z)<field.viewHeight/scale*.75+10;
-        if(!root.visible)continue;
+        if(shown!==root.visible||shown&&rank!==site.rank)field.sun.shadow.needsUpdate=true;
+        root.visible=shown;
+        if(!shown)continue;
         if(rank!==site.rank){
           const pieces=variants[job][rank]??=(job==='gold'?headframe:sawmill)(rank);
           root.clear().add(...pieces.map(mesh=>mesh.clone()));

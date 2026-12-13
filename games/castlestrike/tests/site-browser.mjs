@@ -1,0 +1,92 @@
+// Exercise the exact files shipped to Pages, including its project path.
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import {readdir} from 'node:fs/promises';
+import {fileURLToPath, pathToFileURL} from 'node:url';
+
+const root=fileURLToPath(new URL('../../../dist/site/',import.meta.url));
+const base='https://example.test/Clickstrike/';
+const game='games/castlestrike/skirmish/';
+const files=(await readdir(root,{recursive:true})).map(file=>file.replaceAll('\\','/'));
+for(const file of files){
+  assert.ok(!/\/tests\/|\/game\.js$|\/duel\.js$|\/app\.js$|\/music\/|\.mp3$/.test(file),file);
+}
+assert.deepEqual(files.filter(f=>f.startsWith('games/clickstrike/')),['games/clickstrike/index.html']);
+const {chromium}=await import(process.env.PLAYWRIGHT_MODULE?pathToFileURL(process.env.PLAYWRIGHT_MODULE):'playwright');
+const browser=await chromium.launch({
+  headless:true,...(process.env.BROWSER_EXECUTABLE?{executablePath:process.env.BROWSER_EXECUTABLE}:{channel:'chrome'}),
+  args:['--enable-webgl','--ignore-gpu-blocklist','--use-angle=swiftshader','--enable-unsafe-swiftshader'],
+});
+try{
+  const page=await browser.newPage({viewport:{width:1280,height:800},reducedMotion:'reduce'});
+  const errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  await page.route('**/*',async route=>{
+    const url=route.request().url();
+    if(url.startsWith(base)){
+      const name=decodeURIComponent(new URL(url).pathname.slice(new URL(base).pathname.length));
+      const file=name===''||name.endsWith('/')?name+'index.html':name;
+      if(files.includes(file))return route.fulfill({path:path.join(root,file)});
+    }
+    errors.push(url);
+    return route.abort();
+  });
+
+  for(const alias of ['','games/clickstrike/','games/castlestrike/',game+'duel.html']){
+    await page.goto(base+alias+'?mode=frontier#play',{waitUntil:'commit'});
+    await page.waitForURL(base+game+'?mode=frontier#play');
+    await page.waitForFunction(()=>!!window.castleStrike);
+    assert.equal(await page.getAttribute('#modes [aria-current]','data-mode'),'frontier');
+    assert.ok(await page.isVisible('#new'));
+  }
+  await page.goto(base+game);
+  await page.waitForFunction(()=>!!window.castleStrike);
+  assert.equal(await page.getAttribute('#modes [aria-current]','data-mode'),'skirmish');
+  await page.click('#modes [data-mode=frontier]');
+  await page.waitForFunction(()=>!!window.castleStrike);
+  await page.click('#new');
+  await page.waitForFunction(()=>castleStrike.battlefield?.renderedState);
+  assert.equal(await page.evaluate(()=>castleStrike.state.muster.leaders[0].peasants.length),0);
+  await page.click('#keep');
+  await page.click('[data-hire=gold]');
+  assert.equal(await page.textContent('#gold-count'),'1');
+  assert.ok(await page.evaluate(()=>getComputedStyle(document.querySelector('.work-yard'),'::before').backgroundImage.includes('keep-workers-')));
+  await page.click('#keep-panel .close');
+  await page.click('#home');
+  await page.reload();
+  await page.click('#continue');
+  await page.waitForFunction(()=>castleStrike.battlefield?.renderedState);
+  assert.equal(await page.evaluate(()=>castleStrike.state.muster.leaders[0].peasants.length),1);
+  // Reuse the same page and renderer. Compare identical opening views after
+  // the assets have warmed up, and check that old match snapshots can die.
+  const client=await page.context().newCDPSession(page);
+  const snapshots=[];
+  await page.evaluate(()=>{window.oldMatches=[];});
+  for(let i=0;i<6;i++){
+    await page.evaluate(()=>{
+      oldMatches.push(new WeakRef(castleStrike.state));
+      for(const id of ['home','new','accept'])document.getElementById(id).click();
+    });
+    await page.waitForFunction(()=>castleStrike.state!==oldMatches.at(-1).deref()&&
+      castleStrike.battlefield.lastState===castleStrike.state);
+    await client.send('HeapProfiler.collectGarbage');
+    const sample=await page.evaluate(()=>{
+      const f=castleStrike.battlefield;
+      return {canvases:document.querySelectorAll('canvas').length,flags:f.flags.length,
+        listeners:f.listeners.length,...f.renderer.info.memory};
+    });
+    const {usedSize}=await client.send('Runtime.getHeapUsage');
+    snapshots.push({...sample,heapMiB:Math.round(usedSize/1048576*10)/10});
+    if(i===0)continue;
+    const {heapMiB,...baseline}=snapshots[0];
+    assert.deepEqual(sample,baseline,'opening scene resources should plateau');
+  }
+  await client.send('HeapProfiler.collectGarbage');
+  const retained=await page.evaluate(()=>oldMatches.filter(ref=>ref.deref()).length);
+  console.log('Rematches',snapshots[0],snapshots.at(-1),'retained states',retained);
+  assert.equal(retained,0,'old matches must be reclaimable');
+  assert.deepEqual(errors,[]);
+  console.log('Pages redirects, both 3v3 modes, assets, hire and resume passed.');
+}finally{
+  await browser.close();
+}

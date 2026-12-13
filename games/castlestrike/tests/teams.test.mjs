@@ -335,6 +335,33 @@ test('Save, resume and replay preserve future decisions and reject malformed or 
   assert.equal(replay.serialize(),g.serialize());
 });
 
+test('Long formation edits stay resumable after command history rolls over',()=>{
+  const g=teams({frontier:true}),m=g.state.muster;
+  act(g,'recruit',{slot:0,id:'footman'});
+  for(let i=0;i<24999;i++)act(g,'move',{slot:i%2,to:1-i%2});
+  assert.equal(m.log.length,25000);
+  assert.equal(m.logTruncated,undefined);
+  assert.equal(g.command({type:'move',slot:0,to:1}).ok,false);
+  assert.equal(m.log.length,25000);
+  const previous=JSON.parse(g.serialize());
+  previous.muster.log.push(...previous.muster.log.slice(-2));
+  const recovered=resume(JSON.stringify(previous)).state.muster;
+  assert.equal(recovered.logTruncated,true);
+  assert.ok(recovered.log.length<25000);
+  assert.deepEqual(recovered.leaders,m.leaders);
+  act(g,'move',{slot:1,to:2});
+  assert.equal(m.logTruncated,true);
+  assert.ok(m.log.length<25000);
+  assert.deepEqual(m.log.at(-1),{tick:0,type:'move',slot:1,to:2});
+  const save=g.serialize(),restored=resume(save);
+  assert.equal(restored.serialize(),save);
+  for(const game of [g,restored]){
+    act(game,'move',{slot:2,to:3});
+    game.update(36);
+  }
+  assert.equal(restored.serialize(),g.serialize());
+});
+
 test('A longer opening march still reaches combat before the second wave',()=>{
   const g=teams({seed:2}),s=g.state;
   recruits(g);act(g,'start');

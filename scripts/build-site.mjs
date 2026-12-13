@@ -1,0 +1,56 @@
+// Build just the public 3v3 game. Old entry points are bookmarks only.
+import { createRequire } from 'node:module';
+import { copyFile, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+const { build } = createRequire(import.meta.url)('esbuild');
+
+const root = fileURLToPath(new URL('../', import.meta.url));
+const output = path.join(root, 'dist/site');
+const game = 'games/castlestrike/skirmish';
+const source = name => readFile(path.join(root, name), 'utf8');
+async function copy(name) {
+  const target = path.join(output, name);
+  await mkdir(path.dirname(target), {recursive:true});
+  await copyFile(path.join(root, name), target);
+}
+
+await rm(output, {recursive:true, force:true});
+const result = await build({
+  absWorkingDir:root, entryPoints:[game+'/war.js', game+'/teams.css'],
+  outdir:path.join(output, game), bundle:true, minify:true, target:'es2022',
+  format:'esm', metafile:true, legalComments:'inline',
+  entryNames:'[name]-[hash]', assetNames:'art/[name]-[hash]',
+  loader:{'.ttf':'file','.png':'file','.webp':'file','.svg':'file'},
+  // 3v3 only plays effects. Leave the legacy soundtrack out of the site.
+  plugins:[{name:'effects-only', setup(builder){
+    builder.onLoad({filter:/[\\/]music[\\/]playlist\.js$/}, () => ({contents:'export default [];'}));
+  }}],
+});
+const outputs = Object.entries(result.metafile.outputs);
+let html = await source(game+'/index.html');
+for (const file of ['war.js','teams.css']) {
+  const match = outputs.find(([,meta]) => meta.entryPoint === game+'/'+file);
+  if (!match || !html.includes('"'+file+'"')) throw new Error('Missing entry '+file);
+  html = html.replace('"'+file+'"', '"'+path.basename(match[0])+'"');
+}
+const licenses = ['LICENSE','games/castlestrike/vendor/THREE-LICENSE.txt',
+  'games/castlestrike/assets/CINZEL-LICENSE.txt','games/castlestrike/assets/INTER-LICENSE.txt'];
+const text = (await Promise.all(licenses.map(source))).join('\n\n');
+html = html.replace('<!-- licenses -->', () =>
+  '<a href="../../../assets/audio/sfx/credits.html" target="_blank" rel="noopener">Sound credits</a><pre>'+
+  text.replaceAll('&','&amp;').replaceAll('<','&lt;')+'</pre>');
+await writeFile(path.join(output, game, 'index.html'),html);
+
+for (const file of ['index.html','404.html','favicon.svg','.nojekyll','LICENSE']) await copy(file);
+const audio = 'assets/audio/sfx';
+for (const file of await readdir(path.join(root,audio),{recursive:true})) {
+  if (/\.(wav|ogg)$/.test(file) || file==='credits.html') await copy(path.join(audio,file));
+}
+const redirect = await source('index.html');
+for (const file of ['games/clickstrike/index.html','games/castlestrike/index.html',game+'/duel.html']) {
+  const relative = path.posix.relative(path.posix.dirname(file),game) || '.';
+  await mkdir(path.join(output,path.dirname(file)),{recursive:true});
+  await writeFile(path.join(output,file),redirect.replace('href="'+game+'/"','href="'+relative+'/"'));
+}
+console.log('Built Castle Strike 3v3 in dist/site');

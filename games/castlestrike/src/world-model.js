@@ -4,8 +4,8 @@ import { part, bake, bakedMesh, armyMaterial, geometry } from './unit-models.js'
 const TAU = Math.PI * 2;
 function random(seed = 8121) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t ^= t + Math.imul(t ^ t >>> 7, 61 | t); return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 
-function terrainTexture() {
-  const canvas = document.createElement('canvas'); canvas.width = 2048; canvas.height = 1024;
+function paintMeadow(canvas) {
+  canvas.width = 2048; canvas.height = 1024;
   const c = canvas.getContext('2d'), r = random(43);
   c.fillStyle = '#4f733a'; c.fillRect(0, 0, 2048, 1024);
   for (let i = 0; i < 14000; i++) {
@@ -27,9 +27,6 @@ function terrainTexture() {
   // The banks are painted into the grass, keeping the shallow water distinct.
   c.fillStyle = '#a59a70'; c.fillRect(963, 0, 122, 1024);
   c.fillStyle = '#657c5a'; c.fillRect(979, 0, 90, 1024);
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace; texture.anisotropy = 4;
-  return texture;
 }
 
 function leafTexture() {
@@ -48,16 +45,20 @@ function leafTexture() {
 
 export { makeCastle } from './castle-model.js';
 
-function instanced(scene, parts, transforms, shadows = true, material = armyMaterial) {
-  const mesh = new THREE.InstancedMesh(bake(parts), material, transforms.length);
+function instanced(scene, shape, transforms, shadows = true, material = armyMaterial) {
+  const mesh = new THREE.InstancedMesh(shape, material, transforms.length);
   const dummy = new THREE.Object3D();
   transforms.forEach((p, i) => { dummy.position.set(p[0], p[1], p[2]); dummy.rotation.set(0, p[3] || 0, 0); dummy.scale.setScalar(p[4] || 1); dummy.updateMatrix(); mesh.setMatrixAt(i, dummy.matrix); });
   mesh.castShadow = shadows; mesh.receiveShadow = true; scene.add(mesh);
   return mesh;
 }
 
-export function createWorld(scene, reserveGround = () => false, bridgeZ = 9.3) {
-  const r = random(1449), texture = terrainTexture();
+export function createWorld(scene, reserveGround = () => false, bridgeZ = 9.3, { paintTerrain = true } = {}) {
+  // 3v3 paints the entire road and estates on this same canvas before the first frame.
+  const canvas = document.createElement('canvas');
+  if (paintTerrain) paintMeadow(canvas);
+  const r = random(1449), texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace; texture.anisotropy = 4;
   texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
   texture.repeat.set(240 / 120, 240 / 66); texture.offset.set((1 - 240 / 120) / 2, (1 - 240 / 66) / 2);
   const groundMaterial = new THREE.MeshStandardMaterial({ map: texture, roughness: 1 });
@@ -116,7 +117,17 @@ export function createWorld(scene, reserveGround = () => false, bridgeZ = 9.3) {
       part(p, 'foliage', greens[i][2], .7, 4.8, .25, 2.8, 2.1, 2.8);
       part(p, 'box', '#655135', .62, 2.2, .1, .22, 1.85, .25, .1, 0, -.5);
     }
-    scenery.push(instanced(scene, p, treeTransforms[i], true, foliageMaterial));
+    // A forest-wide instance batch intersects nearly every camera view. Divide
+    // it into six columns and four rows so Three can cull whole groves in
+    // either the camera or light pass, while sharing one shape per species.
+    const shape = bake(p), groves = new Map();
+    for (const transform of treeTransforms[i]) {
+      const [x, , z] = transform;
+      const key = Math.floor(x / 33) + ':' + Math.floor(z / 45);
+      if (!groves.has(key)) groves.set(key, []);
+      groves.get(key).push(transform);
+    }
+    for (const grove of groves.values()) scenery.push(instanced(scene, shape, grove, true, foliageMaterial));
   }
   for (let i = 0; i < 150; i++) {
     const x = r() * 110 - 55, z = r() * 52 - 26;
@@ -127,7 +138,7 @@ export function createWorld(scene, reserveGround = () => false, bridgeZ = 9.3) {
   part(rocks, 'rock', '#798476', 0, .35, 0, 1.7, 1.08, 1.4);
   part(rocks, 'rock', '#929783', .57, .22, .35, .9, .61, .72);
   part(rocks, 'sphere', '#607e46', -.37, .22, -.27, .96, .34, .6);
-  scenery.push(instanced(scene, rocks, rockTransforms));
+  scenery.push(instanced(scene, bake(rocks), rockTransforms));
   for (let i = 0; i < 650; i++) {
     const x = r() * 111 - 55.5, z = r() * 51 - 25.5;
     if (Math.abs(x) < 6.8 || Math.abs(z) < 9.4 || reserveGround(x,z,0)) continue;
@@ -136,14 +147,14 @@ export function createWorld(scene, reserveGround = () => false, bridgeZ = 9.3) {
   }
   const grass = [];
   for (let i = 0; i < 4; i++) part(grass, 'cone', i % 2 ? '#839d4c' : '#617f3b', (i % 2) * .25, .21, Math.floor(i / 2) * .25, .16, .48 + i * .05, .15, 0, 0, (i - 2) * .16);
-  scenery.push(instanced(scene, grass, grassTransforms, false));
+  scenery.push(instanced(scene, bake(grass), grassTransforms, false));
   for (let i = 0; i < 3; i++) {
     const p = [];
     for (let j = 0; j < 3; j++) {
       part(p, 'cylinder', '#4a703c', j * .19, .21, Math.sin(j) * .21, .035, .4, .035);
       part(p, 'sphere', ['#e6d389', '#bdd2bb', '#a69ac5'][i], j * .19, .43 + j * .035, Math.sin(j) * .21, .2, .16, .2);
     }
-    scenery.push(instanced(scene, p, flowerTransforms[i], false));
+    scenery.push(instanced(scene, bake(p), flowerTransforms[i], false));
   }
   // Wayside masonry, broken columns, camp supplies and warm braziers.
   for (const sign of [-1, 1]) {

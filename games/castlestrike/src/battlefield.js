@@ -14,7 +14,7 @@ const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
 /** A read-only view of the simulation. Its camera, selection and animations are
  * entirely local; no gameplay state is ever changed by the renderer. */
 export class Battlefield {
-  constructor(container, { onSelect = () => {}, onGround = () => {}, onHover = () => {}, reserveGround, bridgeZ = 9.3 } = {}) {
+  constructor(container, { onSelect = () => {}, onGround = () => {}, onHover = () => {}, reserveGround, bridgeZ = 9.3, paintTerrain = true } = {}) {
     this.bridgeZ = bridgeZ;
     this.groundHeight = (x, z) => bridgeHeight(x, z, bridgeZ);
     this.container = container; this.onSelect = onSelect; this.onGround = onGround; this.onHover = onHover;
@@ -55,7 +55,7 @@ export class Battlefield {
       sun.shadow.bias = -.00018; sun.shadow.normalBias = .055; sun.shadow.radius = 2;
       this.scene.add(sun); this.sun = sun;
       const fill = new THREE.DirectionalLight('#98c5d7', .6); fill.position.set(20, 15, -40); this.scene.add(fill);
-      this.world = createWorld(this.scene, reserveGround, bridgeZ);
+      this.world = createWorld(this.scene, reserveGround, bridgeZ, { paintTerrain });
       this.unitGroup = new THREE.Group(); this.scene.add(this.unitGroup);
       this.effectGroup = new THREE.Group(); this.scene.add(this.effectGroup);
       this._makeDecorations(); this._makeHealthBars(); this._makeGrid();
@@ -193,7 +193,10 @@ export class Battlefield {
     this._listen(this.canvas, 'pointercancel', event => { this._clearHover(); this.drag = null; this.pinch = null; this.touchPointers.delete(event.pointerId); });
     this._listen(this.canvas, 'pointerleave', () => { this._clearHover(); if (this.gridHover) this.gridHover.visible = false; if (this.targetMarker) this.targetMarker.visible = false; this.targetPoint = null; });
     this._listen(this.canvas, 'webglcontextlost', event => { this._clearHover(); event.preventDefault(); this.contextLost = true; });
-    this._listen(this.canvas, 'webglcontextrestored', () => { this.contextLost = false; });
+    this._listen(this.canvas, 'webglcontextrestored', () => {
+      this.contextLost = false;
+      if (this.sun) this.sun.shadow.needsUpdate = true;
+    });
   }
 
   _setRay(event) {
@@ -341,14 +344,30 @@ export class Battlefield {
         object = makeCastle(structure.team, structure.kind === 'tower');
         object.position.set(structure.x, 0, structure.z); object.rotation.y = structure.team === 'player' ? Math.PI / 2 : -Math.PI / 2;
         this.scene.add(object); this.structures.set(structure.id, object); this.flags.push(...(object.userData.flags || []));
+        this.sun.shadow.needsUpdate = true;
       }
       object.userData.structure = structure;
       const alive = structure.hp > 0;
+      if (object.scale.y !== (alive ? 1 : .14)) this.sun.shadow.needsUpdate = true;
       for (const flag of object.userData.flags) flag.visible = alive;
       object.scale.y = alive ? 1 : .14;
       object.position.y = alive ? 0 : -.3;
     }
-    for (const [id, object] of this.structures) if (!seen.has(id)) { this.scene.remove(object); this.structures.delete(id); }
+    for (const [id, object] of this.structures) if (!seen.has(id)) {
+      this.scene.remove(object);
+      this.structures.delete(id);
+      this._releaseFlags(object);
+      this.sun.shadow.needsUpdate = true;
+    }
+  }
+
+  _releaseFlags(object) {
+    // Pennants have private, deformable meshes. Castle bodies share templates.
+    for (const group of object.userData.flags) {
+      const index = this.flags.indexOf(group);
+      if (index !== -1) this.flags.splice(index, 1);
+      for (const mesh of group.children) mesh.geometry.dispose();
+    }
   }
 
   _bar(index, x, y, z, width, ratio, team) {
@@ -364,7 +383,11 @@ export class Battlefield {
       const spec = UNIT.get(unit.unitId); if (!spec) continue;
       seen.add(unit.id); let object = this.units.get(unit.id);
       if (object && (object.userData.model !== spec.model || object.userData.team !== unit.team)) { this.unitGroup.remove(object); this.units.delete(unit.id); object = null; }
-      if (!object) { object = createUnitModel(spec.model || 'footman', unit.team); this.units.set(unit.id, object); this.unitGroup.add(object); }
+      if (!object) {
+        object = createUnitModel(spec.model || 'footman', unit.team);
+        if (!this.sun.shadow.autoUpdate) for (const mesh of object.userData.joints) mesh.castShadow = false;
+        this.units.set(unit.id, object); this.unitGroup.add(object);
+      }
       object.userData.unit = unit;
       object.position.x = unit.x; object.position.z = unit.z;
       object.rotation.y = Number.isFinite(unit.heading) ? unit.heading : unit.team === 'player' ? Math.PI / 2 : -Math.PI / 2;
@@ -418,13 +441,19 @@ export class Battlefield {
 
   render(state, dt = 0) {
     if (this.disposed || !state) return;
+    const newMatch = this.lastState !== state || state.time < this.motion.lastTick;
     this.lastState = state;
     const frame = this.motion.sample(state, this._visibleUnits(state), dt);
     this.time = frame.time; this.renderedState = { ...state, units: frame.units, structures: frame.structures, effects: frame.effects };
     if (frame.reset) {
       this._clearHover();
-      for (const object of this.units.values()) this.unitGroup?.remove(object);
-      this.units.clear();
+      // A slow frame can reset interpolation while the same army is still alive.
+      if (newMatch) {
+        for (const object of this.units.values()) this.unitGroup?.remove(object);
+        this.units.clear();
+        for (const object of this.effects.values()) { this.effectGroup.remove(object); disposeCombatEffect(object); }
+        this.effects.clear();
+      }
     }
     this.onFrame?.(frame);
     if (this.fallback) { this._renderFallback(this.renderedState); this._refreshHover(); return; }
@@ -531,6 +560,8 @@ export class Battlefield {
     this.disposed = true; this.resizeObserver?.disconnect();
     this.listeners.forEach(([target, event, fn, options]) => target.removeEventListener(event, fn, options));
     this.statusMarkers?.destroy();
+    for (const structure of this.structures.values()) this._releaseFlags(structure);
+    this.structures.clear();
     for (const object of this.effects.values()) disposeCombatEffect(object);
     // Unit templates are intentionally shared across battlefield instances.
     this.renderer?.dispose(); this.canvas.remove(); this.units.clear(); this.effects.clear();

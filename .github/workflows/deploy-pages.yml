@@ -24,12 +24,14 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Prepare site
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Build Castle Strike 3v3
         run: |
-          node scripts/music-manifest.mjs
-          mkdir _site
-          cp index.html favicon.svg 404.html LICENSE CHANGELOG.md .nojekyll _site/
-          cp -r assets shared games _site/
+          npm install --ignore-scripts --no-audit --no-fund
+          npm run build:site
 
       - name: Setup Pages
         uses: actions/configure-pages@v5
@@ -37,7 +39,7 @@ jobs:
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: _site
+          path: dist/site
 
       - name: Deploy to GitHub Pages
         id: deployment

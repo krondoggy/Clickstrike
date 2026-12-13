@@ -40,6 +40,5 @@ http.createServer(async (req, res) => {
     }
   } catch { res.writeHead(404).end('Not found'); }
 }).listen(port, '127.0.0.1', () => {
-  console.log(`Castle Strike skirmish  http://localhost:${port}/games/castlestrike/skirmish/`);
-  console.log(`Original campaign       http://localhost:${port}/games/castlestrike/`);
+  console.log(`Castle Strike 3v3  http://localhost:${port}/games/castlestrike/skirmish/`);
 });

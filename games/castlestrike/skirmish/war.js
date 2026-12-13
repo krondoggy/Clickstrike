@@ -244,8 +244,10 @@ const glyph=k=>'<svg class="'+k+'" viewBox="0 0 24 24" aria-hidden="true"><path 
 const setHTML=(node,html)=>{if(node._html!==html){node.innerHTML=html;node._html=html;}};
 const changeText=(id,t)=>{if($(id).textContent!==String(t))$(id).textContent=t;};
 const edits=formationHistory();
+let lastBoard;
 function enter(match){
   edits.reset();
+  lastBoard=null;
   game=match;finished=false;returnToLive=true;repeat=false;
   $('repeat').setAttribute('aria-pressed','false');clearDrag();const s=game.state;
   $('menu').hidden=true;$('arena').inert=false;
@@ -606,12 +608,41 @@ function waveFlash(s){
   flash.textContent='Wave '+s.wave+'   ·   '+NAMES[pair]+' ('+name(factionOf(s,pair))+') vs '+NAMES[pair+3]+' ('+name(factionOf(s,pair+3))+')';
   flash.hidden=false; clearTimeout(flashTimer);flashTimer=setTimeout(()=>flash.hidden=true,2350);
 }
+const hints={guard:'Sunwall · +70 shield',pack:'Pack hunt · +15% speed',harvest:'In Soul Harvest range at launch',
+    bloom:'In Wild Bloom range at launch',vow:'In Last Vow range at launch'};
+function renderMarkers(slots,summary){
+  slots.forEach((unit,j)=>{
+    const cell=$('board').children[j],mini=$('mini').children[j];
+    const point=pointOf(j,unit),guide=gridSlot(point);
+    const label='Row '+(1+fileOf(guide))+', rank '+(1+rankOf(guide))+(rankOf(guide)===0?' rear':rankOf(guide)===RANKS-1?' front':'')+', '+(unit?UNIT_MAP[unit.id].name+' rank '+unit.rank:'empty');
+    const shield=covered(slots,j),hasPack=pack(slots,j);
+    if(shield)summary.count++;
+    if(hasPack)summary.paired++;
+    const hint=recruit&&!unit&&fits(slots,point,-1,recruit)?placementHint(slots,j,recruit):'';
+    const tags=(hint?' hint '+hint:'')+(rankOf(guide)===RANKS-1?' front':'')+(unit?' occupied':'')+(j===selected?' active':'')+(shield?' covered':hasPack?' paired':'');
+    for(const b of [cell,mini]){
+      locateMarker(b,point,unit?.id);
+      const css='square'+tags;
+      if(b.className!==css)b.className=css;
+      const title=label+(hint?' · '+hints[hint]:'')+(shield?' · 70 shield':hasPack?' · +15% attack speed':'');
+      if(b.getAttribute('aria-label')!==title){b.title=unit?title:'';b.setAttribute('aria-label',title);}
+    }
+    setHTML(cell,unit?portrait(unit.id)+(shield?glyph('shield'):hasPack?glyph('rank'):'')+(unit.rank>1?'<b>'+('★'.repeat(unit.rank))+'</b>':''):'');
+    setHTML(mini,unit?portrait(unit.id):'');
+  });
+}
 function formation(s){
   const slots=me(),units=slots.filter(Boolean),edit=field.editing;
   const p=slots[selected],def=UNIT_MAP[p?.id||recruit];
   const total=units.length,prep=beforeMarch(s);
-  const count=slots.filter((_,i)=>covered(slots,i)).length;
-  const paired=slots.filter((_,i)=>pack(slots,i)).length;
+  // The same formation appears on the large board and its miniature. A
+  // countdown tick, a delivery or a hit in the lane doesn't change either.
+  const order=s.muster.log.at(-1);
+  if(!lastBoard||lastBoard.order!==order||lastBoard.selected!==selected||lastBoard.recruit!==recruit){
+    lastBoard={order,selected,recruit,count:0,paired:0};
+    renderMarkers(slots,lastBoard);
+  }
+  const {count,paired}=lastBoard;
   const army=ARMIES[s.faction];
   const focus=selectedUnit(),panel=$('inspection');
   if(!focus&&inspected!==null)inspected=field.selected=null;
@@ -650,8 +681,6 @@ function formation(s){
   changeText('map-view',edit||!field.overview?'Full map':prep?'My camp':'Bridge view');
   if(field.baseOnly&&!frontier)changeText('preview-label','Your base  ·  Select a building');
   $('board').classList.toggle('placing',!!recruit||!!p);
-  const hints={guard:'Sunwall · +70 shield',pack:'Pack hunt · +15% speed',harvest:'In Soul Harvest range at launch',
-    bloom:'In Wild Bloom range at launch',vow:'In Last Vow range at launch'};
   const hoverHint=placement.hint||miniature.hint;
   const bonus=hints[hoverHint]||(hoverHint==='blocked'?'Footprints overlap':'');
   const trim=$('formation-trim');
@@ -659,23 +688,6 @@ function formation(s){
   if(trim.dataset.cue!==hoverHint)trim.dataset.cue=hoverHint;
   changeText('formation-caption',cue||(recruit?def.name+'  ·  '+costLabel(recruit):p?def.name:('Formation  '+total+'/'+CAPACITY)));
   if(bonus)changeText('line-tip',bonus);
-  slots.forEach((unit,j)=>{
-    const cell=$('board').children[j],mini=$('mini').children[j];
-    const point=pointOf(j,unit),guide=gridSlot(point);
-    const label='Row '+(1+fileOf(guide))+', rank '+(1+rankOf(guide))+(rankOf(guide)===0?' rear':rankOf(guide)===RANKS-1?' front':'')+', '+(unit?UNIT_MAP[unit.id].name+' rank '+unit.rank:'empty');
-    const shield=covered(slots,j),hasPack=pack(slots,j);
-    const hint=recruit&&!unit&&fits(slots,point,-1,recruit)?placementHint(slots,j,recruit):'';
-    const tags=(hint?' hint '+hint:'')+(rankOf(guide)===RANKS-1?' front':'')+(unit?' occupied':'')+(j===selected?' active':'')+(shield?' covered':hasPack?' paired':'');
-    for(const b of [cell,mini]){
-      locateMarker(b,point,unit?.id);
-      const css='square'+tags;
-      if(b.className!==css)b.className=css;
-      const title=label+(hint?' · '+hints[hint]:'')+(shield?' · 70 shield':hasPack?' · +15% attack speed':'');
-      if(b.getAttribute('aria-label')!==title){b.title=unit?title:'';b.setAttribute('aria-label',title);}
-    }
-    setHTML(cell,unit?portrait(unit.id)+(shield?glyph('shield'):hasPack?glyph('rank'):'')+(unit.rank>1?'<b>'+('★'.repeat(unit.rank))+'</b>':''):'');
-    setHTML(mini,unit?portrait(unit.id):'');
-  });
   if(recruit){
     changeText('line-tip',bonus||((repeat?'Repeat · ':'')+'Place '+def.name+' · '+costLabel(recruit)));
   }
@@ -692,7 +704,7 @@ function formation(s){
     if(card.getAttribute('aria-pressed')!==pressed)card.setAttribute('aria-pressed',pressed);
     const copies=units.filter(p=>p.id===u.id).length;
     const badge=card.querySelector('.copies');
-    badge.hidden=!copies;
+    if(badge.hidden!==!copies)badge.hidden=!copies;
     if(badge.textContent!==String(copies))badge.textContent=copies;
     setHTML(card.querySelector('.purchase'),max?'Recruited':lock?'<i class="lock"></i>'+keepName(unlock(u)):
       frontier?purchase(u.id,s.muster.leaders[0],price(u.id)):'<i class="coin"></i>'+price(u.id));
@@ -790,7 +802,8 @@ function updateHud(){
     const bank=k?'east':'west',liveCount=counts.slice(k*3,k*3+3).reduce((n,a)=>n+a,0);
     changeText(bank+'-count',liveCount+' '+(liveCount===1?'troop':'troops'));
     changeText(bank+'-towers',towers.filter(t=>t.hp>0).length+'/4 towers');
-    panel.querySelector('.hp').textContent=fmt(castle.hp);
+    const hp=panel.querySelector('.hp'),health=fmt(castle.hp);
+    if(hp.textContent!==health)hp.textContent=health;
     panel.querySelector('.track i').style.width=(100*castle.hp/castle.maxHp)+'%';
     setHTML(panel.querySelector('small'),towers.map(t=>'<i title="'+(t.id.includes('inner')?'Inner':'Forward')+' tower · '+fmt(t.hp)+' HP" style="--hp:'+100*t.hp/t.maxHp+'%"></i>').join('')+
       [0,1,2].map(n=>{
@@ -842,6 +855,9 @@ function frame(now) {
   previous=previous?Math.max(previous,now):performance.now();
   if (menuOpen()||activeDialog||finished||!game)return;
   const s=game.state;
+  // Keep paused navigation fluid, but leave the GPU idle between HUD ticks
+  // when the camera is at rest. Commands still update the HUD immediately.
+  if(s.paused&&!field.cameraTarget&&!field.drag&&!field.touchPointers.size&&now-lastHud<100)return;
   audio.setActivity({paused:s.paused,hidden:false,ended:false});
   game.update((opening(s)?elapsed:dt)*s.speed);
   if (s.wave!==shownWave||now-lastHud>=100) { updateHud();lastHud=now; }

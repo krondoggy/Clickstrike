@@ -10,6 +10,7 @@ function fixture() {
   const field = Object.assign(Object.create(Battlefield.prototype), {
     fallback: true, viewWidth: 800, viewHeight: 500, width: 100, mode: 'battle',
     center: new THREE.Vector3(), touchPointers: new Map(), listeners: [],
+    structures: new Map(), flags: [],
     units: new Map(), effects: new Map(), hoverPointer: null, hoverUnit: null, hoverCheckedAt: -Infinity,
     fallbackUnits: [soldier()],
     onHover: (unit, point) => callbacks.push({ unit, point }),
@@ -43,6 +44,29 @@ test('a stationary battlefield pointer refreshes health, clears dead units, and 
   field.fallbackUnits = [soldier({ id: 'unit-2' })];
   field._refreshHover(firstCheck + 400);
   assert.equal(callbacks.at(-1).unit.id, 'unit-2', 'Units moving under a stationary pointer are detected');
+});
+
+test('removing forts frees only their private flag meshes, exactly once', () => {
+  const { field } = fixture();
+  field.scene = new THREE.Scene();
+  field.sun = new THREE.DirectionalLight();
+  const fort = { id:'keep', team:'player', kind:'castle', x:0, z:0, hp:100 };
+  field._syncStructures({ structures:[fort] });
+  const flags = [...field.flags], meshCount = flags.flatMap(group=>group.children).length;
+  assert.ok(meshCount>0);
+  let released=0, shared=0;
+  for(const group of flags)for(const mesh of group.children){
+    mesh.geometry.addEventListener('dispose',()=>released++);
+  }
+  const body = field.structures.get(fort.id).children[0].geometry;
+  const onDispose = ()=>shared++;
+  body.addEventListener('dispose',onDispose);
+  field._syncStructures({ structures:[] });
+  field.destroy();
+  body.removeEventListener('dispose',onDispose);
+  assert.equal(field.flags.length,0);
+  assert.equal(released,meshCount);
+  assert.equal(shared,0);
 });
 
 test('3D picking resolves nested meshes to their current live or formation-preview unit', () => {

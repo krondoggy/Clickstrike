@@ -151,9 +151,9 @@ You earn 40 gold every ten seconds and another four when you control the crossin
 - `npm test` runs the simulation suite. `npm run test:skirmish` builds and checks both offline games in Chrome. Install Playwright with `npm install --no-save playwright` or point `PLAYWRIGHT_MODULE` to its entry module. Set `BROWSER_EXECUTABLE` for a specific Chromium executable.
 - In 3v3, `armies.js` defines faction traits and troop profiles. The additional troops share data in `src/recruits.js` with the renderer. `cards.js` renders the recruitment cards and unit guide. `lineup.js` handles the rules, AI and recorded commands. `war.js`, `theatre.js` and `score.js` handle input, rendering and audio. The shared engine advances in 100 ms steps. The 3v3 save key is `castle-strike-teams-v1`. Games run locally with one human player.
 
-## 1v1 Manual March
+## Archived 1v1 Manual March
 
-[Play the duel](https://krondoggy.github.io/Clickstrike/games/castlestrike/skirmish/duel.html). This mode retains its existing `castle-strike-skirmish-v1` save, training buildings, Escort and manual wave releases. Use M to march and Space to pause.
+Open the local duel file created by `npm run build:castle`. This mode retains its existing `castle-strike-skirmish-v1` save, training buildings, Escort and manual wave releases. Use M to march and Space to pause.
 
 1. Choose a faction and difficulty, then New skirmish. You have 240 gold. Select Barracks and Range in sequence. The first two suggested plots are neighbors. Rear plots hold three troops, other plots hold two. Gate plots boost the corresponding tower's attack by 25%.
 2. Begin battle. Your two starting guards head to the bridge. The buildings train automatically. Horizontal or vertical frontline and backline neighbors train 15% faster. A second neighbor does not stack this bonus.
