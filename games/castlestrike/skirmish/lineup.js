@@ -1,3 +1,4 @@
+import { planMarch } from './march.js';
 import { SPECIALS, MAX_SKILL, costOf, castSpecial } from './specials.js';
 import { createGame, restoreGame } from '../src/engine.js';
 import { COSTS, TECH, newForge, forgeLevel, nextResearch } from './forge.js';
@@ -394,7 +395,7 @@ function attach({state:s,spawn,teamLimit}) {
     if(attack.unitId==='graveengine')target.curseTime=Math.max(target.curseTime,3);
   }
   const cast=(u,target,tools)=>castSpecial(s,u,target,tools);
-  return {command,tick,cast,onSummon,onDeath,onImpact,structureDamage:1,towerPower:()=>.85,fortressVictoryOnly:true,controlMessage:'Bridge secured · +4 gold per commander every 10s.'};
+  return {command,tick,planMarch,cast,onSummon,onDeath,onImpact,structureDamage:1,towerPower:()=>.85,fortressVictoryOnly:true,controlMessage:'Bridge secured · +4 gold per commander every 10s.'};
 }
 
 function ownsUnit(s,team,faction,commander){

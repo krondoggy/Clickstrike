@@ -666,6 +666,7 @@ function makeEngine(state, rules) {
     for (const u of living) if (u.hp > 0 && u.stunTime <= EPSILON) useAbility(u, targets.get(u.id), dt);
     if (abilityHits.length) resolvePackets(abilityHits.splice(0));
     const winding = new Set(state.pendingAttacks.map(a => a.sourceId));
+    mode?.planMarch?.(context, targets);
     const movementIntents = new Map();
     for (const u of living) {
       if (u.hp <= 0 || u.stunTime > EPSILON) continue;
