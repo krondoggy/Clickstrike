@@ -29,16 +29,8 @@ const result = await build({
 });
 const outputs = Object.entries(result.metafile.outputs);
 let html = await source(game+'/index.html');
-// Load signaling only after a player creates or joins a friendly battle.
-// Keep existing offline development checkouts usable without PeerJS.
-let peer;
-try { peer = createRequire(import.meta.url).resolve('peerjs/dist/peerjs.min.js'); }
-catch(error) { if(process.env.CI || error.code!=='MODULE_NOT_FOUND')throw error; }
-if(peer){
-  const script='peerjs-1.5.5.min.js';
-  await copyFile(peer,path.join(output,game,script));
-  html=html.replace('<html lang="en"', '<html lang="en" data-peer="'+script+'"');
-}
+// Serve the same pinned, lazy-loaded client in source and bundled builds.
+await copy('games/castlestrike/vendor/peerjs-1.5.5.min.js');
 // Pages can link to a hosted arena. Serve the lobby and game together
 // there so browser sessions never depend on third-party cookies.
 if(process.env.ARENA_URL){
@@ -55,7 +47,7 @@ for (const file of ['war.js','teams.css']) {
 }
 const licenses = ['LICENSE','games/castlestrike/vendor/THREE-LICENSE.txt',
   'games/castlestrike/assets/CINZEL-LICENSE.txt','games/castlestrike/assets/INTER-LICENSE.txt'];
-if(peer)licenses.push('node_modules/peerjs/LICENSE');
+licenses.push('games/castlestrike/vendor/PEERJS-LICENSE.txt');
 const text = (await Promise.all(licenses.map(source))).join('\n\n');
 html = html.replace('<!-- licenses -->', () =>
   '<a href="../../../assets/audio/sfx/credits.html" target="_blank" rel="noopener">Sound credits</a><pre>'+

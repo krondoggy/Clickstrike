@@ -28,7 +28,6 @@
     "test:pacing": "node games/castlestrike/tests/sound-economy-ui.mjs"
   },
   "devDependencies": {
-    "esbuild": "0.28.1",
-    "peerjs": "1.5.5"
+    "esbuild": "0.28.1"
   }
 }

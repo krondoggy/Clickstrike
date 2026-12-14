@@ -29,7 +29,7 @@ export const server = http.createServer(async (req, res) => {
       if ((await stat(file)).isDirectory()) file = path.join(file, 'index.html');
       data = await readFile(file);
       if (file === path.join(root,'games/castlestrike/skirmish/index.html')) {
-        data = Buffer.from(data.toString().replace('<html lang="en">','<html lang="en" data-arena>'));
+        data = Buffer.from(data.toString().replace('<html lang="en"','<html lang="en" data-arena'));
       }
     }
     const headers = { 'Content-Type': mime[path.extname(file).toLowerCase()] || 'application/octet-stream', 'Cache-Control': 'no-cache', 'Accept-Ranges': 'bytes' };
