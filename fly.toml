@@ -1,0 +1,35 @@
+# Castle Strike ranked arena on Fly.io. See "Hosting the ranked arena" in README.md.
+# App names are global on Fly: change this if it is taken.
+app = "castle-strike-arena"
+primary_region = "iad"
+
+[env]
+  HOST = "0.0.0.0"
+  PORT = "8080"
+  ARENA_FILE = "/data/arena.json"
+  # Fly's proxy sets this header itself, so signup throttles see the player's address.
+  ARENA_CLIENT_IP_HEADER = "Fly-Client-IP"
+
+# Profiles and ratings survive restarts and deploys on this volume.
+[mounts]
+  source = "arena_data"
+  destination = "/data"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  # Matches are in memory, so the machine must never sleep.
+  auto_stop_machines = "off"
+  auto_start_machines = true
+  min_machines_running = 1
+
+  [[http_service.checks]]
+    method = "GET"
+    path = "/games/castlestrike/skirmish/"
+    interval = "30s"
+    timeout = "5s"
+    grace_period = "10s"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "512mb"

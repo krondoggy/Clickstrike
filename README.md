@@ -40,7 +40,20 @@ Use Node 22 or newer. Run `npm install`, then `npm start`. The local game runs a
 
 GitHub Pages serves the contents of `dist/site` built by `npm run build:site`. The static build and standalone HTML include all three solo formats. The site root and retired game links forward to the existing Frontier URL, preserving the query string and fragment.
 
-After deploying the Node server, set the GitHub Actions repository variable `ARENA_URL` to its HTTPS origin and rebuild Pages. **Online play** will take players to that server with their chosen faction and format. Solo play and **Invite a friend** work independently of the ranked server.
+After deploying the Node server, set the GitHub Actions repository variable `ARENA_URL` to its HTTPS origin and rebuild Pages.
+
+### Hosting the ranked arena
+
+The arena is one Node process that serves its own copy of the site plus `/api/arena`. Lobbies and live matches are kept in memory, so run exactly one machine that never sleeps, with a small persistent disk for profiles and ratings. `Dockerfile` and `fly.toml` set this up on [Fly.io](https://fly.io) (one shared 512 MB machine and a 1 GB volume, about $4 a month).
+
+1. Install [flyctl](https://fly.io/docs/flyctl/install/) and run `fly auth login`.
+2. Pick a free app name in `fly.toml` (`app = ...`), then create the app and its volume:
+   `fly apps create <name>` and `fly volumes create arena_data --size 1 --region iad`.
+3. Deploy with `fly deploy`, then make sure only one machine runs: `fly scale count 1`.
+4. Open `https://<name>.fly.dev/games/castlestrike/skirmish/` to check the lobby works.
+5. Set the repository variable `ARENA_URL` to `https://<name>.fly.dev` (Settings → Secrets and variables → Actions → Variables) and re-run the Pages workflow.
+
+Each deploy restarts the server, which ends battles in progress. Profiles and ratings stay on the volume. `ARENA_CLIENT_IP_HEADER` names the header the proxy uses for the player's address (`Fly-Client-IP` on Fly) so signup limits apply per player; leave it unset when nothing sits in front of the server. **Online play** will take players to that server with their chosen faction and format. Solo play and **Invite a friend** work independently of the ranked server.
 
 Clickstrike, the original campaign and the legacy duel remain in source for offline comparisons and regression tests. Their playable pages and the legacy soundtrack are excluded from the public build.
 
