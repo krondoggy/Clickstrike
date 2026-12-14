@@ -2,22 +2,35 @@ import http from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { musicPlaylistModule, scanMusicFiles } from './music-manifest.mjs';
-const root = process.cwd();
+import { createArena } from './arena.mjs';
+const published = process.argv.includes('--site');
+const root = path.resolve(published ? 'dist/site' : '.');
+const host = published ? process.env.HOST || '127.0.0.1' : '127.0.0.1';
+const arena = createArena();
 const port = Number(process.env.PORT || 4173);
 const musicDirectory = path.join(root, 'assets', 'audio', 'music');
 const mime = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.ogg': 'audio/ogg', '.m4a': 'audio/mp4', '.aac': 'audio/aac', '.flac': 'audio/flac', '.opus': 'audio/ogg', '.webm': 'audio/webm', '.json': 'application/json', '.woff2': 'font/woff2', '.ttf': 'font/ttf' };
-http.createServer(async (req, res) => {
+mime['.webp']='image/webp';
+export const server = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url, 'http://localhost');
+    if (url.pathname === '/api/arena') return await arena(req, res);
+    if (!['GET','HEAD'].includes(req.method)) { res.writeHead(405).end(); return; }
     let file = path.resolve(root, '.' + decodeURIComponent(url.pathname));
-    if (file !== root && !file.startsWith(root + path.sep)) { res.writeHead(403).end(); return; }
+    if ((file !== root && !file.startsWith(root + path.sep)) ||
+        path.relative(root,file).split(path.sep).some(segment => segment.startsWith('.'))) {
+      res.writeHead(403).end(); return;
+    }
     let data;
-    if (file === path.join(musicDirectory, 'playlist.js')) {
+    if (!published && file === path.join(musicDirectory, 'playlist.js')) {
       // Refresh from the folder on each page load, even while this server is running.
       data = Buffer.from(musicPlaylistModule(await scanMusicFiles(musicDirectory)));
     } else {
       if ((await stat(file)).isDirectory()) file = path.join(file, 'index.html');
       data = await readFile(file);
+      if (file === path.join(root,'games/castlestrike/skirmish/index.html')) {
+        data = Buffer.from(data.toString().replace('<html lang="en">','<html lang="en" data-arena>'));
+      }
     }
     const headers = { 'Content-Type': mime[path.extname(file).toLowerCase()] || 'application/octet-stream', 'Cache-Control': 'no-cache', 'Accept-Ranges': 'bytes' };
     // Native music playback needs a known length and byte ranges to report its
@@ -39,6 +52,7 @@ http.createServer(async (req, res) => {
       res.end(req.method === 'HEAD' ? undefined : data);
     }
   } catch { res.writeHead(404).end('Not found'); }
-}).listen(port, '127.0.0.1', () => {
-  console.log(`Castle Strike 3v3  http://localhost:${port}/games/castlestrike/skirmish/`);
+}).listen(port, host, function () {
+  console.log(`Castle Strike  http://${host}:${this.address().port}/games/castlestrike/skirmish/`);
 });
+server.once('close', arena.close);

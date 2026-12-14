@@ -1,0 +1,131 @@
+import { teams } from './lineup.js';
+import { perspective, perspectiveAudio } from './perspective.js';
+
+export async function request(action, payload={}) {
+  const response=await fetch('/api/arena',{
+    method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({action,...payload}),signal:AbortSignal.timeout(5000),
+  });
+  const data=await response.json();
+  if(!response.ok)throw Object.assign(new Error(data.error),{status:response.status});
+  return data;
+}
+
+// Only the server advances time and accepts orders. Replaying its ordered
+// inputs keeps the wire cost independent of the number of moving fighters.
+export function replica(initial){
+  const {teamSize,faction,opponentFaction,seed,seat}=initial;
+  const simulation=teams({frontier:true,teamSize,faction,opponentFaction,seed,humans:[0,3]});
+  const source=simulation.state;
+  const state=perspective(source,seat,true);
+  let offset=0;
+  function advance(tick){
+    while(source.muster.tick<tick&&source.status==='playing'){
+      simulation.update((tick-source.muster.tick)/10);
+    }
+    if(source.muster.tick!==tick)throw Error('Battle clock out of sync.');
+  }
+  function sync(data){
+    if(data.after!==offset)throw Error('Battle orders out of sync.');
+    for(const order of data.orders){
+      advance(order.tick);
+      if(!simulation.command(order.cmd,order.seat).ok)throw Error('Battle order out of sync.');
+      offset++;
+    }
+    advance(data.tick);
+    perspective(source,seat,true);
+  }
+
+  // Purchases and placements need immediate feedback. Use the same rules
+  // on a private copy of this camp while the server processes the input.
+  // Never speculate about resource deliveries, wave timing or combat.
+  const camp=teams({frontier:true,faction:state.faction});
+  function preview(cmd){
+    const m=camp.state.muster;
+    m.tick=state.muster.tick;
+    camp.state.wave=state.wave;
+    m.leaders[0]=structuredClone(state.muster.leaders[0]);
+    const result=camp.command(cmd);
+    if(result.ok){
+      state.muster.leaders[0]=m.leaders[0];
+      state.gold=m.leaders[0].gold;
+      state.muster.log.push(m.log.pop());
+    }
+    return result;
+  }
+  sync(initial);
+  return {state,preview,sync,reset:()=>perspective(source,seat,true),get offset(){return offset;},
+    drainAudioEvents:()=>perspectiveAudio(simulation.drainAudioEvents(),seat)};
+}
+
+export function liveMatch(initial,{fault,connection,done}){
+  const {seat,id,opponent}=initial;
+  const game=replica(initial);
+  const pending=[];
+  let running=false,timer,offline=false,leaving=false;
+  const match={
+    online:true,seat,opponent,state:game.state,update(){},
+    drainAudioEvents:game.drainAudioEvents,
+    command(cmd){
+      if(offline||leaving||match.result||pending.length>=12)return {ok:false,message:'Waiting for the server.'};
+      const result=game.preview(cmd);
+      if(result.ok){pending.push(cmd);void pump();}
+      return result;
+    },
+    resign(){leaving=true;void pump();},
+  };
+  function finish(data){
+    match.result=data;
+    if(data.winner!==null)game.state.status=data.winner===seat?'victory':'defeat';
+    connection(false);
+    done();
+  }
+  async function pump(){
+    if(running||match.result)return;
+    running=true;
+    clearTimeout(timer);
+    const start=performance.now();
+    const action=leaving?'resign':pending.length?'order':'sync';
+    let data;
+    try{
+      data=await request(action,{id,after:game.offset,cmd:action==='order'?pending[0]:undefined});
+    }catch(error){
+      if(error.status===401||error.status===404){
+        finish({winner:null,reason:'Battle unavailable. Check the leaderboard for your result.'});
+        return;
+      }
+      offline=!error.status||error.status>=500;
+      connection(offline);
+      // An interrupted POST may already have succeeded. Reconcile from
+      // the last known offset instead of paying for the same hire twice.
+      if(pending.length){
+        pending.length=0;
+        game.reset();
+        fault(offline?'Connection lost. Checking orders…':error.message);
+      }
+    }finally{
+      running=false;
+    }
+    if(data){
+      if(offline){offline=false;connection(false);}
+      if(action==='order')pending.shift();
+      try{game.sync(data);}
+      catch{
+        finish({winner:null,reason:'Battle out of sync. Reopen Online play to reconnect.'});
+        return;
+      }
+      if(data.phase==='cancelled'||data.phase==='finished'){finish(data);return;}
+      if(pending.some(cmd=>!game.preview(cmd).ok)){
+        pending.length=0;
+        game.reset();
+        fault('Your camp changed. Check the formation and try again.');
+      }
+    }
+    const delay=offline?1200:pending.length||leaving?0:Math.max(0,100-(performance.now()-start));
+    timer=setTimeout(pump,delay);
+  }
+  // Let the initial WebGL scene finish building before starting the
+  // request timeout. Shader compilation can block a cold tab for seconds.
+  timer=setTimeout(pump,0);
+  return match;
+}

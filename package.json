@@ -3,9 +3,11 @@
   "version": "2.0.0",
   "private": true,
   "type": "module",
-  "description": "Castle Strike 3v3 browser strategy game",
+  "description": "Castle Strike Frontier browser strategy game",
   "scripts": {
     "start": "node scripts/serve.mjs",
+    "start:arena": "npm run build:site && node scripts/serve.mjs --site",
+    "test:arena": "npm run build:site && node games/castlestrike/tests/arena-browser.mjs",
     "build:site": "node scripts/build-site.mjs",
     "build:castle": "node scripts/build-castle.mjs",
     "music:refresh": "node scripts/music-manifest.mjs",

@@ -10,9 +10,35 @@ function seed(){
   return ()=> (n=Math.imul(1664525,n)+1013904223>>>0)/4294967296;
 }
 
+// Undeveloped land continues the forest past the inner walls. One mesh
+// serves all four corners, built only for smaller matches.
+export function reserveWoods(scene){
+  const r=seed(),trees=[];
+  for(let j=0;j<360;j++){
+    const x=96+r()*147,z=32+r()*55;
+    const glade=Math.abs(z-54-11*Math.sin(x*.08));
+    if(glade<8&&r()<.85)continue;
+    const h=3+r()*5,shade=r()<.5?['#143e39','#22634a','#4d8850']:['#24412f','#45713a','#739348'];
+    part(trees,'box','#553223',x,.24*h,z,.52,.48*h,.52);
+    for(let k=0;k<3;k++){
+      const w=h*(.78-.15*k);
+      part(trees,'pyramid',shade[k],x,h*(.44+.2*k),z,w,h*.6,w,0,x);
+    }
+  }
+  const woods=bakedMesh(trees);
+  return [-1,1].map(bank=>{
+    const group=new THREE.Group();
+    for(const side of [-1,1]){
+      const mesh=woods.clone();mesh.scale.set(side,1,bank);group.add(mesh);
+    }
+    scene.add(group);
+    return group;
+  });
+}
+
 // Bake all tracks, paths, patches of scrub and fort foundations once. Texture
 // coordinates here are world metres so changing the keep spacing moves the art.
-export function paintRoad(world,frontier=false,budget){
+export function paintRoad(world,frontier=false,budget,sizePerSide=3){
   const r=seed(),map=world.ground.material.map,c=map.image.getContext('2d');
   const w=frontier?500:356,h=frontier?216:148;
   const size=budget&&budget.tier<2?2048:4096;
@@ -30,7 +56,7 @@ export function paintRoad(world,frontier=false,budget){
     c.lineCap='round';c.strokeStyle=color;c.lineWidth=width;
     c.beginPath();c.moveTo(x,z);c.lineTo(x2,z2);c.stroke();
   }
-  const homes=frontier?estates.slice(0,3):CAMPS,sites=frontier?estate:works;
+  const homes=(frontier?estates:CAMPS).slice(0,sizePerSide),sites=frontier?estate:works;
   for(const sign of frontier?[1,-1]:[1]){
     c.save();c.scale(sign,1);
     c.fillStyle='#204c3870';c.fillRect(-w/2,-h/2,w/2-102,h);
@@ -43,7 +69,7 @@ export function paintRoad(world,frontier=false,budget){
       }
     }
     for(const width of [5.6,4.3,3.5]){
-      path(-103,-34,-103,34,width,'#b6926248');
+      if(sizePerSide>1)path(-103,CAMPS[1].z,-103,sizePerSide===3?CAMPS[2].z:0,width,'#b6926248');
       for(const [i,{z}] of homes.entries()){
         if(frontier&&i){
           path(estate.hall.x,z,-119,z,width,'#c3926259');
@@ -143,11 +169,6 @@ export function paintRoad(world,frontier=false,budget){
   map.needsUpdate=true;
   world.water.scale.set(1.78,2,1);
   world.foam.scale.x=1.7;
-  const animate=world.animate;
-  world.animate=(time,control)=>{
-    animate(time,control);
-    world.water.material.color.setHSL(.51,.62,.35+.012*Math.sin(time*.9));
-  };
 }
 
 function standard(parts,x,z,side){

@@ -28,7 +28,9 @@ jobs:
         with:
           node-version: 22
 
-      - name: Build Castle Strike 3v3
+      - name: Build Castle Strike Frontier
+        env:
+          ARENA_URL: ${{ vars.ARENA_URL }}
         run: |
           npm install --ignore-scripts --no-audit --no-fund
           npm run build:site

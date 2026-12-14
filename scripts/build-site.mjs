@@ -1,4 +1,4 @@
-// Build just the public 3v3 game. Old entry points are bookmarks only.
+// Build just Frontier. Old entry points are bookmarks only.
 import { createRequire } from 'node:module';
 import { copyFile, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -22,13 +22,22 @@ const result = await build({
   format:'esm', metafile:true, legalComments:'inline',
   entryNames:'[name]-[hash]', assetNames:'art/[name]-[hash]',
   loader:{'.ttf':'file','.png':'file','.webp':'file','.svg':'file'},
-  // 3v3 only plays effects. Leave the legacy soundtrack out of the site.
+  // Frontier only plays effects. Leave the legacy soundtrack out of the site.
   plugins:[{name:'effects-only', setup(builder){
     builder.onLoad({filter:/[\\/]music[\\/]playlist\.js$/}, () => ({contents:'export default [];'}));
   }}],
 });
 const outputs = Object.entries(result.metafile.outputs);
 let html = await source(game+'/index.html');
+// Pages can link to a hosted arena. Serve the lobby and game together
+// there so browser sessions never depend on third-party cookies.
+if(process.env.ARENA_URL){
+  const arena=new URL(process.env.ARENA_URL);
+  if(arena.protocol!=='https:'||arena.pathname!=='/'||arena.username||arena.password||arena.search||arena.hash){
+    throw Error('ARENA_URL must be the HTTPS origin of a Castle Strike server.');
+  }
+  html=html.replace('id="online"', 'id="online" data-host="'+arena.origin+'"');
+}
 for (const file of ['war.js','teams.css']) {
   const match = outputs.find(([,meta]) => meta.entryPoint === game+'/'+file);
   if (!match || !html.includes('"'+file+'"')) throw new Error('Missing entry '+file);
@@ -53,4 +62,4 @@ for (const file of ['games/clickstrike/index.html','games/castlestrike/index.htm
   await mkdir(path.join(output,path.dirname(file)),{recursive:true});
   await writeFile(path.join(output,file),redirect.replace('href="'+game+'/"','href="'+relative+'/"'));
 }
-console.log('Built Castle Strike 3v3 in dist/site');
+console.log('Built Castle Strike Frontier in dist/site');

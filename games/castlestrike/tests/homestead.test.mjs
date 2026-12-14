@@ -34,8 +34,17 @@ function districtScene(){
     });
     return {triangles,batches};
   }
-  return {frame,leaders,scene,field};
+  return {frame,leaders,scene,field,state};
 }
+
+test('A reused full map shows only active estates as team sizes change',()=>{
+  const {frame,scene,state}=districtScene();
+  for(const [teamSize,visible] of [[1,[0,3]],[3,[0,1,2,3,4,5]],[2,[0,1,3,4]]]){
+    state.muster.teamSize=teamSize;
+    frame(0,478);
+    assert.deepEqual(scene.children.flatMap((base,i)=>base.visible?[i]:[]),visible);
+  }
+});
 
 test('Frontier culls woodland strips outside the formation and uses distant pines at map scale',()=>{
   const {frame,field}=districtScene();

@@ -851,7 +851,8 @@ export function restoreGame(json, rules = null) {
   let s;
   try { s = typeof json === 'string' ? JSON.parse(json) : structuredClone(json); } catch { throw new Error('This save is not valid JSON.'); }
   const reject = () => { throw new Error('This save is incompatible or damaged. Start a new campaign.'); };
-  if (!s || ![2, 3].includes(s.version) || !validFaction(rules, s.faction) || !validFaction(rules, s.enemyFaction) || s.faction === s.enemyFaction) reject();
+  if (!s || ![2, 3].includes(s.version) || !validFaction(rules, s.faction) || !validFaction(rules, s.enemyFaction) ||
+    (!rules?.allowMirrorFactions && s.faction === s.enemyFaction)) reject();
   const legacyCombat = s.version === 2;
   if (!legacyCombat && s.telemetry?.events?.format === 'packed-v1') {
     try { s.telemetry.events = unpackTelemetry(s.telemetry.events); } catch { reject(); }

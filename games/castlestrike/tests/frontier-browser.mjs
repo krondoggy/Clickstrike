@@ -46,7 +46,23 @@ async function check(width,height,touch){
   assert.equal(await page.getAttribute('body','data-mode'),'frontier');
   await page.evaluate(key=>localStorage.setItem(key,'untouched'),KEY);
   await click('#new');
+  assert.ok(await page.isVisible('#briefing[open]'));
+  assert.match(await page.innerText('#briefing'),/miner[\s\S]*formation[\s\S]*castle/i);
+  assert.match(await page.innerText('#brief-timing'),/35/);
+  assert.ok(await page.locator('#briefing').evaluate(el=>el.scrollWidth<=el.clientWidth));
+  await shot('briefing');
+  // Give the 10 Hz simulation several ticks. Reading the briefing must not
+  // cost any of the opening countdown or overwrite the player's save.
+  await page.waitForFunction(start=>performance.now()-start>=300,await page.evaluate(()=>performance.now()));
+  assert.equal(await page.evaluate(()=>castleStrike.state?.muster.tick??0),0);
+  assert.equal(await page.evaluate(key=>localStorage.getItem(key),FRONTIER_KEY),null);
+  await click('#brief-back');
+  assert.ok(await page.isVisible('#menu'));
+  assert.ok(await page.isHidden('#continue'));
+  await click('#new');
+  await click('#begin');
   await ready();
+  assert.equal(await page.evaluate(()=>castleStrike.state.muster.teamSize),3);
   assert.equal(await page.textContent('#clock-label'),'Starts in');
   assert.equal(await page.textContent('#wave-number'),'1');
   assert.match(await page.textContent('#clock'),/^00:[0-3]\d$/);
@@ -160,6 +176,7 @@ async function check(width,height,touch){
   // The keep stays open when a player skips the entire first formation.
   await click('#new');
   await click('#accept');
+  await click('#begin');
   await ready();
   // Wait past a full trip. Without a purchase neither resource increases.
   await advance(26);
@@ -253,6 +270,7 @@ async function check(width,height,touch){
   // Both locked buildings stay in their own view through Keep upgrades.
   await click('#new');
   await click('#accept');
+  await click('#begin');
   await ready();
   for(const [building,tier] of [['Armory','II'],['Academy','III']]){
     const key=building.toLowerCase();

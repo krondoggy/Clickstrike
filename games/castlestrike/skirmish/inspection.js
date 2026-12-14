@@ -2,9 +2,9 @@ import { fighterRecord } from './ledger.js';
 import { veteran,veteranStats } from './veterans.js';
 import { getUnitStats } from '../src/unit-stats.js';
 import { CARDS, covered, pack, profile } from './armies.js';
-import { nextPair } from './lineup.js';
+import { teamSize, turnsUntil } from './lineup.js';
 
-export const marchWave=(s,i=0)=>s.wave+((i%3-nextPair(s)+3)%3)+1;
+export const marchWave=(s,i=0)=>s.wave+turnsUntil(s,i)+1;
 
 // A live fighter keeps its own rank and training even if its commander has
 // since moved, promoted or dismissed the recruit in the original slot.
@@ -21,10 +21,10 @@ export function inspectUnit(s,target){
       tier:u.summonedBy?null:u.specialLevel,nextLesson:lesson?.tier,stats,
       readiness:u.summonedBy?'Summoned':u.castAt?'Casting':seconds?seconds+'s':'Ready'};
   }
-  // The map renders placeholder figures in the three friendly camps. Use
+  // The map renders placeholder figures in friendly camps. Use
   // the same profile as deployment, never their placeholder health.
   const {commander,slot}=target;
-  if(![0,1,2].includes(commander))return null;
+  if(!Number.isInteger(commander)||commander<0||commander>=teamSize(s))return null;
   const leader=s.muster.leaders[commander],unit=leader.slots[slot];
   if(!unit)return null;
   const {id,rank}=unit,d=CARDS[id],wave=marchWave(s,commander);

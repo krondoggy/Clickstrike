@@ -1,14 +1,30 @@
 # Castle Strike | Frontier
 
-[Play 3v3 on GitHub Pages](https://krondoggy.github.io/Clickstrike/games/castlestrike/skirmish/). Join Rowan and Vale against three enemy commanders. Each commander fields their own faction. Both teams fight along one wide road. Each side defends two forward towers, two inner towers and one shared castle. Each commander has a separate formation and treasury. **Full map** shows all three friendly camps. Enemy formations stay hidden until their troops march.
+[Play Frontier on GitHub Pages](https://krondoggy.github.io/Clickstrike/games/castlestrike/skirmish/). Defend two forward towers, two inner towers and one castle. Each commander has their own formation and treasury. **Full map** shows the friendly camps. Enemy formations stay hidden until their troops march.
 
 ## Starting a match
 
-Choose your faction and difficulty, then **New 3v3 Frontier**. Both offline shortcuts and old 3v3 bookmarks open Frontier. Returning players can continue their last Frontier save in the same browser.
+Choose your faction, battle size and AI difficulty. Select **New Frontier**, read the briefing and choose **Begin battle**. **Back** leaves your existing save intact. **Continue** resumes immediately in the same browser. Older saves use 3v3.
 
-The first wave marches automatically after **35 seconds** of game time, even if your formation is empty. Choose a troop card to open the formation and place it before the countdown ends. Your allies march 35 and 70 seconds after you. Your next turn is 105 seconds after your first.
+The first wave marches automatically after **35 seconds** of game time, even if your formation is empty. Choose a troop card to open the formation and place it before the countdown ends. One commander per side marches each wave.
 
-Each of the six commanders has a base measuring 96 by 60 meters behind the formation yard. Two mine entrances and a forest sit roughly 50 meters behind the keep. All six commanders start with **300 gold, 100 lumber, one house and zero peasants**. Select the keep, either resource site or press **K** to hire a miner or woodcutter. Each costs **75 gold**. Until you hire one, the keep reserves 75 of your starting gold so you can always start gathering. You can refund the last hire until that peasant delivers a load or the first wave marches, whichever comes first.
+| Format | AI allies | Your first three marches |
+| --- | --- | --- |
+| 1v1 | None | 0:35, 1:10, 1:45 |
+| 2v2 | Rowan | 0:35, 1:45, 2:55 |
+| 3v3 | Rowan and Vale | 0:35, 2:20, 4:05 |
+
+## Online play
+
+Open **Online play** on the [Node server](../../../README.md#ranked-play) to choose a username and avatar. Keep the lobby open so friends can find you. Choose your format and faction, then press **Challenge** beside another commander or enter their name. Challenges expire after 90 seconds. The recipient picks a faction and accepts or declines.
+
+One human leads each side. The server picks AI allies for larger games. Each captain sees their own forces march from left to right. Both players have 90 seconds to confirm **Ready**. Cancelling before the start costs no points. During battle, there is no pause or speed control. Reload to reconnect in the same browser. Resigning or disconnecting for 60 seconds forfeits the match. A simultaneous disconnect or a one-hour stalemate ends the match without awarding points.
+
+Each format starts at 1,000 Elo. Two equally rated players exchange 16 points. Upsets earn more. The **Leaderboard** lists the top 100 commanders who have completed a ranked game in that format. A browser cookie provides access to your commander. Clearing cookies or closing a private browsing session loses access.
+
+## Your base
+
+Each commander has a base measuring 96 by 60 meters behind the formation yard. Two mine entrances and a forest sit roughly 50 meters behind the keep. All commanders start with **300 gold, 100 lumber, one house and zero peasants**. Select the keep, either resource site or press **K** to hire a miner or woodcutter. Each costs **75 gold**. Until you hire one, the keep reserves 75 of your starting gold so you can always start gathering. You can refund the last hire until that peasant delivers a load or the first wave marches, whichever comes first.
 
 ### Houses and population
 
@@ -18,7 +34,7 @@ Select the houses on the map or open **Peasants & houses** at the keep. **Build 
 
 Use **+** and **-** to change jobs, or upgrade the mine and sawmill. Each site shows the amount and arrival time of the next delivery. Select **Keep upgrades** to review new recruits.
 
-The timer, workers and battles keep running while you visit the keep, Armory or Academy. The balances, countdowns and purchase buttons update as deliveries arrive. After the opening countdown, use **Space** or **Pause** to stop the clock.
+The timer, workers and battles keep running while you visit the keep, Armory or Academy. The balances, countdowns and purchase buttons update as deliveries arrive. In solo play, after the opening countdown, use **Space** or **Pause** to stop the clock.
 
 ### Funding your army
 
@@ -59,7 +75,7 @@ Select a recruit in camp and promote it to Rank II. Choose **Evolve** and pick o
 
 A solid gold ring shows attack range. Dashed rings show nearby effects. Camp rings use the distances between troops when they deploy. Select **Record** to see the range key, kills, damage, healing and shield hits. A fighter's record covers its current deployment. A recruit in camp keeps its record across marches, moves and promotions. Selling the recruit ends that record. Old saves start collecting history when first resumed.
 
-The shield between the castles shows the current wave. The countdown beside it turns amber with ten seconds left before the next wave. Your own march time appears separately. Press **Tab** or tap the shield or countdown to compare all six commanders without stopping the battle. Enemy army value, income and training reflect the last march. Army value includes promotions. Damage counts actual health removed, including damage to structures. Absorbed damage includes both health lost and shield hits. Summons contribute damage but their deaths do not award kills. Towers and castles receive no commander credit.
+The shield between the castles shows the current wave. The countdown beside it turns amber with ten seconds left before the next wave. Your own march time appears separately. Press **Tab** or tap the shield or countdown to compare all commanders without stopping the battle. Enemy army value, income and training reflect the last march. Army value includes promotions. Damage counts actual health removed, including damage to structures. Absorbed damage includes both health lost and shield hits. Summons contribute damage but their deaths do not award kills. Towers and castles receive no commander credit.
 
 After the match, **Full battle report** shows the most valuable commander, the strongest troop type under one commander, damage per 100 net gold spent, cumulative damage by wave and the times defenses fell. Scores add damage dealt, health restored and half the damage absorbed.
 
@@ -75,7 +91,7 @@ In formation view, choose a recruit and move the pointer to preview placement bo
 
 During combat, open **Scout** to review an enemy commander's last wave. Select a troop for its abilities and counters. The suggested response uses your own faction and unlocked units. Selecting it takes you to the board. You spend gold when you place the troop. Existing saves collect reports starting with the next deployment.
 
-Turn off **Combat text** in Battle effects to hide damage, healing and special names. The full map and reduced motion mode omit this text. At the end of the game, the report counts actual deployments by all six commanders and excludes summoned guards.
+Turn off **Combat text** in Battle effects to hide damage, healing and special names. The full map and reduced motion mode omit this text. At the end of the game, the report counts actual deployments by all commanders and excludes summoned guards.
 
 ### Graphics and battery use
 
@@ -97,7 +113,7 @@ The **Armory** offers six levels each of health, damage and attack speed. Cycle 
 
 ## Choose an army
 
-**Auto** puts all six factions in play, one for each commander. You can choose either or both allies yourself, including duplicates. Automatic picks draw from the remaining armies. **Unit guide** shows all 60 cards before play. During a match, tap **Units** to browse them without spending gold. **View counter** takes you to a unit that can exploit the selected troop’s weakness.
+In solo play, **Auto** draws a different faction for each commander. You can also choose allied factions yourself, including duplicates. Automatic picks draw from the remaining armies. **Unit guide** shows all 60 cards before play. During a match, tap **Units** to browse them without spending gold. **View counter** takes you to a unit that can exploit the selected troop’s weakness.
 
 | Faction | What changes in battle | Formation to work toward |
 | --- | --- | --- |
@@ -112,11 +128,11 @@ At Keep II, the tenth card gives every faction a specialist. Sunward gets the En
 
 ## Inspect a 3D unit
 
-Open **Unit guide** before a match or **Units** during play. Choose **Idle**, **March**, **Attack**, or **Special** to preview the battlefield model. Select **Special** to hear its sound, then switch portraits to compare moves. Drag across the figure or focus it and use the left and right arrow keys to turn it. During a fight, select a friendly or enemy troop and press **View 3D model** to inspect it with its team colors. The guide pauses combat while it is open.
+Open **Unit guide** before a match or **Units** during play. Choose **Idle**, **March**, **Attack**, or **Special** to preview the battlefield model. Select **Special** to hear its sound, then switch portraits to compare moves. Drag across the figure or focus it and use the left and right arrow keys to turn it. During a fight, select a friendly or enemy troop and press **View 3D model** to inspect it with its team colors. The clock keeps running while the guide is open.
 
 **Bridge view** zooms in on the crossing. Use the mouse wheel or the plus and minus controls to adjust the camera.
 
-## First match
+## First 3v3 solo match
 
 1. Hire a miner. Select a troop card and tap a spot in camp. The enemy approaches from the right.
 2. A turquoise shield marks Sunwall protection. Orange chevrons show an active Cinderclan pair. Move or swap troops before the next deployment to change their bonuses.
@@ -135,7 +151,7 @@ Open **Unit guide** before a match or **Units** during play. Choose **Idle**, **
 | Tokens | Switch between models and portrait markers |
 | Arrow keys | Nudge the selected troop. Shift increases the step size. |
 | Ctrl+Z / Ctrl+Y | Undo or redo a formation change |
-| Full map | See both castles and all three friendly camps |
+| Full map | See both castles and all friendly camps |
 | Your camp banner | Return to your formation |
 | R | Open the Scout report |
 | Shift while placing | Repeat the selected recruit |
@@ -154,6 +170,6 @@ Open **Unit guide** before a match or **Units** during play. Choose **Idle**, **
 
 - Use Node 22 or newer. Run `npm install` and `npm start` from the repository root. Visit [the local game](http://localhost:4173/games/castlestrike/skirmish/).
 - Run `npm run build:castle` to create `dist/Castle-Strike.html` and `dist/Castle-Strike-Frontier.html`. Each contains the same offline Frontier game, artwork, audio and credits.
-- The game saves after orders, during battle and when you leave. Finishing a match clears the Frontier save.
+- A solo game saves after orders, during battle and when you leave. Finishing a match clears the Frontier save.
 - `npm test` runs the simulation suite. `npm run test:frontier` checks the offline game in Chrome. `npm run test:site` checks the public build. Install Playwright with `npm install --no-save playwright` or point `PLAYWRIGHT_MODULE` to its entry module. Set `BROWSER_EXECUTABLE` for a specific Chromium executable.
-- In 3v3, `armies.js` defines faction traits and troop profiles. The additional troops share data in `src/recruits.js` with the renderer. `cards.js` renders the recruitment cards and unit guide. `lineup.js` handles the rules, AI and recorded commands. `war.js`, `theatre.js` and `score.js` handle input, rendering and audio. The shared engine advances in 100 ms steps. The 3v3 save key is `castle-strike-frontier-v1`. Games run locally with one human player.
+- In Frontier, `armies.js` defines faction traits and troop profiles. The additional troops share data in `src/recruits.js` with the renderer. `cards.js` renders the recruitment cards and unit guide. `lineup.js` handles the rules, AI and recorded commands. `war.js`, `theatre.js` and `score.js` handle input, rendering and audio. The shared engine advances in 100 ms steps. The solo save key is `castle-strike-frontier-v1`. Online games run on the Node server and leave your solo save intact.

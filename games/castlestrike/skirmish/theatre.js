@@ -8,15 +8,16 @@ import { CombatText } from './feedback.js';
 import { UNIT_MAP } from '../src/data.js';
 import { specialPose } from './gestures.js';
 import { paintCast } from './spell-effects.js';
-import { takeCasts, SPECIALS } from './specials.js';
+import { SPECIALS } from './specials.js';
+import { takePerspectiveCasts as takeCasts } from './perspective.js';
 import * as THREE from '../vendor/three.module.js';
-import { paintRoad, fortifications } from './kingdom.js';
+import { paintRoad, fortifications, reserveWoods } from './kingdom.js';
 import { Contacts } from './contacts.js';
 import { Aftermath } from './aftermath.js';
 import { Battlefield } from '../src/battlefield.js';
 import { ease, lerp } from '../src/render-motion.js';
 import { part, bakedMesh } from '../src/unit-models.js';
-import { COLORS, MINES, CAMPS, KEEP_X, previewPosition, covered, bridgeState } from './lineup.js';
+import { COLORS, MINES, CAMPS, KEEP_X, previewPosition, covered, bridgeState, teamSize } from './lineup.js';
 
 import { FIELD,RANKS,FILES,YARD_WIDTH,YARD_DEPTH,works,estate,estates,ESTATE_X,ESTATE_WIDTH,ESTATE_DEPTH } from './board.js';
 import { settlement } from './settlement.js';
@@ -117,7 +118,7 @@ function weatherBridge(scene){
   wear.rotation.x=-Math.PI/2;wear.position.y=.292;wear.renderOrder=-3;scene.add(wear);
 }
 
-function landscape(world,scene,table,frontier,budget){
+function landscape(world,scene,table,frontier,camps){
   weatherBridge(scene);
   // Group nearby scenery so looking at the bridge skips the distant camps.
   const p=[];
@@ -126,9 +127,10 @@ function landscape(world,scene,table,frontier,budget){
     new THREE.MeshBasicMaterial({map:leather,toneMapped:false}));
   top.rotation.x=-Math.PI/2;
   CAMPS.forEach((camp,i)=>{
-    yard(p,camp,i);
+    const frame=[];
+    yard(frame,camp,i);
     const surface=top.clone();
-    surface.position.set(camp.x,.081,camp.z);scene.add(surface);
+    surface.position.set(camp.x,.081,camp.z);camps[i].add(bakedMesh(frame),surface);
   });
   for(const sign of [-1,1]){
     for(let n=0;n<160;n++){
@@ -162,7 +164,11 @@ function landscape(world,scene,table,frontier,budget){
     districts.get(key).push(piece);
   }
   for(const district of districts.values())scene.add(bakedMesh(district));
-  paintRoad(world,frontier,budget);
+  const animate=world.animate;
+  world.animate=(time,control)=>{
+    animate(time,control);
+    world.water.material.color.setHSL(.51,.62,.35+.012*Math.sin(time*.9));
+  };
   return fires;
 }
 
@@ -204,16 +210,19 @@ export class WarField extends Battlefield {
     this.renderer.toneMappingExposure=1.05;
     this.scene.children.find(x=>x.isHemisphereLight)?.color.set('#a7bfeb');
     const rim = new THREE.DirectionalLight('#8fc8ff',.98);rim.position.set(10,15,-33);this.scene.add(rim);
-    this.fires=landscape(this.world,this.scene,this.table,this.frontier,this.budget);
+    const homes=this.frontier?estates:CAMPS;
+    this.camps=homes.map(()=>new THREE.Group());
+    this.scene.add(...this.camps);
+    this.fires=landscape(this.world,this.scene,this.table,this.frontier,this.camps);
     this.seal=crossing(this.scene,this.world);
-    this.bases=(this.frontier?estates:CAMPS).map((camp,i)=>settlement(this.scene,camp,COLORS[i],this.sites));
+    this.bases=homes.map((camp,i)=>settlement(this.camps[i],camp,COLORS[i],this.sites));
     if(this.frontier){
       this.harvest=homesteads(this.scene,shaft,COLORS);
       return;
     }
-    this.shafts=CAMPS.flatMap(camp=>MINES.map(site=>{
+    this.shafts=CAMPS.flatMap((camp,i)=>MINES.map(site=>{
       const model=shaft();model.group.position.set(site.x,0,camp.z+site.z);
-      model.group.scale.setScalar(1.14);this.scene.add(model.group);return model;
+      model.group.scale.setScalar(1.14);this.camps[i].add(model.group);return model;
     }));
   }
   _updateCamera(){
@@ -323,6 +332,7 @@ export class WarField extends Battlefield {
     const c=this.ctx,k=this.viewWidth/this.width;
     if(this.frontier)paintHomesteads(this,state,COLORS);
     for(const [i,camp] of CAMPS.entries()){
+      if(i>=teamSize(state))continue;
       const l=state.muster.leaders[i],p=this.project(camp.x,camp.z);
       c.save();c.translate(p.x,p.y);c.scale(k,.75*k);
       c.drawImage(this.table,-YARD_WIDTH/2,-YARD_DEPTH/2,YARD_WIDTH,YARD_DEPTH);
@@ -384,7 +394,7 @@ export class WarField extends Battlefield {
     // Yard previews are purely visual and can be skipped before interpolation.
     if(!this.cameraTarget&&Math.abs(this.center.x-CAMPS[0].x)>this.width/2+YARD_WIDTH/2+6)return s.units;
     const units=s.units.slice();
-    for(let i=0;i<3;i++){
+    for(let i=0;i<teamSize(s);i++){
       if(!this.cameraTarget&&Math.abs(this.center.z-CAMPS[i].z)>this.width*this.viewHeight/this.viewWidth*.8+YARD_DEPTH/2+12)continue;
       const slots=s.muster.leaders[i].slots;
       slots.forEach((p,j)=>{
@@ -497,6 +507,7 @@ export class WarField extends Battlefield {
     for(const x of [-5.5,5.5])for(const z of lamps)this.glow(x,z,2.45,'#ff832d',scale*1.35,.52+Math.sin(t*11+x+z)*.1);
     this.glow(0,-bridgeZ-3.6,2.3,owner<0?'#ff4b44':owner>0?'#4acafc':'#e1bc75',scale*1.7,.48);
     for(const [i,camp] of (this.frontier?estates:CAMPS).entries()){
+      if(i%3>=teamSize(s))continue;
       const {keep,mines}=s.muster.leaders[i];
       if(!this.frontier)for(const [j,site] of MINES.entries()){
         const level=mines[j],x=site.x,z=camp.z+site.z;
@@ -552,6 +563,16 @@ export class WarField extends Battlefield {
     this.resize();
   }
   draw(s,dt,events=[]){
+    // One renderer survives rematches. Keep only the occupied camps and
+    // their roads on the map, even when switching formats without a reload.
+    if(this.camps&&this.sizePerSide!==teamSize(s)){
+      this.sizePerSide=teamSize(s);
+      this.camps.forEach((group,i)=>group.visible=i%3<this.sizePerSide);
+      if(this.frontier&&this.sizePerSide<3)this.woods??=reserveWoods(this.scene);
+      this.woods?.forEach((group,i)=>group.visible=i+1>=this.sizePerSide);
+      paintRoad(this.world,this.frontier,this.budget,this.sizePerSide);
+      this.sun.shadow.needsUpdate=true;
+    }
     if(this.lastState!==s){
       this.contacts=new Contacts();this.aftermath.clear();this.casts=[];this.combatText.reset();
       if(this.sun)this.sun.shadow.needsUpdate=true;
@@ -566,6 +587,7 @@ export class WarField extends Battlefield {
     const bridge=bridgeState(s);
     this.seal?.(s.control,this.clock,bridge.contested);
     this.bases?.forEach((draw,i)=>{
+      if(!this.camps[i].visible)return;
       const l=s.muster.leaders[i];draw(l.keep,this.clock);
       const level=this.frontier?l.keep:l.keep*100+l.mines[0]*10+l.mines[1];
       if(this.buildings[i]!==level){

@@ -1,4 +1,5 @@
 import { RenderBudget } from './render-budget.js';
+import { initOnline } from './lobby.js';
 import { initHints } from './hints.js';
 import { bindPlacement, bindRecruitDrag, formationHistory, locateMarker } from './placement.js';
 import { serviceSheet, pathChoices, scoreboard, matchHonors } from './reports.js';
@@ -20,7 +21,7 @@ import { ARMIES, CARDS as UNIT_MAP, FACTION, pack, profile, placementHint } from
 import { initBook, portrait, factionButton, card, description, inspectionCard } from './cards.js';
 import { inspectUnit, marchWave as nextTurnWave } from './inspection.js';
 import {
-  KEY, SIDES, NAMES, COLORS, MINES, TROOPS, WAVE, teams, resume, covered, price, unlock,
+  KEY, SIDES, NAMES, COLORS, MINES, TROOPS, WAVE, teams, teamSize, resume, covered, price, unlock,
   KEEP_X, CAMPS, keepName, nextPair, timeToTurn, factionOf, upgrade, refund, minePrice, earnings, bridgeState, timeToWave, timeToPay,
 } from './lineup.js';
 
@@ -150,7 +151,7 @@ function notify(message) {
   messageTimer = setTimeout(()=>{ $('message').hidden = true; },2400);
 }
 function save() {
-  if (!game) return;
+  if (!game || game.online) return;
   try {
     if (finished) localStorage.removeItem(SAVE_KEY);
     else localStorage.setItem(SAVE_KEY,game.serialize());
@@ -222,6 +223,18 @@ $('menu').querySelector('.standards').innerHTML=FACTION.map(factionButton).join(
 $('guide-factions').innerHTML=Object.values(ARMIES).map(a=>'<p><b>'+a.name+'</b> · '+a.effect+'</p>').join('');
 const allyInputs=[$('ally1'),$('ally2')];
 for(const select of allyInputs)select.innerHTML='<option value="">Auto</option>'+FACTION.map(f=>'<option value="'+f+'">'+name(f)+'</option>').join('');
+const offlineNames=NAMES.slice();
+let size=3, soloSave;
+function chooseSize(n){
+  size=n;
+  $('sizes').hidden=!frontier;
+  all('[data-size]').forEach(b=>b.setAttribute('aria-pressed',Number(b.dataset.size)===size));
+  $('allies').hidden=size===1;
+  allyInputs.forEach((input,i)=>input.parentElement.hidden=i+1>=size);
+  $('new').lastChild.textContent='New '+size+'v'+size+' Frontier';
+}
+all('[data-size]').forEach(b=>b.onclick=()=>{chooseSize(Number(b.dataset.size));audio.play('select');});
+chooseSize(size);
 const oaths={
   alliance:'They may have the east bank. They will have to earn the west.',
   horde:'My father crossed this bridge in chains. I brought the whole clan back.',
@@ -246,12 +259,19 @@ all('[data-faction]').forEach(b=>b.onclick=()=>{faction=b.dataset.faction; prefe
 all('[data-level]').forEach(b=>b.onclick=()=>{difficulty=b.dataset.level; preferences(); audio.play('select');});
 function menu() {
   clearHints();
+  if(game?.online){
+    game=soloSave;
+    soloSave=null;
+    finished=false;
+    NAMES.splice(0,6,...offlineNames);
+  }
   if (game && !finished) {
     if (game.state.status === 'playing' && !game.state.paused) game.togglePause();
     save();
     $('continue').hidden = false;
     $('continue').textContent = 'Continue · '+clock(game.state.time);
     faction = game.state.faction; difficulty = game.state.difficulty;
+    chooseSize(teamSize(game.state));
     allyInputs.forEach((select,i)=>{select.value=game.state.muster.picks?.[i]||'';});
     preferences();
   } else $('continue').hidden = true;
@@ -280,11 +300,31 @@ function enter(match){
   edits.reset();
   lastBoard=null;
   game=match;finished=false;returnToLive=true;repeat=false;
+  $('speed').hidden=$('pause').hidden=!!game.online;
+  $('home').dataset.hint=game.online?'Leave ranked battle':'Save and return to the main menu.';
+  $('home').setAttribute('aria-label',game.online?'Leave ranked battle':'Main menu');
+  $('rematch').hidden=!!game.online;
   $('repeat').setAttribute('aria-pressed','false');clearDrag();const s=game.state;
   $('menu').hidden=true;$('arena').inert=false;
   $('message').hidden=$('inspection').hidden=$('wave-flash').hidden=true;
   selected=recruit=inspected=hover=null;
   shownWave=s.wave;paid=frontier?s.muster.leaders[0].delivery?.tick:Math.floor(s.muster.tick/100);
+  prepareField(s);
+  $('arena').dataset.house=s.faction;
+  for(const team of SIDES){
+    const f=team==='player'?s.faction:s.enemyFaction;
+    $(team).innerHTML='<i class="crest '+f+'"></i><div><div class="row"><b>'+(team==='player'?'West castle':'East castle')+'</b><span class="hp"></span></div><div class="track"><i></i></div><small></small></div>';
+  }
+  $('roster').innerHTML=TROOPS[s.faction].map((d,i)=>card(d,i,frontier)).join('');
+  for(const card of $('roster').children){
+    const d=UNIT_MAP[card.dataset.unit];
+    card.dataset.hint=d.name+' · '+d.job+'\n'+d.ability+' · '+d.text;
+  }
+  updateHud();field.draw(s,0);layout();save();
+  // Give the player the full countdown even on a cold WebGL start.
+  previous=nextFrame=0;lastSave=performance.now();
+}
+function prepareField(s){
   if(!field){
     field=new WarField($('field'),{
       frontier,budget,
@@ -311,7 +351,7 @@ function enter(match){
       },
     });
     field.canvas.setAttribute('aria-label','Battlefield. Select a fighter to inspect stats and abilities. Drag to pan, scroll to zoom.');
-    window.addEventListener('resize',()=>requestAnimationFrame(()=>{field.resize();if(field.following)field.follow(game.state);else field.view(field.editing,true,field.overview,0,field.baseOnly);}));
+    window.addEventListener('resize',()=>requestAnimationFrame(()=>{field.resize();if(field.following&&game)field.follow(game.state);else field.view(field.editing,true,field.overview,0,field.baseOnly);}));
     field.canvas.addEventListener('wheel',()=>{field.cameraTarget=null;},{passive:true});
   }
   field.aftermath.setBlood(blood);field.combatText.enabled=feedback;
@@ -319,34 +359,71 @@ function enter(match){
   budget.reset();
   field.selected=null;field.dust=[];field.applyBudget();
   const planning=beforeMarch(s);
-  field.view(planning,true,!planning&&field.viewWidth>=700,0,frontier&&planning&&!me().some(Boolean));
+  field.view(planning,true,!planning&&field.viewWidth>=700,0,frontier&&planning&&!s.muster.leaders[0].slots.some(Boolean));
   if(!planning&&s.status==='playing')field.follow(s);
-  $('arena').dataset.house=s.faction;
-  for(const team of SIDES){
-    const f=team==='player'?s.faction:s.enemyFaction;
-    $(team).innerHTML='<i class="crest '+f+'"></i><div><div class="row"><b>'+(team==='player'?'West castle':'East castle')+'</b><span class="hp"></span></div><div class="track"><i></i></div><small></small></div>';
+}
+function briefing({army,format,opponent,begin,cancel}){
+  const d=$('briefing');
+  d.dataset.house=army;
+  d.querySelector('.crest').className='crest '+army;
+  $('brief-format').textContent=format+'v'+format+' · '+name(army)+(opponent?' vs '+opponent:'');
+  $('brief-unit').innerHTML=portrait(TROOPS[army][0].id);
+  $('brief-timing').textContent='First wave in '+WAVE/10+'s · Your army marches every '+format*WAVE/10+'s';
+  $('brief-status').textContent=opponent?'The clock starts when both commanders are ready.':'';
+  $('begin').disabled=$('brief-back').disabled=false;
+  $('begin').textContent=opponent?'Ready':'Begin battle';
+  $('brief-back').textContent=opponent?'Cancel':'Back';
+  $('begin').onclick=begin;
+  $('brief-back').onclick=cancel;
+  d.oncancel=e=>{e.preventDefault();$('brief-back').click();};
+  show(d);
+  if(opponent&&!field){
+    // Compile the first 3D scene before either player can start our clock.
+    // This disposable preview never replaces a solo game or writes a save.
+    const preview=teams({frontier:true,faction:army,teamSize:format}).state;
+    prepareField(preview);
+    field.draw(preview,0);
   }
-  $('roster').innerHTML=TROOPS[s.faction].map((d,i)=>card(d,i,frontier)).join('');
-  for(const card of $('roster').children){
-    const d=UNIT_MAP[card.dataset.unit];
-    card.dataset.hint=d.name+' · '+d.job+'\n'+d.ability+' · '+d.text;
-  }
-  updateHud();field.draw(s,0);layout();save();
-  // Give the player the full countdown even on a cold WebGL start.
-  previous=nextFrame=0;lastSave=performance.now();
 }
 function fresh(seed = crypto.getRandomValues(new Uint32Array(1))[0],allies=allyInputs.map(el=>el.value)) {
-  audio.play('recruit');
-  enter(teams({faction,difficulty,seed,allies,frontier}));
+  const begin=()=>{
+    $('briefing').close();
+    audio.play('recruit');
+    enter(teams({faction,difficulty,seed,allies,frontier,teamSize:size}));
+  };
+  if(frontier)briefing({army:faction,format:size,begin,cancel(){
+    $('briefing').close();
+    if(!menuOpen()&&finished)show($('result'));
+  }});
+  else begin();
 }
+if(frontier&&document.documentElement.hasAttribute('data-arena'))initOnline({
+  show,briefing,options:()=>({faction,size}),
+  start(match,username){
+    soloSave=finished?null:game;
+    const [,rowan,vale,,rook,ash]=offlineNames;
+    const names=match.seat===3?[username,rook,ash,match.opponent,rowan,vale]:[username,rowan,vale,match.opponent,rook,ash];
+    NAMES.splice(0,6,...names.map(n=>n.replace(/[^a-zA-Z0-9_]/g,'')));
+    enter(match);
+  },
+  fault(message){
+    notify(message);
+    edits.reset();
+    clearSelection();
+  },
+});
 $('new').onclick=()=>{
   if (game && !finished) confirmAction('Start over?', 'Your current match will be replaced.', frontier?'New Frontier':'New skirmish',()=>fresh());
   else fresh();
 };
 $('continue').onclick=()=>{if(game.state.paused)game.togglePause();enter(game);};
-$('home').onclick=menu;
+$('home').onclick=()=>{
+  if(!game.online)return menu();
+  confirmAction('Resign battle?', 'Your opponent will win this ranked match.', 'Resign',()=>game.resign());
+};
 $('rematch').onclick=()=>{
   $('result').close(); faction=game.state.faction;difficulty=game.state.difficulty;
+  chooseSize(teamSize(game.state));
   fresh(game.state.muster.seed,game.state.muster.picks);
 };
 $('back').onclick=()=>{$('result').close();menu();};
@@ -460,7 +537,7 @@ $('march').onclick=()=>{
 const scores=$('scores');
 function refreshScores(final=false){
   const s=game.state;
-  changeText('score-time',opening(s)?'First wave in '+clock(Math.ceil(timeToWave(s))):
+  changeText('score-time',!final&&opening(s)?'First wave in '+clock(Math.ceil(timeToWave(s))):
     (final?'Final':s.paused?'Paused':s.status==='preparation'?'Formation':'Live')+' · Wave '+s.wave+' · '+clock(s.time));
   setHTML($('score-content'),scoreboard(s,final));
 }
@@ -605,7 +682,7 @@ $('grid-toggle').onclick=()=>{
   try{localStorage.setItem(SAVE_KEY+'-grid',visible?'on':'off');}catch{}
 };
 function layout(){
-  const key=[field.editing,field.baseOnly,field.split,!!field.cameraTarget,field.overview,field.width,field.viewWidth,field.viewHeight,field.center.x,field.center.z].join('/');
+  const key=[teamSize(game.state),field.editing,field.baseOnly,field.split,!!field.cameraTarget,field.overview,field.width,field.viewWidth,field.viewHeight,field.center.x,field.center.z].join('/');
   if(field.layoutKey===key)return;
   field.layoutKey=key;
   const edit=field.editing;
@@ -640,7 +717,7 @@ function layout(){
   }
   for(const [i,camp] of CAMPS.entries()){
     const label=$('camps').children[i],q=project(camp.x,camp.z);
-    hide(label,edit||q.y<24||q.y>field.viewHeight||q.x<0||q.x>field.viewWidth);
+    hide(label,i>=teamSize(game.state)||edit||q.y<24||q.y>field.viewHeight||q.x<0||q.x>field.viewWidth);
     if(label.hidden)continue;
     at(label,q.x,q.y+8);
     label.classList.toggle('compact',scale<5.5);
@@ -657,7 +734,7 @@ function layout(){
   }
 }
 function waveFlash(s){
-  const pair=(s.wave-1)%3;
+  const pair=(s.wave-1)%teamSize(s);
   audio.play('wave');
   const flash=$('wave-flash');
   flash.textContent='Wave '+s.wave+'   ·   '+NAMES[pair]+' vs '+NAMES[pair+3];
@@ -802,7 +879,7 @@ function updateHud(){
   if(s.wave!==shownWave){
     if(frontier&&shownWave===0){
       edits.reset();
-      if(field.editing)notify(leaders[0].sent?'Your first wave is marching':'No troops sent. Your next turn is in 1:45.');
+      if(field.editing)notify(leaders[0].sent?'Your first wave is marching':'No troops sent. Your next turn is in '+clock(timeToTurn(s))+'.');
     }
     shownWave=s.wave;waveFlash(s);
   }
@@ -820,7 +897,7 @@ function updateHud(){
   $('keep-wave').classList.toggle('urgent',urgent);
   $('arena').classList.toggle('opening',first);
   hide($('break'),!s.paused||field.editing);
-  disable($('pause'),prep||first||finished);
+  disable($('pause'),!!game.online||prep||first||finished);
   setHTML($('pause'),icon(s.paused?'play':'pause'));
   attr($('pause'),'data-hint',first?'Pause unlocks after the first wave':s.paused?'Resume (Space)':'Pause (Space)');
   attr($('pause'),'aria-label',s.paused?'Resume':'Pause');
@@ -854,7 +931,7 @@ function updateHud(){
     changeText('wave',first?'Your army':'Your march');
     changeText('eta',first?troops:clock(Math.ceil(remaining)));
     changeText('turn',first?'':troops+' · '+(pair?NAMES[pair]+' next':'You’re next'));
-    const cycle=WAVE/10*(first?1:3);
+    const cycle=WAVE/10*(first?1:teamSize(s));
     $('wave-progress').style.width=(100*(1-remaining/cycle))+'%';
   }else{
     changeText('wave',prep?'Formation':'Next · '+NAMES[pair]);
@@ -888,15 +965,16 @@ function updateHud(){
     if(hp.textContent!==health)hp.textContent=health;
     panel.querySelector('.track i').style.width=(100*castle.hp/castle.maxHp)+'%';
     setHTML(panel.querySelector('small'),towers.map(t=>'<i title="'+(t.id.includes('inner')?'Inner':'Forward')+' tower · '+fmt(t.hp)+' HP" style="--hp:'+100*t.hp/t.maxHp+'%"></i>').join('')+
-      [0,1,2].map(n=>{
+      [0,1,2].slice(0,teamSize(s)).map(n=>{
         const i=k*3+n;
         const count=prep||first?(k?'':leaders[i].slots.filter(Boolean).length):counts[i];
         const known=!k||leaders[i].sent>0;
         const title=known?name(leaders[i].faction):'Unrevealed';
-        return '<span title="'+NAMES[i]+' · '+title+'" class="'+(n===pair?'next':'')+'" style="--banner:'+COLORS[i]+'">'+NAMES[i]+' '+count+'</span>';
+        return '<span title="'+NAMES[i]+' · '+title+'" class="'+(n===pair?'next':'')+'" style="--banner:'+COLORS[i]+'"><em>'+NAMES[i]+'</em> '+count+'</span>';
       }).join(''));
   }
   for(const [i,camp] of Array.from($('camps').children).entries()){
+    if(i>=teamSize(s))continue;
     camp.style.setProperty('--banner',COLORS[i]);
     camp.classList.toggle('next',i===pair);
     setHTML(camp,'<i class="crest '+factionOf(s,i)+'"></i>'+NAMES[i]+' <small>'+(prep?leaders[i].slots.filter(Boolean).length+' / '+CAPACITY:clock(Math.ceil(timeToTurn(s,i))))+'</small>');
@@ -904,7 +982,7 @@ function updateHud(){
   hide($('crossing').querySelector('.track'),prep);
   const crossing=contested?'Bridge contested':owner>0?'Allies +4 gold':owner<0?'Enemy +4 gold':
     pressure>0?'Allies capturing':pressure<0?'Enemy capturing':'Bridge neutral';
-  changeText('owner',first||prep?'3 vs 3  ·  King’s Crossing':crossing);
+  changeText('owner',first||prep?teamSize(s)+' vs '+teamSize(s)+'  ·  King’s Crossing':crossing);
   const influence=$('influence').style;
   influence.background=contested?'#e1bc75':s.control>0?'#6acbfa':'#f48265';
   influence.left=(50+Math.min(s.control,0)*50)+'%';
@@ -917,10 +995,15 @@ function conclude() {
   const s=game.state, victory=s.status==='victory';
   $('outcome').textContent=victory?'Victory':'Defeat';
   $('reason').textContent=(victory?'You broke the enemy castle':'Your castle fell')+' at '+clock(s.time)+'.';
+  if(game.online){
+    const {reason,delta,rating,winner}=game.result;
+    if(winner===null)$('outcome').textContent='Battle ended';
+    $('reason').textContent=reason+' '+(winner===null?'Unrated.':rating+' Elo ('+(delta>0?'+':'')+delta+')');
+  }
   $('result').dataset.victory=String(victory);
   $('numbers').innerHTML=[['Waves',s.wave],['Team kills',s.stats.kills],['Team losses',s.stats.losses]].map(([k,n])=>'<span><b>'+fmt(n)+'</b>'+k+'</span>').join('');
   $('debrief').innerHTML=SIDES.map((team,k)=>{
-    const group=s.muster.leaders.slice(k*3,k*3+3);
+    const group=s.muster.leaders.slice(k*3,k*3+teamSize(s));
     const towers=s.structures.filter(b=>b.team===team&&b.kind==='tower'&&b.hp>0).length;
     return '<section><h3>'+(k?'East':'West')+' · '+towers+'/4 towers</h3>'+group.map((l,n)=>{
       const i=k*3+n;
@@ -931,7 +1014,8 @@ function conclude() {
   for(const dialog of all('dialog[open]'))dialog.close();
   $('laurels').innerHTML=matchHonors(s);
   $('show-report').onclick=()=>openScores(true);
-  audio.play(s.status);show($('result'));
+  if(s.status!=='playing')audio.play(s.status);
+  show($('result'));
 }
 let nextFrame=0;
 function frame(now) {
@@ -960,14 +1044,14 @@ function frame(now) {
     for(const cue of audible)audio.play(cue.kind,cue);
     if(s.status==='playing')audio.march(field);
   }
-  if (s.status==='victory'||s.status==='defeat') {updateHud();conclude();}
-  else if (now-lastSave>5000 && s.status==='playing' && !s.paused) {save();lastSave=now;}
+  if (game.online?game.result:s.status==='victory'||s.status==='defeat') {updateHud();conclude();}
+  else if (!game.online && now-lastSave>5000 && s.status==='playing' && !s.paused) {save();lastSave=now;}
 }
 document.addEventListener('visibilitychange',()=>{
-  if (document.hidden && game && !menuOpen()) {
+  if (document.hidden && game && !game.online && !menuOpen()) {
     if (game.state.status==='playing'&&!opening(game.state)&&!game.state.paused) game.togglePause();
     save();updateHud();
-  }else if(!document.hidden&&game&&!menuOpen()&&opening(game.state)){
+  }else if(!document.hidden&&game&&!game.online&&!menuOpen()&&opening(game.state)){
     // A hidden tab cannot postpone the opening. Catch up through the first
     // deployment only, keeping the usual background protection for combat.
     const s=game.state;
@@ -993,6 +1077,16 @@ if(FACTION.includes(params.get('faction'))){
   if(['easy','normal','hard'].includes(params.get('difficulty')))difficulty=params.get('difficulty');
   for(const el of allyInputs)el.value=FACTION.includes(params.get(el.id))?params.get(el.id):'';
   preferences();
+}
+if(frontier&&params.has('size')&&['1','2','3'].includes(params.get('size')))chooseSize(Number(params.get('size')));
+if(frontier&&!document.documentElement.hasAttribute('data-arena')&&$('online').dataset.host){
+  $('online').hidden=false;
+  $('online').onclick=()=>{
+    const url=new URL('/games/castlestrike/skirmish/',$('online').dataset.host);
+    url.search=new URLSearchParams({faction,size});
+    url.hash='online';
+    location.assign(url);
+  };
 }
 requestAnimationFrame(frame);
 window.castleStrike={get game(){return game;},get battlefield(){return field;},get state(){return game?.state;},get audio(){return audio;}};

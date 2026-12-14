@@ -1,5 +1,5 @@
 import { CARDS, ARMIES } from './armies.js';
-import { NAMES, COLORS, earnings, keepName } from './lineup.js';
+import { NAMES, COLORS, earnings, keepName, activeSeats, teamSize } from './lineup.js';
 import { impact, armyInfo } from './ledger.js';
 import { PATHS, benefits, veteran, veteranStats, cooldownOf } from './veterans.js';
 import { SPECIALS, LESSONS } from './specials.js';
@@ -46,7 +46,7 @@ function pathMark(i){
     'M24 3 42 10 39 28 24 45 9 28 6 10Z M24 11 33 16 31 25 24 34 17 25 15 16Z')+'"/></svg>';
 }
 function honors(s){
-  const entries=s.muster.ledger.rows.map((row,i)=>({row,i}));
+  const entries=activeSeats(s).map(i=>({row:s.muster.ledger.rows[i],i}));
   const mvp=entries.sort((a,b)=>impact(b.row)-impact(a.row))[0];
   const best=entries.flatMap(({row,i})=>Object.entries(row.units).map(([id,r])=>({r,id,i})))
     .sort((a,b)=>impact(b.r)-impact(a.r))[0];
@@ -62,7 +62,8 @@ function battleHistory(s){
   const falls=events.filter(e=>e.kind);
   const waves=events.filter(e=>!e.kind);
   const rows=s.muster.ledger.rows;
-  const series=[...waves,{time:s.time,west:reduced(rows.slice(0,3),'damage'),east:reduced(rows.slice(3),'damage')}];
+  const damage=start=>reduced(rows.slice(start,start+teamSize(s)),'damage');
+  const series=[...waves,{time:s.time,west:damage(0),east:damage(3)}];
   const max=Math.max(1,...series.map(e=>Math.max(e.west,e.east)));
   const X=t=>Math.round(600*t/Math.max(1,s.time)),Y=n=>Math.round(95-87*n/max);
   const lines=['west','east'].map((k,i)=>'<polyline stroke="'+COLORS[i*3]+'" points="'+series.map(e=>X(e.time)+','+Y(e[k])).join(' ')+'"/>').join('');
@@ -74,11 +75,11 @@ function battleHistory(s){
 const cell=(label,html)=>'<span data-label="'+label+'">'+html+'</span>';
 export function scoreboard(s,final){
   const {rows,since}=s.muster.ledger;
-  const max=Math.max(1,...rows.map(r=>r.damage));
+  const max=Math.max(1,...activeSeats(s).map(i=>rows[i].damage));
   const headings=['Commander','K / L','Damage','Healed','Absorbed','Army','Income','Upgrades'];
   if(final)headings.push('Dmg / 100g');
   const groups=['West','East'].map((name,k)=>{
-    const side=rows.slice(3*k,3*k+3);
+    const side=rows.slice(3*k,3*k+teamSize(s));
     const members=side.map((r,j)=>{
       const i=k*3+j,l=s.muster.leaders[i];
       // While the match is active, only publish the enemy's last launch.

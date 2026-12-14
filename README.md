@@ -1,18 +1,29 @@
-# Castle Strike 3v3 · Frontier
+# Castle Strike Frontier
 
 [Play Frontier](https://krondoggy.github.io/Clickstrike/) · [Player guide](games/castlestrike/skirmish/README.md)
 
-Lead an army with two AI allies against three enemy commanders. Defend four towers and one shared castle. A pair of commanders marches every 35 seconds. Your turn comes around every 105 seconds.
+Choose 1v1, 2v2 or 3v3. Defend four towers and a shared castle. One commander per side marches every 35 seconds, so your army deploys every 35, 70 or 105 seconds. Each new match opens with a short briefing before the clock starts.
 
 Start with one house, 10 population spaces and no workers. Hire miners and woodcutters to fund your army. Build more houses to make room for peasants and troops. Frontier is the only public mode. Older links open Frontier and leave previous Skirmish saves untouched.
 
 Under **Battle effects**, **Graphics** defaults to **Auto**. It adjusts 3D resolution and detail to the display and recent frame times. Choose **Performance** for lighter rendering capped at 30 FPS, or **High** for more detail. The game remembers the selection in this browser.
 
+## Ranked play
+
+Use Node 22 or newer and run `npm install` followed by `npm run start:arena`. Open [Frontier](http://127.0.0.1:4173/games/castlestrike/skirmish/) in two independent browser profiles, such as a regular window and a private window. Select **Online play**, choose a username and avatar in each window, and challenge the other player. Both captains select **Ready** after the briefing. AI commanders fill the remaining team slots. Solo games never affect ratings.
+
+The Node server runs both the built game and its same-origin `/api/arena` endpoint. It validates orders, advances the simulation in 100 ms ticks and awards Elo by format. Browsers replay accepted orders and show the local captain on the left. The server stores commander profiles, session hashes and ranked records in `~/.castle-strike/arena.json`. Set `ARENA_FILE` to a private, persistent file outside the served directory. Never serve that directory as public content.
+
+For a hosted alpha, build with `npm run build:site`, then start one Node process with `node scripts/serve.mjs --site`. It listens on `127.0.0.1:4173` by default. Configure `HOST` and `PORT` for the host and terminate HTTPS at a reverse proxy that preserves the original Host and sets X-Forwarded-Proto. Keep the same origin and process for both captains. Active battles and invites live in memory and end on restart. Signups are limited to 10 per minute per connecting address, including a shared proxy address. Challenges are limited to six per minute per profile.
+
+This version is for friendly matches. The browser cookie is the only credential and expires after a year. There is no recovery or cross-device login. The replay stream contains both players' inputs, so a modified client can inspect hidden formations. New accounts and arranged wins can distort the rankings.
+
 ## Development
 
 Use Node 22 or newer. Run `npm install`, then `npm start`. The local game runs at [localhost:4173](http://localhost:4173/games/castlestrike/skirmish/).
 
-- `npm test` runs the simulation and rendering unit tests.
+- `npm test` runs simulation, rendering and arena API tests.
+- `npm run test:arena` checks signup, a challenge, shared orders, reconnect, resignation and ratings in two Chrome sessions with a temporary profile store.
 - `npm run test:frontier` exercises the offline game on desktop and mobile. `npm run test:skirmish` checks the archived rules in a private test fixture and the offline duel.
 - `npm run test:site` builds the public site, checks the old URLs and verifies a Frontier save and resume. Browser tests use Chrome and Playwright. Install Playwright with `npm install --no-save playwright` or set `PLAYWRIGHT_MODULE` to its entry module.
 - `npm run test:frontier-performance` compares the base, a 96-unit bridge fight and the full map across phone, laptop and desktop viewports. It uses Chrome with software WebGL. Compare draw calls, triangle counts and median render times on the same machine. Readback timings include synchronization and do not predict device FPS.
@@ -20,9 +31,11 @@ Use Node 22 or newer. Run `npm install`, then `npm start`. The local game runs a
 
 ## Publishing
 
-GitHub Pages serves the contents of `dist/site` built by `npm run build:site`. The build bundles the 3v3 module graph, artwork, fonts and sound effects. The site root and retired game links forward to the existing 3v3 URL, preserving the query string and fragment.
+GitHub Pages serves the contents of `dist/site` built by `npm run build:site`. The static build and standalone HTML include all three solo formats. The site root and retired game links forward to the existing Frontier URL, preserving the query string and fragment.
 
-Clickstrike, the original campaign and the 1v1 duel remain in source for offline comparisons and regression tests. Their playable pages and the legacy soundtrack are excluded from the public build.
+After deploying the Node server, set the GitHub Actions repository variable `ARENA_URL` to its HTTPS origin and rebuild Pages. **Online play** will take players to that server with their chosen faction and format. Without this variable, Pages stays solo-only. The Node server always offers both modes.
+
+Clickstrike, the original campaign and the legacy duel remain in source for offline comparisons and regression tests. Their playable pages and the legacy soundtrack are excluded from the public build.
 
 ## License
 

@@ -1,5 +1,5 @@
 import { ARMIES, CARDS, unlock } from './armies.js';
-import { NAMES, COLORS, timeToTurn } from './lineup.js';
+import { NAMES, COLORS, teamSize, timeToTurn } from './lineup.js';
 import { portrait } from './cards.js';
 import { lumberPrice, spendableGold, population, populationLimit, populationMessage } from './frontier.js';
 import { LESSONS } from './specials.js';
@@ -7,6 +7,7 @@ import { LESSONS } from './specials.js';
 const $=id=>document.getElementById(id);
 
 export function sightings(s,i){
+  if(!Number.isInteger(i)||i<3||i>=3+teamSize(s))return null;
   const leader=s.muster.leaders[i],report=leader.lastMarch;
   if(!report)return null;
   const counts=new Map();
@@ -80,7 +81,7 @@ export function initScout({match,show,inspect,edit,choose}){
   function select(i){
     current=i;
     const s=match(),report=sightings(s,i);
-    seen=s.muster.leaders[i].lastMarch;
+    seen=report?.wave;
     offer=null;
     reason.textContent='';
     for(const [j,b] of Array.from($('commanders').children).entries()){
@@ -117,8 +118,6 @@ export function initScout({match,show,inspect,edit,choose}){
     updateOffer(s);
     pick.onclick=()=>{panel.close();choose(choice.id);};
   }
-  $('commanders').innerHTML=NAMES.slice(3).map((n,j)=>
-    '<button data-chief="'+(j+3)+'" style="--color:'+COLORS[j+3]+'">'+n+'</button>').join('');
   $('commanders').onclick=e=>{
     const b=e.target.closest('[data-chief]');if(b)select(+b.dataset.chief);
   };
@@ -127,11 +126,23 @@ export function initScout({match,show,inspect,edit,choose}){
     if(b)inspect(current,b.dataset.sighting,Number(b.dataset.tier));
   };
   $('return-board').onclick=()=>{panel.close();edit();};
-  $('scout').onclick=()=>{select(3+Math.max(0,match().wave-1)%3);show(panel);panel.scrollTop=0;};
+  $('scout').onclick=()=>{
+    const s=match(),size=teamSize(s);
+    // The same page can start another match with a new roster or opponent.
+    $('commanders').replaceChildren(...NAMES.slice(3,3+size).map((name,j)=>{
+      const button=document.createElement('button');
+      button.dataset.chief=3+j;
+      button.style.setProperty('--color',COLORS[3+j]);
+      button.textContent=name;
+      return button;
+    }));
+    select(3+Math.max(0,s.wave-1)%size);
+    show(panel);panel.scrollTop=0;
+  };
   return function refresh(){
     if(!panel.open)return;
     const s=match();
-    if(seen!==s.muster.leaders[current].lastMarch){
+    if(seen!==s.muster.leaders[current].lastMarch?.wave){
       const focus=document.activeElement,unit=focus?.dataset.sighting;
       const top=panel.scrollTop,offset=list.scrollTop;
       select(current);

@@ -56,8 +56,18 @@ try{
   assert.equal(await page.inputValue('#graphics'),'auto');
   await page.selectOption('#graphics','performance');
   await page.click('#effects-panel .gold');
+  for(const size of [1,3,2]){
+    await page.click('#menu [data-size="'+size+'"]');
+    assert.equal(await page.isVisible('#ally1'),size>=2);
+    assert.equal(await page.isVisible('#ally2'),size===3);
+    assert.match(await page.textContent('#new'),new RegExp(size+'v'+size));
+  }
   await page.click('#new');
+  await page.click('#briefing[open] #begin');
   await page.waitForFunction(()=>castleStrike.battlefield?.renderedState);
+  assert.equal(await page.evaluate(()=>castleStrike.state.muster.teamSize),2);
+  assert.equal(await page.evaluate(()=>castleStrike.battlefield.camps.filter(c=>c.visible).length),4);
+  assert.equal(await page.locator('.side small span').count(),4);
   assert.equal(await page.evaluate(()=>castleStrike.battlefield.quality),'low');
   assert.equal(await page.evaluate(()=>castleStrike.state.muster.leaders[0].peasants.length),0);
   await page.click('#keep');
@@ -75,6 +85,8 @@ try{
   await page.click('#effects-panel .gold');
   await page.click('#continue');
   await page.waitForFunction(()=>castleStrike.battlefield?.renderedState);
+  assert.ok(await page.isHidden('#briefing'));
+  assert.equal(await page.evaluate(()=>castleStrike.state.muster.teamSize),2);
   assert.equal(await page.evaluate(()=>castleStrike.state.muster.leaders[0].peasants.length),1);
   assert.equal(await page.evaluate(()=>castleStrike.state.muster.leaders[0].houses),2);
   assert.equal(await page.evaluate(()=>castleStrike.battlefield.quality),'high');
@@ -92,10 +104,16 @@ try{
   for(let i=0;i<6;i++){
     await page.evaluate(()=>{
       oldMatches.push(new WeakRef(castleStrike.state));
-      for(const id of ['home','new','accept'])document.getElementById(id).click();
+      document.getElementById('home').click();
+      document.querySelector('#menu [data-size="1"]').click();
+      for(const id of ['new','accept'])document.getElementById(id).click();
     });
+    await page.click('#briefing[open] #begin');
     await page.waitForFunction(()=>castleStrike.state!==oldMatches.at(-1).deref()&&
       castleStrike.battlefield.lastState===castleStrike.state);
+    assert.equal(await page.evaluate(()=>castleStrike.state.muster.teamSize),1);
+    assert.equal(await page.evaluate(()=>castleStrike.battlefield.camps.filter(c=>c.visible).length),2);
+    assert.equal(await page.locator('.side small span').count(),2);
     await client.send('HeapProfiler.collectGarbage');
     const sample=await page.evaluate(()=>{
       const f=castleStrike.battlefield;

@@ -94,6 +94,7 @@
 .score-row>span{position:relative;white-space:nowrap}
 .damage-strip{position:absolute;right:0;bottom:-5px;background:var(--flag);height:2px}
 .lord{display:flex;align-items:center;gap:8px;text-align:left}
+.lord>span,.honors>div>span,.chronicle header p{white-space:normal;overflow-wrap:anywhere}
 .lord .crest,.lord .unknown{height:32px;width:32px;flex:none;display:grid;place-items:center}
 .lord .unknown{border:1px solid #81724f;color:#9d948a;font:700 16px var(--serif)}
 .lord b{display:block;color:var(--flag);font:700 16px var(--serif)}

@@ -2,6 +2,7 @@ import * as THREE from '../vendor/three.module.js';
 import { part, bakedMesh } from '../src/model-parts.js';
 import { estate, estates, direction, ESTATE_WIDTH, ESTATE_DEPTH, ESTATE_X } from './board.js';
 import { MAX_CREW, workerPose } from './frontier.js';
+import { teamSize } from './lineup.js';
 
 const wood='#764024',bark='#553223',cut='#ecbb76',gold='#f5be45';
 const noise=i=>{const n=Math.sin(i*72.11+33)*21475;return n-Math.floor(n);};
@@ -380,7 +381,7 @@ export function homesteads(scene,shaft,colors){
     const scale=field.viewWidth/field.width,camera=field.camera;
     if(camera)frustum.setFromProjectionMatrix(clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
     for(const [i,{base,tiles,houses,crew,wheels,sites}] of districts.entries()){
-      const visible=Math.abs(field.center.x-direction(i)*ESTATE_X)<field.width*.53+66 &&
+      const visible=i%3<teamSize(s)&&Math.abs(field.center.x-direction(i)*ESTATE_X)<field.width*.53+66 &&
         Math.abs(field.center.z-base.position.z)<field.viewHeight/scale*.8+ESTATE_DEPTH/2+12;
       if(visible!==base.visible)field.sun.shadow.needsUpdate=true;
       base.visible=visible;
@@ -429,7 +430,7 @@ export function paintHomesteads(field,s,colors){
     c.fillStyle=color;c.beginPath();c.moveTo(x-r,z);c.lineTo(x,z-r*1.6);c.lineTo(x+r,z);c.fill();
   }
   for(const [i,camp] of estates.entries()){
-    if(Math.abs(field.center.x-camp.x)>field.width*.5+ESTATE_WIDTH/2+6||
+    if(i%3>=teamSize(s)||Math.abs(field.center.x-camp.x)>field.width*.5+ESTATE_WIDTH/2+6||
         Math.abs(field.center.z-camp.z)>field.viewHeight/k*.75+ESTATE_DEPTH/2+8)continue;
     const l=s.muster.leaders[i],origin=field.project(0,camp.z);
     c.save();c.translate(origin.x,origin.y);c.scale(k*direction(i),k*.75);

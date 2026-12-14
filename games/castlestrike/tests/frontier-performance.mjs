@@ -22,6 +22,7 @@ try{
     const result=await page.evaluate(n=>{
       const start=performance.now();
       document.getElementById('new').click();
+      document.getElementById('begin').click();
       const {game,battlefield:f,state:s}=castleStrike;
       if(!f.renderer)throw Error('Benchmark requires WebGL');
       const gl=f.renderer.getContext(),pixel=new Uint8Array(4);
