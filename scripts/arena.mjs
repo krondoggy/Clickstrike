@@ -3,20 +3,22 @@ import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync 
 import { homedir } from 'node:os';
 import path from 'node:path';
 import { FACTION, teams } from '../games/castlestrike/skirmish/lineup.js';
+import { AI_TIERS, tierFor } from '../games/castlestrike/skirmish/ai-tiers.js';
 
 const FORMATS = [1, 2, 3];
 const PRESENCE_MS = 20_000, INVITE_MS = 90_000, READY_MS = 90_000;
 const DISCONNECT_MS = 60_000, RETAIN_MS = 300_000, GAME_MS = 60 * 60_000;
 const COOKIE = 'frontier_session';
-// Ranked vs AI: one human captain against the Hard AI in a 1v1 the server
-// simulates. Ratings move against a fixed AI rating, so they track win rate.
-const AI_LEVEL = 'hard', AI_NAME = 'Hard_AI', AI_RATING = 1000, MAX_SOLO = 24;
+// Ranked vs AI: one human captain against an AI tier matched to their
+// rating, in a 1v1 the server simulates. Each tier scores as a rival of its
+// own rating, so beating a stronger tier is worth more.
+const START_RATING = 1000, MAX_SOLO = 24;
 const VISITOR_MS = 45_000, MAX_VISITORS = 5000, BOARD_SIZE = 10;
 const randomId = () => randomBytes(16).toString('hex');
 const digest = token => createHash('sha256').update(token).digest('hex');
 const formats = fn => Object.fromEntries(FORMATS.map(n => [n, fn(n)]));
 const publicProfile = ({name, avatar, stats, ai}) => ({name, avatar, stats, ai});
-const freshAi = () => ({rating:AI_RATING, wins:0, losses:0, best:null});
+const freshAi = () => ({rating:START_RATING, wins:0, losses:0, best:null});
 const active = m => m.phase === 'waiting' || m.phase === 'playing';
 const username = value => typeof value === 'string' ? value.trim() : '';
 
@@ -139,7 +141,7 @@ export function createArena({
   function standings(size) {
     return {boards:formats(n => ranked(v => v.stats[n], size)), ai:ranked(v => v.ai, size)};
   }
-  const opponentName = (m, p) => m.solo ? AI_NAME : m.players.find(v => v !== p).name;
+  const opponentName = (m, p) => m.solo ? AI_TIERS[m.tier].name + '_AI' : m.players.find(v => v !== p).name;
 
   function lobby(p, time) {
     const m = playing.get(p);
@@ -151,12 +153,13 @@ export function createArena({
       challenges:[...invites.values()].filter(c => c.from === p || c.to === p)
         .map(({id,from,to,teamSize}) => ({id,from:from.name,to:to.name,teamSize})),
       match:m ? {id:m.id,teamSize:m.teamSize,solo:!!m.solo,opponent:opponentName(m, p)} : null,
+      tiers:AI_TIERS.map(({name, rating}) => ({name, rating})),
     };
   }
 
   function accept(c, opponentFaction, time) {
     const {from,to,teamSize,faction} = c;
-    open({teamSize, faction, opponentFaction, players:[from,to], humans:[0,3], difficulty:'normal'}, time);
+    open({teamSize, faction, opponentFaction, players:[from,to], humans:[0,3], difficulty:'normal', edge:0}, time);
   }
 
   function open(setup, time) {
@@ -178,7 +181,7 @@ export function createArena({
   // A win against the AI scores like a win against a fixed-rated rival.
   function scoreSolo(m, winner, time) {
     const [p] = m.players, before = p.ai, won = winner === 0;
-    const change = Math.round(32 * ((won ? 1 : 0) - 1 / (1 + 10 ** ((AI_RATING - before.rating) / 400))));
+    const change = Math.round(32 * ((won ? 1 : 0) - 1 / (1 + 10 ** ((AI_TIERS[m.tier].rating - before.rating) / 400))));
     const seconds = Math.round(m.tick / 10);
     p.ai = {...before, rating:before.rating + change,
       wins:before.wins + won, losses:before.losses + !won,
@@ -281,8 +284,8 @@ export function createArena({
     if (action === 'ready' && m.phase === 'waiting') {
       m.ready[index] = true;
       if (m.ready.every(Boolean)) {
-        const {teamSize,faction,opponentFaction,seed,humans,difficulty} = m;
-        m.game = teams({frontier:true, humans, difficulty, teamSize, faction, opponentFaction, seed});
+        const {teamSize,faction,opponentFaction,seed,humans,difficulty,edge} = m;
+        m.game = teams({frontier:true, humans, difficulty, edge, teamSize, faction, opponentFaction, seed});
         m.phase = 'playing';
         m.started = time;
         m.seen.fill(time);
@@ -303,9 +306,9 @@ export function createArena({
       m.counts[index]++;
       m.orders.push({tick:m.tick, seat, cmd});
     }
-    const {id,teamSize,faction,opponentFaction,seed,humans,difficulty,tick,phase,winner,reason} = m;
+    const {id,teamSize,faction,opponentFaction,seed,humans,difficulty,edge,tier,tick,phase,winner,reason} = m;
     return {
-      id, teamSize, seat, opponent:opponentName(m, p), solo:!!m.solo, humans, difficulty,
+      id, teamSize, seat, opponent:opponentName(m, p), solo:!!m.solo, humans, difficulty, edge, tier,
       faction, opponentFaction, seed, tick,
       phase, ready:m.ready[index], after, orders:m.orders.slice(after), winner, reason,
       delta:m.delta[index], rating:m.rating?.[index] ?? (m.solo ? p.ai.rating : p.stats[teamSize].rating),
@@ -338,8 +341,9 @@ export function createArena({
       check(running < MAX_SOLO, 'The arena is full. Try ranked vs AI again in a few minutes.', 503);
       limit(p, 6, time, 'Too many battles. Try again in a minute.');
       const others = FACTION.filter(f => f !== faction);
-      open({solo:true, teamSize:1, faction, opponentFaction:others[randomBytes(1)[0] % others.length],
-        players:[p], humans:[0], difficulty:AI_LEVEL}, time);
+      const tier = tierFor(p.ai.rating), {difficulty, edge} = AI_TIERS[tier];
+      open({solo:true, tier, teamSize:1, faction, opponentFaction:others[randomBytes(1)[0] % others.length],
+        players:[p], humans:[0], difficulty, edge}, time);
     } else if (action === 'challenge') {
       const to = profiles.get(username(name).toLowerCase());
       check(to && presence.has(to), 'Commander unavailable.', 409);

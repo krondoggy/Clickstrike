@@ -31,9 +31,9 @@ export async function request(action, payload={}) {
 // Only the referee (host tab or ranked server) controls time and accepts
 // orders. Replaying inputs keeps traffic independent of the unit count.
 export function replica(initial){
-  // Ranked vs AI reports one human seat and the AI's difficulty.
-  const {teamSize,faction,opponentFaction,seed,seat,humans=[0,3],difficulty}=initial;
-  const simulation=teams({frontier:true,teamSize,faction,opponentFaction,seed,humans,difficulty});
+  // Ranked vs AI reports one human seat and the AI tier's difficulty and edge.
+  const {teamSize,faction,opponentFaction,seed,seat,humans=[0,3],difficulty,edge=0}=initial;
+  const simulation=teams({frontier:true,teamSize,faction,opponentFaction,seed,humans,difficulty,edge});
   const source=simulation.state;
   const state=perspective(source,seat,true);
   let offset=0;

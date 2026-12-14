@@ -81,8 +81,8 @@ export function initHall(host){
         '<strong>'+stats.rating+'</strong></li>';
     }).join('');
     $('hall-note').textContent=list.length?
-      (board==='ai'?'Ranked 1v1 against the Hard AI.':'Top '+size+'v'+size+' commanders by Elo.'):
-      board==='ai'?'No ranked vs AI battles yet. Be the first to beat the Hard AI.':
+      (board==='ai'?'Ranked 1v1 against an AI that gets harder as you climb.':'Top '+size+'v'+size+' commanders by Elo.'):
+      board==='ai'?'No ranked vs AI battles yet. Be the first on the board.':
       'No '+size+'v'+size+' ranked battles yet. Claim the top spot.';
   }
   function live(){

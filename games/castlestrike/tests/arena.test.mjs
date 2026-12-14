@@ -7,6 +7,8 @@ import path from 'node:path';
 import { createArena } from '../../../scripts/arena.mjs';
 import { teams } from '../skirmish/lineup.js';
 import { replica } from '../skirmish/online.js';
+import { writeFileSync } from 'node:fs';
+import { AI_TIERS, tierFor } from '../skirmish/ai-tiers.js';
 
 // Exercise the actual HTTP and cookie boundary with independent clients and a
 // controllable wall clock. No polling delays or privileged game-state edits.
@@ -66,7 +68,7 @@ async function setup(t) {
     await b('ready',{id});
     return id;
   }
-  return {a,b,other,client,invite,match,fight,url, wait:ms => {time += ms;}, restart() { arena.close(); arena = start(); }};
+  return {a,b,other,client,invite,match,fight,url,file, wait:ms => {time += ms;}, restart() { arena.close(); arena = start(); }};
 }
 
 test('profiles bind to a browser and usernames are unique, even across restarts', async t => {
@@ -272,7 +274,7 @@ test('ranked vs AI runs a server-side Hard battle with its own ladder', async t 
   await a('solo',{faction:'fake'},400);
   const {match} = await a('solo',{faction:'alliance'});
   assert.equal(match.solo,true);
-  assert.equal(match.opponent,'Hard_AI');
+  assert.equal(match.opponent,'Knight_AI');
   await a('challenge',{name:'Bea',teamSize:1,faction:'alliance'},409);
   const waiting = await a('sync',{id:match.id});
   assert.equal(waiting.phase,'waiting');
@@ -338,4 +340,37 @@ test('the public summary counts visitors and battles without a session', async t
   assert.ok(later.boards[1].length <= 10);
   assert.deepEqual(later.ai,[]);
   assert.ok(!JSON.stringify(later).includes('hash'));
+});
+
+test('the AI tier rises with a player\'s vs AI rating and stronger tiers pay more', async t => {
+  assert.deepEqual([700,920,950,1070,1160,1500].map(tierFor),[0,0,1,1,2,3]);
+  const {a,file,restart,wait} = await setup(t);
+  const store = JSON.parse(readFileSync(file,'utf8'));
+  store.profiles.find(p => p.name === 'Atlas').ai = {rating:1160, wins:12, losses:3, best:600};
+  writeFileSync(file, JSON.stringify(store));
+  restart();
+  const {match:{id,opponent}} = await a('solo',{faction:'grove'});
+  assert.equal(opponent,'Warlord_AI');
+  const ready = await a('ready',{id});
+  assert.equal(ready.tier,2);
+  assert.equal(ready.edge,AI_TIERS[2].edge);
+  wait(60000);
+  const live = await a('sync',{id});
+  // The tier's edge must replay identically in the browser.
+  const view = replica(live);
+  assert.equal(view.state.muster.tick,live.tick);
+  assert.equal(view.state.muster.edge,1);
+  // At 1,160 against a 1,150 AI, a loss costs 32 x 0.51.
+  const result = await a('resign',{id});
+  assert.equal(result.delta,-16);
+  assert.equal((await a('lobby')).me.ai.rating,1144);
+});
+
+test('a tier edge speeds up the opposing bots and raises their gold', () => {
+  const plain = teams({frontier:true,teamSize:1,difficulty:'hard',seed:7});
+  const edged = teams({frontier:true,teamSize:1,difficulty:'hard',seed:7,edge:2});
+  for (const game of [plain,edged]) game.update(120);
+  assert.ok(edged.state.enemy.goldEarned > plain.state.enemy.goldEarned);
+  assert.equal(edged.state.stats.goldEarned, plain.state.stats.goldEarned);
+  assert.throws(() => teams({frontier:true,teamSize:1,edge:5}));
 });

@@ -1,6 +1,7 @@
 import { ARMIES, FACTION, TROOPS } from './armies.js';
 import { portrait } from './cards.js';
 import { request, liveMatch } from './online.js';
+import { AI_TIERS, tierFor } from './ai-tiers.js';
 
 const $=id=>document.getElementById(id);
 const format=n=>n+'v'+n;
@@ -81,8 +82,13 @@ export function initOnline({show,briefing,options,start,fault}){
     render('standings',list.map((p,i)=>'<div class="commander"><span>#'+(i+1)+'</span>'+player(p,shown)+'</div>').join('')||
       '<p>No '+(shown==='ai'?'ranked vs AI':format(shown))+' battles yet.</p>');
     $('ladder-rule').textContent=shown==='ai'?
-      'Everyone starts at 1,000. The Hard AI counts as a 1,000 rival, so your rating follows your win rate.':
+      'Everyone starts at 1,000. You face the AI tier nearest your rating, and each tier counts as a rival of its own rating.':
       'Each format starts at 1,000 Elo. Finish a ranked battle to join its leaderboard.';
+    if(panel==='solo'&&me){
+      const next=tierFor(me.ai.rating);
+      render('tiers',AI_TIERS.map((t,i)=>'<li'+(i===next?' aria-current="true"':'')+'><b>'+t.name+'</b><span>'+t.rating+'</span></li>').join(''));
+      $('solo-start').textContent='Battle the '+AI_TIERS[next].name+' AI';
+    }
     if(panel!=='rivals')return;
     $('team-rule').textContent=size===1?'Two human captains':'Each captain has '+(size-1)+' AI '+(size===2?'ally':'allies');
     const sent=challenges.some(c=>c.from===me.name);
