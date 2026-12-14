@@ -28,7 +28,7 @@ This version is for friendly matches. The browser cookie is the only credential 
 
 Use Node 22 or newer. Run `npm install`, then `npm start`. The local game runs at [localhost:4173](http://localhost:4173/games/castlestrike/skirmish/).
 
-- `npm test` runs simulation, rendering and arena API tests.
+- `npm test` runs simulation, rendering and arena API tests. GitHub Actions runs it on every pull request and before every Pages deploy; a failing test stops the deploy.
 - `npm run test:friends` checks two browsers on the static site with local signaling and a simulated relay.
 - `npm run test:arena` checks signup, a challenge, shared orders, reconnect, resignation and ratings in two Chrome sessions with a temporary profile store.
 - `npm run test:frontier` exercises the offline game on desktop and mobile. `npm run test:skirmish` checks the archived rules in a private test fixture and the offline duel.
@@ -36,14 +36,18 @@ Use Node 22 or newer. Run `npm install`, then `npm start`. The local game runs a
 - `npm run test:frontier-performance` compares the base, a 96-unit bridge fight and the full map across phone, laptop and desktop viewports. It uses Chrome with software WebGL. Compare draw calls, triangle counts and median render times on the same machine. Readback timings include synchronization and do not predict device FPS.
 - `npm run build:castle` creates standalone HTML files in `dist/` for offline use.
 
+## Music
+
+The repository ships no music. To hear music locally, put audio files you have the rights to use in `assets/audio/music/` and run `npm run music:refresh` to regenerate `playlist.js`. Keep those files out of commits unless their license allows redistribution. The public build always ships an empty playlist. `npm run test:audio` uses generated test tones when the folder is empty.
+
 ## Publishing
 
-GitHub Pages serves the contents of `dist/site` built by `npm run build:site`. The static build and standalone HTML include all three solo formats. The site root and retired game links forward to the existing Frontier URL, preserving the query string and fragment.
+GitHub Pages serves the contents of `dist/site` built by `npm run build:site`. The **Deploy to GitHub Pages** workflow runs `npm test` before it builds, so a failing unit test blocks the deploy. The static build and standalone HTML include all three solo formats. The site root and retired game links forward to the existing Frontier URL, preserving the query string and fragment.
 
 After deploying the Node server, set the GitHub Actions repository variable `ARENA_URL` to its HTTPS origin and rebuild Pages. **Online play** will take players to that server with their chosen faction and format. Solo play and **Invite a friend** work independently of the ranked server.
 
-Clickstrike, the original campaign and the legacy duel remain in source for offline comparisons and regression tests. Their playable pages and the legacy soundtrack are excluded from the public build.
+Clickstrike, the original campaign and the legacy duel remain in source for offline comparisons and regression tests. Their playable pages are excluded from the public build.
 
 ## License
 
-[MIT](LICENSE). Third-party notices are available under **How to play → Credits**. The legacy music in this repository is for personal use in this project.
+[MIT](LICENSE). Third-party notices are available under **How to play → Credits**.

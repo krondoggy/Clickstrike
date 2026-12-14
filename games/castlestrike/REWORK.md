@@ -1,6 +1,8 @@
-# Castle Strike 2.0
+# Castle Strike 2.0 (archived)
 
-Castle Strike is a single-player fantasy army-building auto-battler inspired by the roster planning and continuous wave combat of Warcraft III's Direct Strike. Buy a permanent army, arrange its formation, develop its economy and technology, and break the enemy castle. The opposing army is controlled by the AI. There is no online multiplayer or matchmaking.
+> **Status:** This document describes Castle Strike 2.0, the single-player mode that preceded Frontier. Its code in `src/` and its page at `games/castlestrike/index.html` remain for offline comparisons and regression tests but are not part of the public build. The public game is **Castle Strike Frontier**: see the [Frontier player guide](skirmish/README.md) for rules and online play, and the [repository README](../../README.md) for development, testing and publishing.
+
+Castle Strike 2.0 is a single-player fantasy army-building auto-battler inspired by the roster planning and continuous wave combat of Warcraft III's Direct Strike. Buy a permanent army, arrange its formation, develop its economy and technology, and break the enemy castle. The opposing army is controlled by the AI. Version 2.0 has no online play; Frontier adds friend invites and ranked challenges.
 
 ## Run locally
 
@@ -10,7 +12,7 @@ From the repository root:
 npm start
 ```
 
-Open the local address printed by the server, then choose **Castle Strike** from the game hall. The game uses native JavaScript modules and requires a static HTTP server rather than opening its HTML file directly. There is no build step and no game backend. Any static host that serves the repository's files can host it.
+Open [localhost:4173/games/castlestrike/](http://localhost:4173/games/castlestrike/) to play the archived 2.0 mode. The public site opens Frontier instead. The game uses native JavaScript modules and requires an HTTP server rather than opening its HTML file directly.
 
 ## Build an army
 
@@ -101,7 +103,7 @@ Each of the 27 units has a distinct painted portrait in its faction's `assets/po
 
 Three.js is distributed under the MIT License. The bundled license and attribution are preserved in [vendor/THREE-LICENSE.txt](vendor/THREE-LICENSE.txt). Project source licensing is described in the repository's [LICENSE](../../LICENSE).
 
-Cinzel and Inter are bundled locally under the SIL Open Font License, with their licenses in `assets/`. Interface icons and additional synthesized effect layers are original. Recorded vocal performances, swords, bows, and impact foley are bundled under CC BY 3.0 or CC0; attribution and adaptation notes are available in [Sound credits](../../assets/audio/sfx/credits.html) and from the audio settings. Castle Strike also plays the project's existing local `07-human-1.mp3` and `13-arrival-at-kalimdor.mp3` music tracks in a repeating playlist. Music begins after your first interaction. The speaker button opens independent master, battle effects, and music volume sliders, music and audio toggles, and a battle-sound preview; preferences persist between visits. Pause softens the music, and a hidden browser tab suspends it. Castle Strike requires no third-party network requests during play.
+Cinzel and Inter are bundled locally under the SIL Open Font License, with their licenses in `assets/`. Interface icons and additional synthesized effect layers are original. Recorded vocal performances, swords, bows, and impact foley are bundled under CC BY 3.0 or CC0; attribution and adaptation notes are available in [Sound credits](../../assets/audio/sfx/credits.html) and from the audio settings. The repository ships no music. Any audio files you add to `assets/audio/music/` (then run `npm run music:refresh`) play in a shuffled playlist that begins after your first interaction. The speaker button opens independent master, battle effects, and music volume sliders, music and audio toggles, and a battle-sound preview; preferences persist between visits. Pause softens the music, and a hidden browser tab suspends it. Castle Strike requires no third-party network requests during play.
 
 Battle effects include recorded human and creature death cries, armor and body falls, shattering bones, steel clashes, bow releases, arrow impacts, siege launches, and crumbling structures. Sounds pan with battlefield position. Casualties have priority in crowded fights, with bounded simultaneous voices and independent music/effect levels. Recordings preload once after the first gesture; loading never replays an old casualty. The audio preview sequences a weapon clash, bow release, arrow landing, and a falling warrior, including while the match is paused.
 
@@ -111,7 +113,7 @@ Battle effects include recorded human and creature death cries, armor and body f
 
 With the local server running, `npm run test:browser` exercises the desktop and mobile interface and captures screenshots. `npm run test:edge` checks real victories and defeats, completed-match reloads, disabled storage, and damaged saves. These optional browser checks use Playwright and Chrome; install Playwright with `npm install --no-save playwright`, or set `PLAYWRIGHT_MODULE` to an existing installation's `index.mjs`. Set `BROWSER_EXECUTABLE` to use another Chromium executable and `BASE_URL` to test a different host.
 
-`npm run test:motion` checks frame-by-frame movement, weapon poses, projectiles, and pause behavior in the browser. `npm run test:audio` checks native music playback and playlist transitions, measured sound output, and audio lifecycle behavior. `npm run test:pacing` checks the payday and mine countdown interface, audio controls, and saved preferences on desktop and mobile.
+`npm run test:motion` checks frame-by-frame movement, weapon poses, projectiles, and pause behavior in the browser. `npm run test:audio` checks native music playback and playlist transitions (with generated test tones when no music is bundled), measured sound output, and audio lifecycle behavior. `npm run test:pacing` checks the payday and mine countdown interface, audio controls, and saved preferences on desktop and mobile.
 
 Design references: [Direct Strike's gameplay overview](https://directstrike.net/guide/overview) and [Three.js documentation](https://threejs.org/manual/en/installation.html).
 

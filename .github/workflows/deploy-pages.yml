@@ -27,12 +27,17 @@ jobs:
         with:
           node-version: 22
 
+      - name: Install dependencies
+        run: npm install --ignore-scripts --no-audit --no-fund
+
+      # A failing unit test stops the run here, so nothing is uploaded or deployed.
+      - name: Run unit tests
+        run: npm test
+
       - name: Build Castle Strike Frontier
         env:
           ARENA_URL: ${{ vars.ARENA_URL }}
-        run: |
-          npm install --ignore-scripts --no-audit --no-fund
-          npm run build:site
+        run: npm run build:site
 
       - name: Setup Pages
         uses: actions/configure-pages@v5
