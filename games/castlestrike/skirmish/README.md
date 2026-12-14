@@ -1,6 +1,6 @@
 # Castle Strike | Frontier
 
-[Play Frontier on GitHub Pages](https://krondoggy.github.io/Clickstrike/games/castlestrike/skirmish/). Defend two forward towers, two inner towers and one castle. Each commander has their own formation and treasury. **Full map** shows the friendly camps. Enemy formations stay hidden until their troops march.
+[Play Frontier on GitHub Pages](https://krondoggy.github.io/castle-strike/games/castlestrike/skirmish/). Defend two forward towers, two inner towers and one castle. Each commander has their own formation and treasury. **Full map** shows the friendly camps. Enemy formations stay hidden until their troops march.
 
 ## Starting a match
 
@@ -16,7 +16,7 @@ The first wave marches automatically after **35 seconds** of game time, even if 
 
 ## Online play
 
-Select [Invite a friend](https://krondoggy.github.io/Clickstrike/games/castlestrike/skirmish/?play=friends-1#invite) for an unranked match. Pick a name, avatar, faction and team size. Send the generated link privately and leave this tab open. Your friend picks their own name, avatar and faction. Click **Ready** on both screens. In 2v2 and 3v3, AI commanders fill the remaining slots. Avoid refreshing either tab during the battle.
+Select [Invite a friend](https://krondoggy.github.io/castle-strike/games/castlestrike/skirmish/?play=friends-1#invite) for an unranked match. Pick a name, avatar, faction and team size. Send the generated link privately and leave this tab open. Your friend picks their own name, avatar and faction. Click **Ready** on both screens. In 2v2 and 3v3, AI commanders fill the remaining slots. Avoid refreshing either tab during the battle.
 
 ### Ranked challenges
 
