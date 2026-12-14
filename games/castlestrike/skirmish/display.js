@@ -8,7 +8,7 @@ import { ease, lerp } from '../src/render-motion.js';
 
 // A separate clock lets players inspect the game rig while the match is paused.
 export function createDisplay(dialog,canvas,buttons,listen){
-  let draw,playCue=false,lesson=0;
+  let draw,playCue=false,lesson=0,promoted=false;
   const reduce=matchMedia('(prefers-reduced-motion: reduce)');
   let action=reduce.matches?'idle':'attack',angle=-.51,drag=null;
   let figure,card,request,last=0,elapsed=0,clock=0,dirty=true;
@@ -36,24 +36,27 @@ export function createDisplay(dialog,canvas,buttons,listen){
     }
     if(flying)figure.position.y-=2.64;
     // Leave room for the whole cast, including a raised staff or wingtip.
-    const pitch=flying?.218:siege||type==='spider'?.354:.205;
-    const {caster,rig:model}=figure.userData;
+    const pitch=flying&&card.id!=='seraph'?.458:siege||type==='spider'?.354:.205;
+    const {caster,rig:model,heavy}=figure.userData;
     const tall=action==='attack'||special;
-    const framing=flying?6.57:riding?5.07:siege?(model==='ballista'?3.91:5.55):
-      type==='spider'?3.97:type==='ghost'?4.489:caster?(tall?4.997:4.121):
-      model==='headhunter'&&tall?5.29:model==='ghoul'?3.585:4.156;
-    const baseline=flying?.714:siege?.83:type==='spider'?.737:.902;
+    const framing=flying?(tall?8:7.38):riding?(tall?5.98:5.38):
+      siege?(card.id==='ballista'?3.91:card.id==='coil'?4.56:5.61):
+      type==='spider'?4.19:type==='ghost'?(card.id==='reaper'&&tall?5.91:4.93):
+      caster?(tall?5.24:4.36)+(promoted?.4:0):
+      model==='headhunter'&&tall?5.29:model==='ghoul'?3.78:4.39;
+    const baseline=flying?.68:siege?.83:type==='spider'?.72:heavy?.829:.888;
     const aspect=canvas.clientWidth/Math.max(canvas.clientHeight,1);
     const width=Math.max(320,Math.round(aspect*canvas.height));
     if(canvas.width!==width||!draw){
       canvas.width=width;
-      draw=miniature(canvas);
+      draw=miniature(canvas,true);
     }
-    const reach=flying?8.12:type==='spider'?5.47:model==='ballista'?5.452:siege?4.46:
-      riding?5.97:tall?(model==='spearman'||model==='headhunter'?6.751:5.523):4.04;
+    const reach=flying?8.39:type==='spider'?5.63:siege?6.19:
+      riding?(tall?9.4:6.1):tall?(model==='spearman'||model==='blademaster'?9.2:8.05):
+      type==='beast'?5.9:caster||heavy?6.26:model==='paladin'?5.24:4.64;
     // On narrow touch screens the taller units can use more of the stage
     // when seen head-on. Keep space for wings throughout the turn.
-    const span=flying||type==='spider'?reach:reach*(.78+.22*Math.abs(Math.sin(angle)));
+    const span=flying||type==='spider'?reach:reach*(.76+.24*Math.abs(Math.sin(angle)));
     scale=Math.min(canvas.height/framing,width/span)/baseScale*(special?.88:1);
     if(transition){
       // Blend articulated poses and framing, keeping drag rotation live.
@@ -107,11 +110,16 @@ export function createDisplay(dialog,canvas,buttons,listen){
   dialog.addEventListener('close',()=>{cancelAnimationFrame(request);drag=null;});
   function display(d,team,focus){
     lesson=0;
+    promoted=focus?.rank>=2;
     playCue=dialog.open&&action==='special'&&!reduce.matches;
     card=d;figure=createUnitModel(d.model,team);equip(figure,focus||{});
     clock=0;scale=null;
     figure.userData.phase=.4;
-    angle=figure.userData.type==='mounted'?.839:d.id==='archer'?-.839:.468;
+    // Show the bow arm, the wingspan or the rider's profile on first sight.
+    const {type,rig}=figure.userData;
+    angle=type==='mounted'||type==='beast'||type==='siege'?.839:
+      rig==='archer'?-.595:type==='flying'&&d.id!=='seraph'?.696:
+      d.id==='reaper'?.56:figure.userData.caster?.32:.468;
     canvas.parentElement.dataset.type=figure.userData.type;
     if(reduce.matches)action='idle';
     canvas.setAttribute('aria-label',d.name+' 3D model. Drag or use arrow keys to rotate.');

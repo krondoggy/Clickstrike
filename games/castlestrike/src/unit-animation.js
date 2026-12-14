@@ -195,7 +195,9 @@ function fighter(data,u,t,gait,walk,idle,pose,hit,down,length,turn) {
     l.body.rotation.y=.068*stride+w*.201-drive*.308;
     l.armL.rotation.z=-.19-w*.676-k*.293;
     l.armR.rotation.z=.197+w*.414;
-    grip(l,'R',swing*.447-lift*w-.681*k,-.29-.45*w+.16*k,.14-.372*w+(ghost?.322:.832)*k);
+    // Rest a tall focus clear of the face and square it up during the cast.
+    const longGrip=!ghost||data.model==='reaper';
+    grip(l,'R',swing*.447-lift*w-.681*k,-.29-.45*w+.16*k,.14-.372*w+(ghost?.322:.832)*k,0,longGrip?-.44*(1-k):0);
     grip(l,'L',-swing*.41-.413-w*.281-1.027*k,-.211-w*.917+.221*k,.15);
     l.spark.visible=a>.001;
     l.spark.rotation.y=t*5;

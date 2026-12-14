@@ -1,5 +1,13 @@
 import * as THREE from '../vendor/three.module.js';
 import { part as put } from './model-parts.js';
+import { alliance } from './look-alliance.js';
+import { horde } from './look-horde.js';
+import { undead } from './look-undead.js';
+import { grove } from './look-grove.js';
+import { storm } from './look-storm.js';
+import { oath } from './look-oath.js';
+
+const sculpts={alliance,horde,undead,grove,storm,oath};
 
 const sides=[-1,1], dark='#1b1924', ivory='#eee1bd', brass='#d69a48', iron='#778598';
 const {PI,sin,cos}=Math;
@@ -382,4 +390,6 @@ export function dressUnit(id,chunks,colors,spec){
     }
     put(p.body,'armor',colors.cloth,0,.624,-.587,1.562,.331,1.751);
   }
+  // Shape each recruit once, before the full and distant meshes are baked.
+  sculpts[colors.faction](id,p,colors,spec);
 }

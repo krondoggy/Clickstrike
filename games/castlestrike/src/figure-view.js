@@ -17,7 +17,25 @@ function srgb(geometry){
   return displayColors.get(geometry);
 }
 
-export function miniature(canvas){
+// For the large turntable only. Reuse the software depth buffer to let
+// overlapping plates, hair and hoods cast short shadows onto the layer below.
+function relief(rgba,depth,w,h,scale){
+  const close=Math.max(1,Math.round(scale*.026));
+  const far=Math.max(close+1,Math.round(scale*.073));
+  const edge=close*2,shade=far*1.46;
+  for(let y=far;y<h-close;y++)for(let x=far;x<w-close;x++){
+    const i=y*w+x,z=depth[i];
+    if(z===-Infinity)continue;
+    const crease=z+edge,cast=z+shade;
+    const shadow=(depth[i-close]>crease?.11:0)+(depth[i+close]>crease?.09:0)+
+      (depth[i-w*close]>crease?.15:0)+(depth[i+w*close]>crease?.055:0)+
+      (depth[i-far-w*far]>cast?.092:0)+(depth[i-w*far]>cast?.088:0);
+    if(!shadow)continue;
+    rgba[i*4]*=1-shadow;rgba[i*4+1]*=1-shadow*.98;rgba[i*4+2]*=1-shadow*.79;
+  }
+}
+
+export function miniature(canvas,detailed=false){
   const w=canvas.width,h=canvas.height,ctx=canvas.getContext('2d');
   const pixels=ctx.createImageData(w,h),rgba=pixels.data,depth=new Float32Array(w*h);
   return function paint(root,elevation,scale,baseline){
@@ -75,6 +93,7 @@ export function miniature(canvas){
         }
       }
     });
+    if(detailed)relief(rgba,depth,w,h,scale);
     ctx.putImageData(pixels,0,0);
   };
 }
