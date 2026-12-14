@@ -1,5 +1,6 @@
 import { RenderBudget } from './render-budget.js';
 import { initOnline } from './lobby.js';
+import { initFriends } from './friend-lobby.js';
 import { initHints } from './hints.js';
 import { bindPlacement, bindRecruitDrag, formationHistory, locateMarker } from './placement.js';
 import { serviceSheet, pathChoices, scoreboard, matchHonors } from './reports.js';
@@ -301,8 +302,9 @@ function enter(match){
   lastBoard=null;
   game=match;finished=false;returnToLive=true;repeat=false;
   $('speed').hidden=$('pause').hidden=!!game.online;
-  $('home').dataset.hint=game.online?'Leave ranked battle':'Save and return to the main menu.';
-  $('home').setAttribute('aria-label',game.online?'Leave ranked battle':'Main menu');
+  const leave=game.friendly?'Leave friendly battle':'Leave ranked battle';
+  $('home').dataset.hint=game.online?leave:'Save and return to the main menu.';
+  $('home').setAttribute('aria-label',game.online?leave:'Main menu');
   $('rematch').hidden=!!game.online;
   $('repeat').setAttribute('aria-pressed','false');clearDrag();const s=game.state;
   $('menu').hidden=true;$('arena').inert=false;
@@ -397,7 +399,7 @@ function fresh(seed = crypto.getRandomValues(new Uint32Array(1))[0],allies=allyI
   }});
   else begin();
 }
-if(frontier&&document.documentElement.hasAttribute('data-arena'))initOnline({
+const multiplayer={
   show,briefing,options:()=>({faction,size}),
   start(match,username){
     soloSave=finished?null:game;
@@ -411,7 +413,8 @@ if(frontier&&document.documentElement.hasAttribute('data-arena'))initOnline({
     edits.reset();
     clearSelection();
   },
-});
+};
+if(frontier&&document.documentElement.hasAttribute('data-arena'))initOnline(multiplayer);
 $('new').onclick=()=>{
   if (game && !finished) confirmAction('Start over?', 'Your current match will be replaced.', frontier?'New Frontier':'New skirmish',()=>fresh());
   else fresh();
@@ -419,7 +422,7 @@ $('new').onclick=()=>{
 $('continue').onclick=()=>{if(game.state.paused)game.togglePause();enter(game);};
 $('home').onclick=()=>{
   if(!game.online)return menu();
-  confirmAction('Resign battle?', 'Your opponent will win this ranked match.', 'Resign',()=>game.resign());
+  confirmAction('Resign battle?',game.friendly?'Your friend will win this battle.':'Your opponent will win this ranked match.', 'Resign',()=>game.resign());
 };
 $('rematch').onclick=()=>{
   $('result').close(); faction=game.state.faction;difficulty=game.state.difficulty;
@@ -998,7 +1001,7 @@ function conclude() {
   if(game.online){
     const {reason,delta,rating,winner}=game.result;
     if(winner===null)$('outcome').textContent='Battle ended';
-    $('reason').textContent=reason+' '+(winner===null?'Unrated.':rating+' Elo ('+(delta>0?'+':'')+delta+')');
+    $('reason').textContent=reason+' '+(game.friendly?'Friendly battle · Unranked':winner===null?'Unrated.':rating+' Elo ('+(delta>0?'+':'')+delta+')');
   }
   $('result').dataset.victory=String(victory);
   $('numbers').innerHTML=[['Waves',s.wave],['Team kills',s.stats.kills],['Team losses',s.stats.losses]].map(([k,n])=>'<span><b>'+fmt(n)+'</b>'+k+'</span>').join('');
@@ -1088,5 +1091,6 @@ if(frontier&&!document.documentElement.hasAttribute('data-arena')&&$('online').d
     location.assign(url);
   };
 }
+if(frontier&&location.protocol!=='file:'&&window.isSecureContext)initFriends(multiplayer);
 requestAnimationFrame(frame);
 window.castleStrike={get game(){return game;},get battlefield(){return field;},get state(){return game?.state;},get audio(){return audio;}};

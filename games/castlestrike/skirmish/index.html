@@ -115,7 +115,10 @@
   </main>
   <section id="menu" aria-label="Frontier setup">
     <div class="corner">
-      <button id="online" aria-haspopup="dialog" hidden>
+      <button id="invite" aria-haspopup="dialog" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="4"/><path d="M2 21v-2c0-6 14-6 14 0v2M19 6v8m-4-4h8"/></svg>Invite a friend
+      </button>
+      <button id="online" aria-haspopup="dialog" aria-label="Online play" title="Online play" hidden>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12v5a6 6 0 0 1-12 0zM6 6H2q0 7 5.5 7M18 6h4q0 7-5.5 7M12 15v5M7 21h10"/></svg>Online play
       </button>
       <button class="icon preferences" data-icon="settings" title="Battle effects" aria-label="Battle effects"></button>
@@ -220,6 +223,42 @@
       </div>
     </div>
     <button id="retry" hidden>Reconnect</button>
+  </dialog>
+  <dialog id="friendly" aria-labelledby="friend-title">
+    <header>
+      <button class="icon close" aria-label="Close invitation">×</button>
+      <div class="eyebrow" id="friend-mode"></div><h2 id="friend-title"></h2>
+    </header>
+    <form id="friend-form">
+      <div class="friend-profile">
+        <div>
+          <label for="friend-name">Username</label>
+          <input id="friend-name" required minlength="2" maxlength="16" pattern="[A-Za-z0-9_]{2,16}" title="Use 2–16 letters, numbers or underscores" placeholder="Your name" autocomplete="nickname" autocapitalize="off" spellcheck="false" autofocus>
+        </div>
+        <div>
+          <label for="friend-faction">Faction</label>
+          <select id="friend-faction"></select>
+        </div>
+      </div>
+      <fieldset><legend>Pick an avatar</legend><div id="friend-avatars"></div></fieldset>
+      <div id="friend-formats" role="group" aria-label="Challenge size">
+        <button type="button" data-format="1">1v1</button>
+        <button type="button" data-format="2">2v2</button>
+        <button type="button" data-format="3">3v3</button>
+      </div>
+      <p id="friend-rule"></p>
+      <button class="gold" id="friend-submit"></button>
+    </form>
+    <section id="friend-wait" hidden>
+      <div id="friend-share">
+        <label for="friend-link">Send this link to your friend</label>
+        <input id="friend-link" readonly>
+        <button class="gold" id="friend-copy">Copy link</button>
+      </div>
+      <p>Keep this tab open for the whole battle.</p>
+      <button id="friend-cancel">Cancel</button>
+    </section>
+    <div id="friend-status" role="status"></div>
   </dialog>
   <dialog id="codex" aria-labelledby="codex-title">
     <form method="dialog"><button class="icon close" aria-label="Close unit guide">×</button></form>

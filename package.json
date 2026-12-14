@@ -8,6 +8,7 @@
     "start": "node scripts/serve.mjs",
     "start:arena": "npm run build:site && node scripts/serve.mjs --site",
     "test:arena": "npm run build:site && node games/castlestrike/tests/arena-browser.mjs",
+    "test:friends": "npm run build:site && node games/castlestrike/tests/friend-browser.mjs",
     "build:site": "node scripts/build-site.mjs",
     "build:castle": "node scripts/build-castle.mjs",
     "music:refresh": "node scripts/music-manifest.mjs",
@@ -27,6 +28,7 @@
     "test:pacing": "node games/castlestrike/tests/sound-economy-ui.mjs"
   },
   "devDependencies": {
-    "esbuild": "0.28.1"
+    "esbuild": "0.28.1",
+    "peerjs": "1.5.5"
   }
 }

@@ -1,11 +1,11 @@
-/* New battle setup and the two pre-match dialogs use the gatehouse art. */
-#menu #online{
+/* Battle setup and pre-match dialogs use the gatehouse art. */
+#menu :is(#online,#invite){
   display:flex;align-items:center;justify-content:center;gap:8px;width:auto;
   padding:0 24px;font:800 14px var(--serif);text-shadow:var(--chisel);color:#ffedbd;
   border:0;border-radius:0;border-image:var(--lapis);box-shadow:none;filter:drop-shadow(0 3px 3px #0008)
 }
-#menu #online:hover{filter:brightness(1.2)}
-#menu #online svg{width:18px;height:18px;color:var(--gilt)}
+#menu :is(#online,#invite):hover{filter:brightness(1.2)}
+#menu :is(#online,#invite) svg{width:18px;height:18px;color:var(--gilt);flex:none}
 #menu #sizes button{font:750 14px Inter,sans-serif;font-variant-numeric:tabular-nums}
 #menu #allies:has(label[hidden]) select{max-width:100%}
 #menu #allies:has(label[hidden]) label{justify-content:start}
@@ -16,7 +16,15 @@
 }
 @media(max-width:850px),(max-aspect-ratio:1/1){
   #menu .council{padding-top:clamp(62px,12vh,240px)}
-  #menu #online{font-size:12px;gap:6px;padding-inline:19px}
+  #menu :is(#online,#invite){font-size:12px;gap:6px;padding-inline:19px}
+}
+@media(max-width:490px),(min-width:851px) and (max-width:1040px){
+  #menu #invite:not([hidden])+#online{font-size:0;gap:0;padding-inline:14px}
+}
+@media(max-width:365px){
+  #menu .corner{gap:4px;right:7px}
+  #menu #invite{padding-inline:15px}
+  #menu #invite:not([hidden])+#online{padding-inline:11px}
 }
 @media(max-width:490px){
   #menu .council{padding-top:clamp(58px,9vh,110px)}
@@ -34,17 +42,18 @@
   #menu #tip .starting-facts{font-size:10px;gap:6px}
 }
 
-#briefing,#lobby{width:min(95vw,500px);padding:22px 26px 26px;overscroll-behavior:contain}
-#briefing header,#lobby header{
+#briefing,#lobby,#friendly{width:min(95vw,500px);padding:22px 26px 26px;overscroll-behavior:contain}
+:is(#briefing,#lobby,#friendly) header{
   padding:17px;box-shadow:inset 0 -1px #cca05b9c,inset 0 0 10px #070711;
   background:linear-gradient(95deg,#090712ed 0%,#08080ed6 35%,#0a08100a),var(--realms)
 }
 #briefing header{display:flex;align-items:center;gap:15px}
 #briefing .eyebrow{overflow-wrap:anywhere;color:#ffe7b3;line-height:1.45;text-shadow:var(--chisel)}
+#brief-format .art{display:inline-block;width:26px;aspect-ratio:1;margin-left:6px;vertical-align:middle;border:1px solid #c8954e}
 #briefing header .crest,#brief-unit .art,#lobby .art{
   border:2px ridge #c8954e;box-shadow:0 0 0 1px #060606,0 2px 6px #02010a80
 }
-#briefing h2,#lobby h2{margin:3px 0 0;line-height:1.1}
+:is(#briefing,#lobby,#friendly) h2{margin:3px 0 0;line-height:1.1}
 #briefing ol{padding:0;margin:10px 0;list-style:none}
 #briefing li{display:flex;align-items:center;gap:14px;padding:10px 6px;font-size:14px;line-height:1.48}
 #briefing li b{display:block;font:800 16px/1.4 var(--serif);color:var(--gilt);margin-bottom:1px}
@@ -61,35 +70,43 @@
   padding:10px 3px;border-block:1px solid #976e3d88;text-align:center;line-height:1.4;
   background:#0b090e99;color:#ffe0a4;font-size:13px;font-weight:650;text-wrap:balance
 }
-#brief-status:not(:empty),#lobby-status:not(:empty){margin:12px auto 0;text-align:center;color:#f2dbb2;font-size:13px}
+:is(#brief-status,#lobby-status,#friend-status):not(:empty){margin:12px auto 0;text-align:center;color:#f2dbb2;font-size:13px}
 #briefing .brief-actions{display:grid;grid-template-columns:1fr 2.2fr;gap:12px;margin-top:15px}
 #briefing .brief-actions button{margin:0;min-height:46px;letter-spacing:.01em}
 #briefing .brief-actions .gold{font-size:16px}
 
 #lobby{width:min(95vw,535px)}
-#lobby header{background:linear-gradient(90deg,#0b0912f5,#111021a6,transparent),url(../assets/ui/gate-vista.webp) 85% 35% / cover}
-#lobby :is(nav,#formats,#challenge-form){display:flex;gap:7px;margin:15px 0}
-#lobby button:not(.gold,.close){min-height:37px;padding:5px 12px;margin:0;width:auto}
-#lobby :is(nav,#formats) button{flex:1}
+:is(#lobby,#friendly) header{background:linear-gradient(90deg,#0b0912f5,#111021a6,transparent),url(../assets/ui/gate-vista.webp) 85% 35% / cover}
+#lobby :is(nav,#formats,#challenge-form),#friend-formats{display:flex;gap:7px;margin:15px 0}
+:is(#lobby,#friendly) button:not(.gold,.close){min-height:37px;padding:5px 12px;margin:0;width:auto}
+#lobby :is(nav,#formats) button,#friend-formats button{flex:1}
 #lobby nav button{font:750 15px var(--serif)}
 #lobby #formats button{min-height:32px}
-#lobby :is(input,select){
+:is(#lobby,#friendly) :is(input,select){
   min-width:0;border:1px solid #9b794b;border-radius:2px;background:#0c0c12;color:#fff3d5;
   padding:9px 10px;font:500 15px Inter,sans-serif;user-select:text;-webkit-user-select:text;
 }
-#lobby :is(input,select):focus{outline:2px solid #ffd27e;outline-offset:1px}
-#lobby input{width:100%}
-#lobby input::placeholder{color:#aaa596}
-#lobby p{color:#d2c6ad;font-size:13px;line-height:1.5;margin:10px 0;text-wrap:pretty}
-#lobby label,#lobby legend{display:block;font-weight:700;font-size:14px;color:#f6d996;margin-bottom:7px}
-#lobby fieldset{border:none;padding:0;min-width:0;margin:16px 0}
-#avatars{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:7px}
-#lobby #avatars button{padding:3px}
-#lobby #avatars button[aria-pressed=true]{box-shadow:0 0 7px #ffcb6699,inset 0 0 0 2px #ffd27e}
-#lobby #avatars button[aria-pressed=false]{filter:saturate(.75) brightness(.85)}
-#lobby #avatars button:hover{filter:brightness(1.15)}
-#lobby .art{display:block;aspect-ratio:1;flex:none}
-#avatars .art{width:100%;border:0}
+:is(#lobby,#friendly) :is(input,select):focus{outline:2px solid #ffd27e;outline-offset:1px}
+:is(#lobby,#friendly) input,#friend-faction{width:100%}
+:is(#lobby,#friendly) input::placeholder{color:#aaa596}
+:is(#lobby,#friendly) p{color:#d2c6ad;font-size:13px;line-height:1.5;margin:10px 0;text-wrap:pretty}
+:is(#lobby,#friendly) :is(label,legend){display:block;font-weight:700;font-size:14px;color:#f6d996;margin-bottom:7px}
+:is(#lobby,#friendly) fieldset{border:none;padding:0;min-width:0;margin:16px 0}
+#avatars,#friend-avatars{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:7px}
+:is(#lobby,#friendly) :is(#avatars,#friend-avatars) button{padding:3px}
+:is(#lobby,#friendly) fieldset button[aria-pressed=true]{box-shadow:0 0 7px #ffcb6699,inset 0 0 0 2px #ffd27e}
+:is(#lobby,#friendly) fieldset button[aria-pressed=false]{filter:saturate(.75) brightness(.85)}
+:is(#lobby,#friendly) fieldset button:hover{filter:brightness(1.15)}
+:is(#lobby,#friendly) .art{display:block;aspect-ratio:1;flex:none}
+:is(#avatars,#friend-avatars) .art{width:100%;border:0}
+.friend-profile{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.friend-profile>div{min-width:0}
+#friend-form,#friend-wait{margin-top:17px}
+#friend-rule,#friend-wait p{text-align:center;text-wrap:balance}
+#friendly .gold{min-height:47px;font-size:16px;letter-spacing:.02em}
+#friend-share #friend-link{font:14px monospace}
+#friend-wait #friend-cancel{display:block;margin:12px auto 0;min-width:120px}
+#friend-status{line-height:1.5}
 #lobby #identity,#lobby .commander{
   display:flex;align-items:center;gap:12px;padding:9px 6px;border-bottom:1px solid #97734270;font-variant-numeric:tabular-nums
 }
@@ -116,9 +133,9 @@
   color:#ffda87;background:#120d0cee;border:1px solid #b69553;pointer-events:none
 }
 @media(max-width:490px){
-  #briefing,#lobby{padding:15px 17px 20px}
-  #briefing header,#lobby header{padding:14px 10px}
-  #briefing h2,#lobby h2{font-size:23px}
+  #briefing,#lobby,#friendly{padding:15px 17px 20px}
+  :is(#briefing,#lobby,#friendly) header{padding:14px 10px}
+  :is(#briefing,#lobby,#friendly) h2{font-size:23px}
   #briefing .eyebrow{font-size:11px}
   #briefing li{font-size:13px;padding:9px 0;gap:8px}
   #briefing li b{font-size:14px}
@@ -132,10 +149,13 @@
   #lobby strong{font-size:13px}
   #lobby #rivals button:not(.close){padding:4px 7px;font-size:12px}
   #lobby #identity>span,#lobby .commander>span{font-size:13px}
-  #lobby input{font-size:16px}
+  :is(#lobby,#friendly) input,#friend-faction{font-size:16px}
   #lobby #ranked-options label{font-size:12px}
   #lobby #ranked-options select{padding:8px 2px}
-  #avatars{gap:4px}
+  #avatars,#friend-avatars{gap:4px}
+  #friendly :is(input,select){padding-inline:6px}
+  #friendly .gold{font-size:14px}
+  .friend-profile{gap:8px}
   #lobby :is(#presence .commander,#identity){
     display:grid;grid-template-columns:32px minmax(0,1fr) auto auto;gap:3px 6px
   }

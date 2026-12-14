@@ -1,0 +1,194 @@
+// Two isolated players on the static Pages build. Replace cloud signaling
+// with a local SDP exchange, leaving game traffic on Chrome's data channel.
+import assert from 'node:assert/strict';
+import { readdir } from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const {chromium}=await import(process.env.PLAYWRIGHT_MODULE?pathToFileURL(process.env.PLAYWRIGHT_MODULE).href:'playwright');
+const root=fileURLToPath(new URL('../../../dist/site/',import.meta.url));
+const files=new Set((await readdir(root,{recursive:true})).map(f=>f.replaceAll('\\','/')));
+const base='https://example.test/Clickstrike/';
+const game=base+'games/castlestrike/skirmish/';
+
+function localSignaling(){
+  window.rtcPackets=0;
+  class Events extends EventTarget {
+    on(type,callback){this.addEventListener(type,event=>callback(event.detail));return this;}
+    emit(type,detail){this.dispatchEvent(new CustomEvent(type,{detail}));}
+  }
+  class Connection extends Events {
+    constructor(peer,channel){
+      super();
+      this.peer=peer;
+      this.open=false;
+      this.channel=channel;
+      channel.onopen=()=>{this.open=true;this.emit('open');};
+      channel.onclose=()=>{this.open=false;this.emit('close');};
+      channel.onerror=e=>this.emit('error',e.error);
+      channel.onmessage=e=>{window.rtcPackets++;this.emit('data',JSON.parse(e.data));};
+    }
+    send(obj){this.channel.send(JSON.stringify(obj));}
+    close(){this.channel.close();}
+  }
+  window.Peer=class extends Events {
+    constructor(id){
+      super();
+      this.id=id;
+      const pc=this.pc=new RTCPeerConnection({iceServers:[]});
+      pc.onicecandidate=event=>{
+        if(!event.candidate)window.signal({from:id,to:this.target,sdp:pc.localDescription.toJSON()});
+      };
+      window.receiveSignal=async({from,to,sdp})=>{
+        if(to!==id)return;
+        this.target=from;
+        pc.ondatachannel=e=>this.emit('connection',new Connection(from,e.channel));
+        await pc.setRemoteDescription(sdp);
+        if(sdp.type==='offer')await pc.setLocalDescription();
+      };
+      queueMicrotask(()=>this.emit('open',id));
+    }
+    connect(id){
+      this.target=id;
+      const connection=new Connection(id,this.pc.createDataChannel('battle'));
+      void this.pc.setLocalDescription();
+      return connection;
+    }
+    destroy(){this.pc.close();}
+  };
+}
+
+function unavailableSignaling(){
+  window.Peer=class {
+    on(type,callback){
+      if(type==='error')queueMicrotask(()=>callback({type:'network'}));
+      return this;
+    }
+    destroy(){}
+  };
+}
+
+// One subscription per player. Route opaque MQTT publishes exactly as sent
+// so the browser still has to authenticate and decrypt every incoming move.
+function localBroker(){
+  const listeners=new Map();
+  return socket=>{
+    socket.onMessage(packet=>{
+      const type=packet[0];
+      if(type===0x10)return socket.send(Buffer.from([0x20,2,0,0]));
+      if(type===0xc0)return socket.send(Buffer.from([0xd0,0]));
+      if(type!==0x30&&type!==0x82)return;
+      let pos=1;
+      while(packet[pos++]&0x80){}
+      if(type===0x82)pos+=2;
+      const topic=packet.toString('utf8',pos+2,pos+2+packet.readUInt16BE(pos));
+      if(type===0x82){
+        listeners.set(topic,socket);
+        socket.onClose(()=>listeners.delete(topic));
+        socket.send(Buffer.from([0x90,3,packet[pos-2],packet[pos-1],0]));
+      }else{
+        assert.ok(!packet.includes('Amber')&&!packet.includes('Briar'));
+        listeners.get(topic)?.send(packet);
+      }
+    });
+  };
+}
+
+const browser=await chromium.launch({
+  headless:true,...(process.env.BROWSER_EXECUTABLE?{executablePath:process.env.BROWSER_EXECUTABLE}:{channel:'chrome'}),
+  // These pages are isolated from the public network. Local candidate
+  // discovery must also work on CI hosts without multicast DNS.
+  args:['--disable-features=WebRtcHideLocalIpsWithMdns',
+    '--enable-webgl','--ignore-gpu-blocklist','--use-angle=swiftshader','--enable-unsafe-swiftshader'],
+});
+async function challenge(relay){
+  const size=relay?2:1;
+  const mode=size+'v'+size;
+  const broker=localBroker();
+  const errors=[];
+  const host=await browser.newPage({viewport:{width:1280,height:800},reducedMotion:'reduce'});
+  const guest=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true,reducedMotion:'reduce'});
+  const players=[host,guest];
+  for(const [p,other] of [[host,guest],[guest,host]]){
+    p.on('pageerror',e=>{errors.push(e.message);console.error(e.message);});
+    await p.route('**/*',route=>{
+      const url=route.request().url();
+      const name=decodeURIComponent(new URL(url).pathname.slice(new URL(base).pathname.length));
+      const file=name.endsWith('/')?name+'index.html':name;
+      if(url.startsWith(base)&&files.has(file))return route.fulfill({path:path.join(root,file)});
+      errors.push(url);
+      return route.abort();
+    });
+    await p.routeWebSocket('**/*',relay?broker:socket=>socket.close());
+    if(!relay)await p.exposeFunction('signal',packet=>other.evaluate(data=>window.receiveSignal(data),packet));
+    await p.addInitScript(relay?unavailableSignaling:localSignaling);
+  }
+  async function signup(p,name,faction){
+    await p.waitForSelector('#friendly[open]');
+    assert.ok(await p.locator('#friendly').evaluate(el=>el.scrollWidth<=el.clientWidth));
+    await p.fill('#friend-name',name);
+    await p.click('#friend-avatars [data-avatar="'+faction+'"]');
+    await p.selectOption('#friend-faction',faction);
+  }
+  await host.goto(game+'#invite');
+  await signup(host,'Amber','alliance');
+  await host.click('#friend-formats [data-format="'+size+'"]');
+  await host.click('#friend-submit');
+  await host.waitForSelector('#friend-link');
+  // Exercise the actual copy action without touching the system clipboard.
+  await host.evaluate(()=>{
+    Object.defineProperty(navigator,'clipboard',{value:{async writeText(text){window.copied=text;}}});
+  });
+  await host.click('#friend-copy');
+  const link=await host.evaluate(()=>window.copied);
+  assert.equal(link,await host.inputValue('#friend-link'));
+  assert.equal(link.split('#')[0],game);
+  assert.ok(new URL(link).hash.length>20);
+  assert.ok(!link.includes('Amber'));
+  await guest.goto(link);
+  await signup(guest,'Briar','grove');
+  assert.ok(await guest.isHidden('#friend-formats'));
+  assert.match(await guest.textContent('#friend-mode'),new RegExp(mode));
+  await guest.click('#friend-submit');
+  for(const [p,rival] of [[host,'Briar'],[guest,'Amber']]){
+    await p.waitForSelector('#briefing[open]');
+    assert.match(await p.textContent('#brief-format'),new RegExp(mode+'.*'+rival));
+  }
+  await host.click('#begin');
+  await host.waitForFunction(()=>document.querySelector('#brief-status').textContent.includes('Waiting'));
+  for(const p of players)assert.equal(await p.evaluate(()=>!!castleStrike.state),false);
+  await guest.click('#begin');
+  await Promise.all(players.map(p=>p.waitForFunction(()=>castleStrike.game?.online&&castleStrike.state.muster.tick>0)));
+  console.log('The invite opened a '+mode+' and waited for both players.');
+  for(const [p,army,job] of [[host,'alliance','gold'],[guest,'grove','lumber']]){
+    assert.deepEqual(await p.evaluate(()=>[castleStrike.state.faction,castleStrike.state.muster.teamSize]),[army,size]);
+    await p.click('#keep');
+    await p.click('[data-hire="'+job+'"]');
+    await p.click('#keep-panel .close');
+  }
+  for(const [p,job] of [[host,'lumber'],[guest,'gold']]){
+    await p.waitForFunction(expected=>castleStrike.state.muster.leaders[3].peasants[0]?.job===expected,job);
+    if(!relay)assert.ok(await p.evaluate(()=>window.rtcPackets>0));
+  }
+  console.log('Both orders crossed the '+(relay?'encrypted relay.':'WebRTC channel.'));
+  const loser=relay?host:guest;
+  await loser.click('#home');
+  await loser.click('#accept');
+  for(const p of players){
+    await p.waitForSelector('#result[open]');
+    assert.equal((await p.innerText('#outcome')).toLowerCase(),p===loser?'defeat':'victory');
+    assert.match(await p.textContent('#reason'),/Unranked/i);
+    assert.doesNotMatch(await p.textContent('#reason'),/Elo/i);
+    await p.click('#back');
+    assert.ok(await p.isVisible('#invite'));
+  }
+  assert.deepEqual(errors,[]);
+  await Promise.all(players.map(p=>p.close()));
+  console.log('Resignation ended both games without touching ranked play.');
+}
+try{
+  await challenge(false);
+  await challenge(true);
+}finally{
+  await browser.close();
+}

@@ -217,6 +217,6 @@ export function initOnline({show,briefing,options,start,fault}){
   // No presence polling for solo players. Only reconnect automatically
   // when this tab previously joined a battle.
   try{
-    if(location.hash==='#online'||sessionStorage.getItem(onlineKey))queueMicrotask(()=>openLobby());
+    if(location.hash==='#online'||(!/^#(invite|join)/.test(location.hash)&&sessionStorage.getItem(onlineKey)))queueMicrotask(()=>openLobby());
   }catch{}
 }

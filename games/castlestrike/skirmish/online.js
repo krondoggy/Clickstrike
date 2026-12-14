@@ -58,16 +58,16 @@ export function replica(initial){
     drainAudioEvents:()=>perspectiveAudio(simulation.drainAudioEvents(),seat)};
 }
 
-export function liveMatch(initial,{fault,connection,done}){
+export function liveMatch(initial,{fault,connection,done,send=request}){
   const {seat,id,opponent}=initial;
   const game=replica(initial);
   const pending=[];
   let running=false,timer,offline=false,leaving=false;
   const match={
-    online:true,seat,opponent,state:game.state,update(){},
+    online:true,friendly:!!initial.friendly,seat,opponent,state:game.state,update(){},
     drainAudioEvents:game.drainAudioEvents,
     command(cmd){
-      if(offline||leaving||match.result||pending.length>=12)return {ok:false,message:'Waiting for the server.'};
+      if(offline||leaving||match.result||pending.length>=12)return {ok:false,message:'Waiting for the battle to sync.'};
       const result=game.preview(cmd);
       if(result.ok){pending.push(cmd);void pump();}
       return result;
@@ -88,10 +88,10 @@ export function liveMatch(initial,{fault,connection,done}){
     const action=leaving?'resign':pending.length?'order':'sync';
     let data;
     try{
-      data=await request(action,{id,after:game.offset,cmd:action==='order'?pending[0]:undefined});
+      data=await send(action,{id,after:game.offset,cmd:action==='order'?pending[0]:undefined});
     }catch(error){
       if(error.status===401||error.status===404){
-        finish({winner:null,reason:'Battle unavailable. Check the leaderboard for your result.'});
+        finish({winner:null,reason:match.friendly?'Friend disconnected.':'Battle unavailable. Check the leaderboard for your result.'});
         return;
       }
       offline=!error.status||error.status>=500;
@@ -111,7 +111,7 @@ export function liveMatch(initial,{fault,connection,done}){
       if(action==='order')pending.shift();
       try{game.sync(data);}
       catch{
-        finish({winner:null,reason:'Battle out of sync. Reopen Online play to reconnect.'});
+        finish({winner:null,reason:match.friendly?'Battle out of sync. Create a new invite.':'Battle out of sync. Reopen Online play to reconnect.'});
         return;
       }
       if(data.phase==='cancelled'||data.phase==='finished'){finish(data);return;}
@@ -121,7 +121,7 @@ export function liveMatch(initial,{fault,connection,done}){
         fault('Your camp changed. Check the formation and try again.');
       }
     }
-    const delay=offline?1200:pending.length||leaving?0:Math.max(0,100-(performance.now()-start));
+    const delay=offline?1200:pending.length||leaving?0:Math.max(0,(send.interval||100)-(performance.now()-start));
     timer=setTimeout(pump,delay);
   }
   // Let the initial WebGL scene finish building before starting the

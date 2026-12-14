@@ -16,6 +16,10 @@ The first wave marches automatically after **35 seconds** of game time, even if 
 
 ## Online play
 
+Select [Invite a friend](https://krondoggy.github.io/Clickstrike/games/castlestrike/skirmish/#invite) for an unranked match. Pick a name, avatar, faction and team size. Send the generated link privately and leave this tab open. Your friend picks their own name, avatar and faction. Click **Ready** on both screens. In 2v2 and 3v3, AI commanders fill the remaining slots. Avoid refreshing either tab during the battle.
+
+### Ranked challenges
+
 Open **Online play** on the [Node server](../../../README.md#ranked-play) to choose a username and avatar. Keep the lobby open so friends can find you. Choose your format and faction, then press **Challenge** beside another commander or enter their name. Challenges expire after 90 seconds. The recipient picks a faction and accepts or declines.
 
 One human leads each side. The server picks AI allies for larger games. Each captain sees their own forces march from left to right. Both players have 90 seconds to confirm **Ready**. Cancelling before the start costs no points. During battle, there is no pause or speed control. Reload to reconnect in the same browser. Resigning or disconnecting for 60 seconds forfeits the match. A simultaneous disconnect or a one-hour stalemate ends the match without awarding points.
@@ -172,4 +176,4 @@ Open **Unit guide** before a match or **Units** during play. Choose **Idle**, **
 - Run `npm run build:castle` to create `dist/Castle-Strike.html` and `dist/Castle-Strike-Frontier.html`. Each contains the same offline Frontier game, artwork, audio and credits.
 - A solo game saves after orders, during battle and when you leave. Finishing a match clears the Frontier save.
 - `npm test` runs the simulation suite. `npm run test:frontier` checks the offline game in Chrome. `npm run test:site` checks the public build. Install Playwright with `npm install --no-save playwright` or point `PLAYWRIGHT_MODULE` to its entry module. Set `BROWSER_EXECUTABLE` for a specific Chromium executable.
-- In Frontier, `armies.js` defines faction traits and troop profiles. The additional troops share data in `src/recruits.js` with the renderer. `cards.js` renders the recruitment cards and unit guide. `lineup.js` handles the rules, AI and recorded commands. `war.js`, `theatre.js` and `score.js` handle input, rendering and audio. The shared engine advances in 100 ms steps. The solo save key is `castle-strike-frontier-v1`. Online games run on the Node server and leave your solo save intact.
+- In Frontier, `armies.js` defines faction traits and troop profiles. The additional troops share data in `src/recruits.js` with the renderer. `cards.js` renders the recruitment cards and unit guide. `lineup.js` handles the rules, AI and recorded commands. `war.js`, `theatre.js` and `score.js` handle input, rendering and audio. The shared engine advances in 100 ms steps. The solo save key is `castle-strike-frontier-v1`. Friendly battles run in the host tab and ranked games run on the Node server. Both leave your solo save intact.
