@@ -64,6 +64,11 @@ async function check(width,height,touch){
   assert.match(await page.textContent('#keep-wave'),/First wave in 00:/);
   assert.equal(await page.textContent('#used-places'),'0 / 10');
   assert.equal(await page.textContent('#house-count'),'1 house');
+  await click('#residents');
+  assert.match(await page.innerText('#field-hint'),/10 free/);
+  await page.keyboard.press('Escape');
+  assert.ok(await page.isHidden('#field-hint'));
+  assert.ok(await page.isVisible('#keep-panel'));
   await click('#keep-page');
   assert.ok(await page.isVisible('#expansion'));
   await click('#crew-page');
@@ -336,10 +341,36 @@ async function check(width,height,touch){
     const leader=castleStrike.state.muster.leaders[0];
     return [leader.skills.footman,leader.forge.health];
   }),[3,1]);
+  assert.equal(await page.locator('#roster .role-badge').count(),10);
+  if(touch){
+    const card=page.locator('[data-unit=footman]');
+    await card.scrollIntoViewIfNeeded();
+    const {x,y,width,height}=await card.boundingBox();
+    const session=await page.context().newCDPSession(page);
+    await session.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:x+width/2,y:y+height/2}]});
+    await page.waitForSelector('#field-hint');
+    await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+    await session.detach();
+    assert.match(await page.innerText('#field-hint'),/Guardian/);
+  }else{
+    await page.hover('[data-unit=footman]');
+    assert.ok(await page.isVisible('#details'));
+    await page.hover('#line-help');
+    await page.waitForSelector('#field-hint');
+  }
+  await click('#line-help');
+  assert.match(await page.innerText('#field-hint'),/Sunwall/);
+  await click('#line-help');
+  assert.ok(await page.isHidden('#field-hint'));
   await page.goto(url+'?mode=skirmish');
   await page.waitForFunction(()=>window.castleStrike);
   assert.equal(await page.locator('#modes').count(),0);
   assert.match(await page.textContent('#new'),/Frontier/);
+  await click('#menu .help');
+  assert.equal(await page.locator('#guide details[open]').count(),0);
+  await click('#guide details:first-of-type summary');
+  assert.equal(await page.locator('#guide details[open]').count(),1);
+  await click('#guide .gold');
   await page.close();
   console.log('Frontier '+width+'x'+height+' passed');
 }

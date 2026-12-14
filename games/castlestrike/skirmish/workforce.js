@@ -6,18 +6,20 @@ import { keepName, timeToTurn } from './lineup.js';
 const $=id=>document.getElementById(id);
 const log='<i class="timber" aria-hidden="true"></i>';
 const coin='<i class="coin" aria-hidden="true"></i>';
+const peasant='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10v-2h3a6 6 0 0 1 12 0h3v2zm4 1h10a5 5 0 0 1-10 0zm1 5 4 4 4-4c4 1 6 3 6 6H2q0-4 6-6Z"/></svg>';
 const jobs=['gold','lumber'];
 const names=['Gold mine','Sawmill'];
 const roles=['miner','woodcutter'];
 const change=(el,value)=>{if(el.textContent!==String(value))el.textContent=value;};
 const hide=(el,hidden)=>{if(el.hidden!==hidden)el.hidden=hidden;};
 const disable=(el,disabled)=>{if(el.disabled!==disabled)el.disabled=disabled;};
+const hint=(el,text)=>{if(el.dataset.hint!==text)el.dataset.hint=text;};
 const need=(cost,gold,lumber)=>[cost.gold>gold&&(cost.gold-gold)+' gold',
   cost.lumber>lumber&&(cost.lumber-lumber)+' lumber'].filter(Boolean).join(' and ');
 
 export function price(gold,lumber=0){
-  return '<span class="price"><span title="'+gold+' gold">'+coin+gold+'</span>'+
-    (lumber?'<span title="'+lumber+' lumber">'+log+lumber+'</span>':'')+'</span>';
+  return '<span class="price"><span>'+coin+gold+'<em class="sr-only"> gold</em></span>'+
+    (lumber?'<span>'+log+lumber+'<em class="sr-only"> lumber</em></span>':'')+'</span>';
 }
 export function purchase(id,leader,cost){
   const wood=lumberPrice(id);
@@ -40,30 +42,36 @@ function workPlan(l,job,full){
 
 function workRow(job,i){
   const steps=[1,2,3].map(()=>'<i></i>').join('');
+  const shift=(from,to,sign)=>'<button data-shift="'+jobs[to]+'" aria-label="Move one '+roles[from]+' to the '+names[to].toLowerCase()+'" '+
+    'data-hint="Move a '+roles[from]+' to the '+names[to].toLowerCase()+' after this delivery.">'+sign+'</button>';
   return '<section class="work-site" data-resource="'+job+'" aria-labelledby="'+job+'-site">'+
-    '<h3 id="'+job+'-site">'+names[i]+'</h3>'+
-    '<div class="load-line"><span class="load"></span><span class="ranks">'+steps+'</span></div>'+
-    '<div class="staffing"><button data-shift="'+jobs[1-i]+'" aria-label="Move one '+roles[i]+' to the '+names[1-i].toLowerCase()+'">−</button>'+
-    '<span><strong id="'+job+'-count"></strong> <span class="role"></span></span>'+
-    '<button data-shift="'+job+'" aria-label="Move a peasant to the '+names[i].toLowerCase()+'">+</button></div>'+
+    '<h3 id="'+job+'-site">'+names[i]+'<span class="ranks" role="img">'+steps+'</span></h3>'+
+    '<div class="load-line"><span class="load"></span><small class="due" hidden></small></div>'+
+    '<div class="staffing">'+shift(i,1-i,'−')+
+    '<span>'+peasant+
+    '<strong id="'+job+'-count"></strong><em class="role sr-only"></em></span>'+shift(1-i,i,'+')+'</div>'+
     '<button data-hire="'+job+'">Hire '+roles[i]+terms(PEASANT_COST)+'</button>'+
-    '<button data-industry="'+job+'"></button>'+
-    '<small class="due"></small></section>';
+    '<button data-industry="'+job+'"></button></section>';
 }
 
 export function initWorkforce({order,match,visit,confirmAction}){
-  $('funding-guide').textContent='You start with 300 gold, 100 lumber, one house and no peasants. Each peasant and each troop in your formation uses one place. Later waves and summons cost no extra places. Open Houses or the keep (K) to build up to '+MAX_HOUSES+' houses. Each new house costs '+HOUSE_COST.gold+' gold and '+HOUSE_COST.lumber+' lumber and adds '+HOUSE_SIZE+' places. Hire peasants for '+PEASANT_COST+' gold each. The keep reserves the cost of your first hire. A miner delivers '+YIELD.gold+' gold and a woodcutter delivers '+YIELD.lumber+' lumber about every 20 seconds. Use + or − to switch jobs after delivery. Upgrades add '+INDUSTRY_BONUS+' per trip for each worker at that site.';
+  $('funding-guide').innerHTML=
+    '<p><b>Hire.</b> Each peasant costs '+PEASANT_COST+' gold. The keep reserves that much for your first hire.</p>'+
+    '<p><b>Deliveries.</b> Every 20 seconds or so, a miner brings back '+YIELD.gold+' gold or a woodcutter brings back '+YIELD.lumber+' lumber. Each site upgrade adds '+INDUSTRY_BONUS+' per trip.</p>'+
+    '<p><b>Switch jobs.</b> Use + or − at the keep. Peasants finish their current delivery first.</p>'+
+    '<p><b>Housing.</b> Start with one house. Each extra house costs '+HOUSE_COST.gold+' gold and '+HOUSE_COST.lumber+' lumber. Each holds '+HOUSE_SIZE+'. Build up to '+MAX_HOUSES+' in all.</p>';
   for(const id of ['keep','forge']){
-    $(id+'-wave').insertAdjacentHTML('beforebegin','<span class="wood-stock">'+log+'<b id="'+id+'-wood"></b> lumber</span>');
+    $(id+'-wave').insertAdjacentHTML('beforebegin','<span class="wood-stock">'+log+'<b id="'+id+'-wood"></b><em class="sr-only"> lumber</em></span>');
   }
-  $('economy').querySelector('.treasury').outerHTML='<button id="homeland" title="Visit your base (B)"><span>My base</span><small id="population"></small></button>';
+  $('economy').querySelector('.treasury').outerHTML='<button id="homeland"><span>My base</span><small id="population"></small></button>';
   const rows=$('mines');
   rows.id='harvest';
   rows.innerHTML=jobs.map((job,i)=>
     '<button data-assign="'+job+'"><span class="stock">'+(i?log:coin)+'<b id="'+job+'"></b></span>'+
-    '<span class="production"><b></b><small></small></span><strong>+</strong></button>'
+    '<span class="production"><b>'+peasant+'<span></span></b><small></small></span><strong>+</strong></button>'
   ).join('');
   $('homeland').onclick=()=>controls.atBase?$('keep').click():visit();
+  $('preview-label').onclick=()=>$('keep').click();
   $('sites').insertAdjacentHTML('beforeend','<button data-work="village" aria-haspopup="dialog"><span><b id="village-label"></b><small id="village-count"></small></span></button>');
   function openHousing(){
     $('keep').click();
@@ -72,22 +80,24 @@ export function initWorkforce({order,match,visit,confirmAction}){
   $('village-count').closest('button').onclick=openHousing;
   for(const [i,job] of jobs.entries()){
     const site=$('sites').children[i],button=rows.children[i];
-    site.innerHTML='<span><b></b><small></small></span>';
+    site.innerHTML='<span><b></b></span>';
     site.dataset.assign=job;
     button.onclick=site.onclick=()=>{
       if(!match().muster.leaders[0].peasants.length)$('keep').click();
       else order('assign',{job});
     };
-    $('keep-panel').querySelector(i?'.wood-stock':'.gold-stock').insertAdjacentHTML('beforeend',
-      '<small id="'+job+'-rate" title="Estimated production per minute at current staffing"></small>');
+    const stock=$('keep-panel').querySelector(i?'.wood-stock':'.gold-stock');
+    hint(stock,(i?'Lumber':'Gold')+' on hand and estimated income per minute.');
+    stock.insertAdjacentHTML('beforeend','<small id="'+job+'-rate"></small>');
   }
   // Keep the marching orders and purse in sight on either page of the keep.
   $('keep-panel').querySelector('.banner form').before($('keep-wave'));
   $('keep-layout').insertAdjacentHTML('afterbegin',
     '<section id="crew" aria-label="Houses and peasants">'+
     '<div id="housing">'+
-      '<div class="house-badge"><i aria-hidden="true"></i><div><b id="house-count"></b><small id="free-places"></small></div></div>'+
-      '<div id="house-places"><strong>Population <span id="used-places"></span></strong><small id="residents"></small></div>'+
+      '<div class="house-badge"><i aria-hidden="true"></i><b id="house-count"></b></div>'+
+      '<div id="house-places"><strong>Population <span id="used-places"></span></strong>'+
+        '<button type="button" id="residents" class="hint-seal" aria-label="Population breakdown">i</button></div>'+
       '<button id="build-house"><span>Build house <b>+'+HOUSE_SIZE+'</b></span>'+price(HOUSE_COST.gold,HOUSE_COST.lumber)+'</button>'+
     '</div>'+
     '<div class="work-yard">'+jobs.map(workRow).join('')+'</div>'+
@@ -97,7 +107,7 @@ export function initWorkforce({order,match,visit,confirmAction}){
   content.insertAdjacentHTML('beforebegin',
     '<nav id="keep-pages" aria-label="Keep orders">'+
       '<button aria-controls="crew" id="crew-page">Peasants &amp; houses</button>'+
-      '<button aria-controls="expansion" id="keep-page">Keep upgrades</button>'+
+      '<button aria-controls="expansion" id="keep-page">Upgrades</button>'+
     '</nav>');
   function showPage(upgrades){
     $('crew').hidden=upgrades;
@@ -109,12 +119,12 @@ export function initWorkforce({order,match,visit,confirmAction}){
   $('crew-page').onclick=()=>showPage(false);
   $('keep-page').onclick=()=>showPage(true);
   $('keep-panel').insertAdjacentHTML('beforeend',
-    '<div id="forecast" title="Current stock plus deliveries before your next march. Excludes bridge income and future purchases.">'+
-    '<span><span>At your </span>march <b id="march-eta"></b></span>'+
-    jobs.map((job,i)=>'<span class="'+(i?'wood':'gold')+'-stock">'+(i?log:coin)+'<b id="'+job+'-total"></b><small id="'+job+'-gain"></small></span>').join('')+'</div>');
+    '<div id="forecast"><span>March <b id="march-eta"></b></span>'+
+    jobs.map((job,i)=>'<span class="'+(i?'wood':'gold')+'-stock">'+(i?log:coin)+'<b id="'+job+'-total"></b><em class="sr-only"> '+job+'</em><small id="'+job+'-gain"></small></span>').join('')+
+    '<button type="button" class="hint-seal" aria-label="March forecast" data-hint="Expected stock at your next march. (+) shows deliveries due before then. Excludes bridge income and purchases.">i</button></div>');
   const controls={refresh,refreshKeep,showPage,openHousing};
   const sites=jobs.map(job=>$('crew').querySelector('[data-resource="'+job+'"]'));
-  $('refund-worker').title='Available until this peasant delivers a load or the first wave marches.';
+  hint($('refund-worker'),'Refund the last hire before their first delivery or the first wave.');
   $('crew').onclick=e=>{
     const b=e.target.closest('button');
     if(!b)return;
@@ -127,7 +137,7 @@ export function initWorkforce({order,match,visit,confirmAction}){
         'Dismiss',()=>order('dismissPeasant'));
     }
     else if(b.id==='refund-worker')order('refundPeasant');
-    else order(hire?'hire':industry?'industry':'assign',{job:hire||industry||shift});
+    else if(hire||industry||shift)order(hire?'hire':industry?'industry':'assign',{job:hire||industry||shift});
   };
   let planKey='',plans;
   function refreshKeep(){
@@ -142,9 +152,8 @@ export function initWorkforce({order,match,visit,confirmAction}){
       planKey=schedule;
     }
     change($('house-count'),l.houses+(l.houses===1?' house':' houses'));
-    change($('free-places'),full?'Full':(limit-used)+' free');
     change($('used-places'),used+' / '+limit);
-    change($('residents'),size+(size===1?' peasant':' peasants')+' · '+troops+(troops===1?' troop':' troops'));
+    hint($('residents'),size+(size===1?' peasant':' peasants')+' · '+troops+(troops===1?' troop':' troops')+' · '+(limit-used)+' free. Each house holds '+HOUSE_SIZE+'.');
     $('housing').classList.toggle('full',full);
     const houseNeed=!max&&need(HOUSE_COST,budget,l.lumber);
     disable(build,max||!!houseNeed);
@@ -156,18 +165,15 @@ export function initWorkforce({order,match,visit,confirmAction}){
     costs[1].classList.toggle('short',l.lumber<HOUSE_COST.lumber);
     const title=max?'All houses built':'Build a house for '+HOUSE_COST.gold+' gold and '+HOUSE_COST.lumber+' lumber. '+
       (houseNeed?'Need '+houseNeed+'.':'Raise the population limit from '+limit+' to '+(limit+HOUSE_SIZE)+'.');
-    if(build.title!==title){build.title=title;build.setAttribute('aria-label',title);}
+    if(build.dataset.hint!==title){hint(build,title);build.setAttribute('aria-label',title);}
     hide($('dismiss-worker'),!canDismissPeasant(l,opening(s)));
     hide($('refund-worker'),!opening(s)||!refundableHire(l));
-    let note=!size?'The keep reserves '+PEASANT_COST+' gold for your first hire.':
-      transfers?transfers+(transfers===1?' peasant will switch':' peasants will switch')+' after delivery.':
-      limit-used===1&&!max?'One place left. Build a house for '+HOUSE_SIZE+' more.':
-      'Use − and + to switch jobs after delivery.';
-    if(full&&max)note=populationMessage(l);
-    else if(full)note=houseNeed?'Build a house. Need '+houseNeed+'.':populationMessage(l);
-    else if(!max&&build.matches(':hover,:focus-visible')){
-      note=houseNeed?'Need '+houseNeed+' to build.':'A new house raises your population limit to '+(limit+HOUSE_SIZE)+'.';
-    }
+    // Keep the footer for warnings and pending orders. Per-action help belongs on the control.
+    const note=full?(max?'Full. Dismiss a troop or peasant.':houseNeed?'Build a house. Need '+houseNeed+'.':'Full. Build a house.'):
+      !size&&$('keep-note').hidden?PEASANT_COST+' gold reserved for your first hire.':
+      transfers?transfers+(transfers===1?' worker switching':' workers switching')+' after delivery.':'';
+    change($('crew-note'),note);
+    hide($('crew-note').parentElement,!note&&$('refund-worker').hidden&&$('dismiss-worker').hidden);
     const ticks=Math.round(timeToTurn(s)*10),income=forecast(l,ticks);
     change($('march-eta'),'in '+Math.ceil(ticks/10)+'s');
     for(const [i,job] of jobs.entries()){
@@ -177,7 +183,9 @@ export function initWorkforce({order,match,visit,confirmAction}){
       change($(job+'-gain'),'(+'+Math.min(99999-l[job],income[job])+')');
       change($(job+'-rate'),'+'+plan.rate+'/min');
       change($(job+'-count'),n);
-      change(row.querySelector('.role'),roles[i]+(n===1?'':'s'));
+      const role=roles[i]+(n===1?'':'s');
+      change(row.querySelector('.role'),' '+role);
+      hint($(job+'-count').parentElement,n+' '+role+'. Use − and + to switch jobs after delivery.');
       change(row.querySelector('.load'),amount+' '+job+' per trip');
       const shifts=row.querySelectorAll('[data-shift]');
       disable(shifts[0],!n);
@@ -190,39 +198,33 @@ export function initWorkforce({order,match,visit,confirmAction}){
           (full?'Population full.':'Adds '+plan.hire+' '+job+' per minute.'));
       }
       hire.querySelector('.price span').classList.toggle('short',l.gold<PEASANT_COST);
-      if(!full&&hire.matches(':hover,:focus-visible')){
-        note=hire.disabled?'Need '+(PEASANT_COST-l.gold)+' more gold to hire.':
-          'First load in '+Math.ceil(tripTicks(job,size)/10)+'s · '+job+' income rises to '+(plan.rate+plan.hire)+'/min.';
-      }
+      hint(hire,full?populationMessage(l):hire.disabled?'Need '+(PEASANT_COST-l.gold)+' more gold to hire.':
+        'First load in '+Math.ceil(tripTicks(job,size)/10)+'s. Income rises to '+(plan.rate+plan.hire)+' '+job+'/min.');
       const {cost}=plan,locked=level>=l.keep;
       disable(up,!cost||locked||budget<cost.gold||l.lumber<cost.lumber);
       const key=level+'/'+locked;
       if(up.dataset.state!==key){
         up.dataset.state=key;
         Array.from(row.querySelectorAll('.ranks i')).forEach((pip,k)=>pip.classList.toggle('lit',k<level));
-        row.querySelector('.ranks').title='Level '+level+' of 3';
+        const ranks=row.querySelector('.ranks'),levelText='Level '+level+' of 3';
+        ranks.setAttribute('aria-label',levelText);
+        hint(ranks,levelText+'. Each '+roles[i]+' carries '+amount+' '+job+' per trip.');
         up.innerHTML=!cost?'Fully upgraded':(locked?'Need '+keepName(level+1):
-          'Upgrade +'+INDUSTRY_BONUS+'/trip')+terms(cost.gold,cost.lumber);
-        up.title=!cost?'Maximum yield':locked?'Upgrade the keep to unlock this level':
-          'Increase every load to '+(amount+INDUSTRY_BONUS)+' '+job+' for '+cost.gold+' gold and '+cost.lumber+' lumber';
+          'Upgrade')+terms(cost.gold,cost.lumber);
       }
-      if(changed)up.setAttribute('aria-label',names[i]+'. '+up.title+
-        (cost?'. Adds '+plan.upgrade+' '+job+' per minute with current staffing.':''));
+      if(changed)up.setAttribute('aria-label',names[i]+'. '+(!cost?'Fully upgraded.':
+        (locked?'Requires '+keepName(level+1)+'. ':'')+'Upgrade for '+cost.gold+' gold and '+cost.lumber+' lumber. Adds '+
+        INDUSTRY_BONUS+' '+job+' per trip, '+plan.upgrade+' more per minute with current staffing.'));
       if(cost){
-        if(changed)change(up.querySelector('.income'),n?'+'+plan.upgrade+'/min':'Idle');
+        if(changed)change(up.querySelector('.income'),n?'+'+plan.upgrade+'/min':'+'+INDUSTRY_BONUS+'/trip');
         const prices=up.querySelectorAll('.price span');
         prices[0].classList.toggle('short',budget<cost.gold);
         prices[1].classList.toggle('short',l.lumber<cost.lumber);
-        if(!full&&up.matches(':hover,:focus-visible')){
-          const missing=need(cost,budget,l.lumber);
-          note=locked?'Upgrade to '+keepName(level+1)+' for the next '+names[i].toLowerCase()+' improvement.':
-            missing?'Need '+missing+' to upgrade the '+names[i].toLowerCase()+'.':
-            !n?'A '+roles[i]+' will bring back '+(amount+INDUSTRY_BONUS)+' '+job+' per trip.':
-            names[i]+' · '+amount+' → '+(amount+INDUSTRY_BONUS)+' per load · '+(plan.rate+plan.upgrade)+' '+job+'/min';
-        }
-      }
+        const missing=need(cost,budget,l.lumber);
+        hint(up,(locked?'Requires '+keepName(level+1)+'. ':missing?'Need '+missing+'. ':'')+
+          amount+' → '+(amount+INDUSTRY_BONUS)+' '+job+' per trip for each '+roles[i]+'.');
+      }else hint(up,'Maximum yield of '+amount+' '+job+' per trip.');
     }
-    change($('crew-note'),note);
   }
   let previous='';
   function refresh(s,atBase){
@@ -240,7 +242,7 @@ export function initWorkforce({order,match,visit,confirmAction}){
       const amounts=(g,w)=>[g&&g+' gold',w&&w+' lumber'].filter(Boolean).join(' · ');
       const caption=drop&&s.muster.tick-drop.tick<12?'Delivered  +'+amounts(drop.gold,drop.lumber):
         gold||lumber?'Returning  ·  '+amounts(gold,lumber):
-        !size?'Hire your first peasant at the keep · '+PEASANT_COST+' gold':'Resources count on return to the keep';
+        !size?'Hire a peasant · '+PEASANT_COST+' gold':'';
       if($('preview-label').textContent!==caption)$('preview-label').textContent=caption;
     }
     for(const [i,job] of jobs.entries()){
@@ -253,10 +255,12 @@ export function initWorkforce({order,match,visit,confirmAction}){
       });
       const button=rows.children[i],status=button.querySelector('small');
       const amount=count*loadSize(l,job),when=' in '+Math.ceil(eta/10)+'s';
-      change(status,count?'+'+amount+when:'Idle');
+      change(status,count?'+'+amount+when:'');
       if($('keep-panel').open){
-        const idle=used<limit?'First trip takes '+Math.ceil(tripTicks(job,size)/10)+'s':'No deliveries';
-        change(sites[i].querySelector('.due'),count?'Next +'+amount+' '+job+when:idle);
+        const due=sites[i].querySelector('.due');
+        hide(sites[i].querySelector('.load'),!!count);
+        hide(due,!count);
+        if(count)change(due,'Next +'+amount+' '+job+when);
       }
     }
     if($('keep-panel').open)refreshKeep();
@@ -267,26 +271,31 @@ export function initWorkforce({order,match,visit,confirmAction}){
     const stock=l.lumber.toLocaleString('en-US');
     change($('keep-wood'),stock);
     change($('forge-wood'),stock);
-    $('homeland').title=atBase?'Hire peasants and build houses (K)':'Visit your base (B)';
+    hint($('homeland'),atBase?'Hire peasants and build houses (K). Peasants and troops share housing.':'Visit your base (B). Peasants and troops share housing.');
     change($('homeland').querySelector('span'),atBase?'Peasants':'My base');
     change($('population'),'Pop. '+used+'/'+limit);
     change($('village-label'),l.houses+(l.houses===1?' House':' Houses'));
     change($('village-count'),'Pop. '+used+'/'+limit);
     $('homeland').classList.toggle('full',used===limit);
     const village=$('village-count').closest('button');
+    $('village-count').classList.add('sr-only');
+    hint(village,used+' of '+limit+' places occupied. '+(l.houses<MAX_HOUSES?'Build a house for '+HOUSE_SIZE+' more.':'All houses built.'));
     village.dataset.houses=l.houses;
     village.classList.toggle('full',used===limit);
     for(const [i,job] of jobs.entries()){
       const button=rows.children[i],site=$('sites').children[i],n=workers(l,job);
       change($(job),l[job]);
       const label=n+' '+(i?'cutter':'miner')+(n===1?'':'s');
-      change(button.querySelector('.production b'),label);
+      change(button.querySelector('.production b span'),n);
       button.classList.toggle('unstaffed',n===0);
-      site.title=button.title=size?'Send one peasant to the '+names[i].toLowerCase()+' on their next trip':
-        'Open the keep to hire a '+roles[i]+' for '+PEASANT_COST+' gold';
-      button.setAttribute('aria-label',l[job]+' '+job+', '+label+', +'+loadSize(l,job)+' per delivery. '+button.title);
+      const action=!size?'Hire a '+roles[i]+' at the keep for '+PEASANT_COST+' gold.':
+        n===size?'All peasants assigned here.':'Move one peasant here after their next delivery.';
+      const info=label+' · +'+loadSize(l,job)+' '+job+' per trip. '+action;
+      hint(site,info);
+      hint(button,info);
+      button.setAttribute('aria-label',l[job]+' '+job+', '+info);
+      site.setAttribute('aria-label',names[i]+', '+info);
       change(site.querySelector('b'),names[i]+['',' I',' II',' III'][l.industry[job]]);
-      change(site.querySelector('small'),size?label+(n<size?'  +':''):'Hire '+roles[i]);
       disable(site,size>0&&n===size);
       disable(button,size>0&&n===size);
     }

@@ -47,13 +47,10 @@ body.frontier #keep-panel #keep-pages button[aria-pressed=true]{border-image:var
 }
 #housing .house-badge{display:flex;align-items:center;gap:7px;font:700 15px var(--serif)}
 #housing .house-badge i{width:46px;height:46px;background:url(../assets/ui/cottage.svg) center/contain no-repeat}
-#housing .house-badge>div{white-space:nowrap}
-#free-places{display:block;color:#c8eaa6;font:650 12px/1.35 Inter}
-#housing.full #free-places{color:#ffaf63}
-#house-places{border-left:1px solid #ae8550;padding-left:16px}
+#house-count{white-space:nowrap}
+#house-places{display:flex;align-items:center;gap:9px;border-left:1px solid #ae8550;padding-left:16px}
 #house-places strong{display:block;font:750 16px var(--serif)}
 #used-places{color:#ffe195;white-space:nowrap}
-#house-places small{font:550 12px Inter;color:#dfceb3}
 #housing.full #used-places{color:#ffaf63}
 body.frontier #keep-panel #crew #build-house{
   margin:0 0 0 auto;width:auto;min-height:45px;padding:6px 15px;gap:10px;
@@ -71,7 +68,7 @@ body.frontier #keep-panel #crew #housing.full #build-house:enabled{filter:bright
 .frontier #keep-panel #expansion .rule-title{display:none}
 .frontier #keep-panel #expansion .unlocks span{max-width:24%}
 .work-yard{
-  position:relative;isolation:isolate;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
+  position:relative;isolation:isolate;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding-bottom:10px;
   box-shadow:inset 0 0 7px #0c0806;background:var(--wood)
 }
 .work-yard:before{
@@ -90,18 +87,19 @@ body.frontier #keep-panel #crew #housing.full #build-house:enabled{filter:bright
 }
 #crew [data-resource=lumber]{--yield:#c5e9a5}
 #crew .work-site h3{
-  height:var(--scene);display:flex;align-items:flex-end;justify-content:center;margin:0;
+  height:var(--scene);display:flex;align-items:center;flex-direction:column;justify-content:end;gap:4px;margin:0;
   font:850 clamp(20px,3.7vw,25px)/1.35 var(--serif);color:#fff1bb;
   text-shadow:0 2px 2px #170701,0 0 5px #160800,0 0 10px #070504;letter-spacing:.03em
 }
-#crew .load-line{display:flex;justify-content:center;align-items:center;gap:9px;color:var(--yield);font:650 13px/1.5 Inter}
-#crew .ranks{display:inline-flex;gap:6px}
+#crew .load-line{margin-top:7px;color:var(--yield);font:650 13px/1.5 Inter;font-variant-numeric:tabular-nums}
+#crew .due{font:inherit}
+#crew .ranks{display:inline-flex;gap:7px;padding:0 7px 4px}
 #crew .ranks i{width:7px;height:7px;transform:rotate(45deg);border:1px solid #b79b6d;background:#110c09}
 #crew .ranks i.lit{background:var(--yield);box-shadow:0 0 5px var(--yield)}
-#crew .staffing{display:flex;align-items:center;justify-content:center;gap:10px;margin:9px 0 5px}
-#crew .staffing span{color:#ffeac2;font:700 14px var(--serif)}
-#crew .staffing>span{flex:0 1 145px;white-space:nowrap}
-#crew .staffing strong{font:800 21px/1 var(--serif);vertical-align:-1px;color:#ffda7b}
+#crew .staffing{display:flex;align-items:center;justify-content:center;gap:10px;margin:6px 0}
+#crew .staffing>span{display:flex;align-items:center;justify-content:center;gap:5px;flex:0 1 82px}
+#crew .staffing svg{width:20px;height:20px;fill:#ebc68a;stroke:none;filter:drop-shadow(0 1px 1px #000)}
+#crew .staffing strong{font:800 21px/1 var(--serif);color:#ffe5a9}
 body.frontier #keep-panel #crew .staffing button{
   width:35px;min-height:35px;flex:none;border-radius:50%;margin:0;padding:0;
   border:2px ridge #d1a465;box-shadow:0 2px 2px #050408,inset 0 0 0 2px #20130a;
@@ -126,15 +124,12 @@ body.frontier #keep-panel #crew button:focus-visible{outline-offset:0}
   font:700 12px/1.15 Inter;font-variant-numeric:tabular-nums;text-transform:none;letter-spacing:0
 }
 #housing.full+.work-yard [data-hire] .income{color:#ffaf63}
-#crew .due{
-  position:relative;display:block;padding:9px 1px 6px;font:650 12px/1.55 Inter;
-  color:var(--yield);font-variant-numeric:tabular-nums
-}
 #crew .crew-foot{
   display:flex;align-items:center;justify-content:center;gap:10px;min-height:43px;
   margin:0 10px;border-top:1px solid #916939a8;text-align:center
 }
 #crew #crew-note{font:italic 15px/1.2 Georgia,serif;color:#f6dfb7;margin:0}
+#crew #crew-note:empty{display:none}
 body.frontier #keep-panel :is(#refund-worker,#dismiss-worker){
   flex:none;width:auto;margin:0;min-height:34px;font:700 12px var(--serif);
   padding:4px 14px;color:var(--gilt);border:0;background:none;box-shadow:none;border-image:var(--oak)
@@ -145,9 +140,8 @@ body.frontier #keep-panel :is(#refund-worker,#dismiss-worker){
 }
 @media(max-width:695px),(max-height:610px){
   #housing{gap:8px;padding:5px 8px}
-  #house-places{padding-left:8px}
+  #house-places{padding-left:8px;gap:5px}
   #house-places strong{font-size:14px}
-  #house-places small{font-size:11px}
   body.frontier #keep-panel #crew #build-house{flex-direction:column;gap:3px;min-height:42px;font-size:13px;padding:6px 13px}
   body.frontier #keep-panel #crew :is([data-hire],[data-industry]){flex-direction:column;gap:2px;min-height:46px}
 }
@@ -164,17 +158,16 @@ body.frontier #keep-panel :is(#refund-worker,#dismiss-worker){
   body.frontier #keep-panel #keep-pages button{font-size:14px;min-height:36px;gap:5px}
   #housing .house-badge{flex-direction:column;gap:0;font-size:10px;text-align:center}
   #housing .house-badge i{width:29px;height:24px}
-  #free-places{font-size:10px}
-  #house-places strong{font-size:12px}
-  #house-places small{font-size:10px}
+  #house-places strong{font-size:12px;text-align:center}
+  #used-places{display:block;font-size:15px}
   #crew .work-site{padding:0 6px}
   #crew .work-site h3{font-size:18px}
-  #crew .load-line{font-size:11px;gap:6px}
-  #crew .ranks{gap:4px}
-  #crew .ranks i{width:5px;height:5px}
-  #crew .staffing{gap:2px;margin:7px 0 3px}
-  #crew .staffing span{font-size:11px}
-  #crew .staffing strong{display:block;font-size:17px}
+  #crew .load-line{font-size:11px;margin-top:5px}
+  #crew .ranks{gap:6px}
+  #crew .ranks i{width:6px;height:6px}
+  #crew .staffing{gap:2px;margin:6px 0 3px}
+  #crew .staffing strong{font-size:18px}
+  #crew .staffing svg{width:17px;height:17px}
   body.frontier #keep-panel #crew .staffing button{width:33px;min-height:33px}
   body.frontier #keep-panel #crew :is([data-hire],[data-industry]){
     min-height:46px;flex-direction:column;gap:1px;font-size:13px;padding-inline:4px
@@ -183,33 +176,32 @@ body.frontier #keep-panel :is(#refund-worker,#dismiss-worker){
   #crew button .price{font-size:12px}
   #crew button .income{font-size:11px;padding-left:5px}
   #crew .trade-terms{gap:5px}
-  #crew .due{font-size:11px}
   #crew #crew-note{font-size:13px}
   #crew .crew-foot{min-height:45px;padding-block:5px;gap:5px}
   body.frontier #keep-panel :is(#refund-worker,#dismiss-worker){font-size:11px;padding:4px 8px}
   .frontier #keep-panel #expansion{min-height:0}
 }
-@media(max-width:440px){
-  .frontier #keep-panel .forge-wallet>span{flex-wrap:wrap;row-gap:1px}
-  .frontier #keep-panel .forge-wallet small{width:100%;text-align:center;font-size:11px}
-}
 @media(max-width:380px){
   #housing{gap:4px;padding-inline:3px}
-  #house-places{padding-left:4px}
+  #house-places{padding-left:4px;gap:2px}
   #house-places strong{font-size:11px}
-  #house-places small{font-size:9px}
-  body.frontier #keep-panel #crew #build-house{padding-inline:9px;font-size:11px}
+  body.frontier #keep-panel #crew #build-house{padding-inline:7px;font-size:11px}
+  .frontier #keep-panel .forge-wallet>span{gap:3px;flex-wrap:wrap}
   body.frontier #keep-panel #crew [data-hire]{font-size:11px}
   .frontier #keep-panel #keep-house{display:none}
   .frontier #keep-panel .banner .crest{width:29px;height:29px}
   .frontier #keep-panel #keep-wave{font-size:11px;max-width:95px}
-  #crew .staffing .role{font-size:9px}
   #crew button .trade-terms .price{font-size:11px;gap:4px}
   #crew button .income{font-size:10px;padding-left:4px}
   #crew .work-site{padding:0 4px}
   body.frontier #keep-panel #crew .staffing button{width:30px}
   body.frontier #keep-panel #keep-pages button{font-size:12px}
   #crew .work-site h3{font-size:15px}
+  .frontier #keep-panel #forecast{gap:4px;padding:5px 4px;flex-wrap:nowrap}
+  #keep-panel #forecast>span:first-child{text-align:center}
+  #keep-panel #forecast #march-eta{display:block;white-space:nowrap}
+  #keep-panel #forecast :is(.gold-stock,.wood-stock){display:grid;grid-template-columns:auto auto;row-gap:1px}
+  #keep-panel #forecast small{grid-column:1/-1;text-align:center}
 }
 @media(max-height:500px) and (orientation:landscape){
   body.frontier #keep-panel{--scene:92px}

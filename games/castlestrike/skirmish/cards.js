@@ -29,10 +29,23 @@ export function factionButton(f){
     '<i class="crest '+f+'" aria-hidden="true"></i><span>'+army.name+'</span></button>';
 }
 
+// The small brass badge describes the class. The full job and passive stay
+// in the existing hover panel, with the same information on a touch hold.
+const badges={
+  frontline:'M12 2 21 6v5q0 6-9 11-9-5-9-11V6z M12 6v12',
+  ranged:'M4 5q16-1 15 15L4 5Zm0 15L20 4M14 4h6v6M4 16v4h4',
+  cavalry:'M4 21c0-6 4-8 6-10l-6 3-2-3 6-7V2l5 3c6 1 8 9 8 16H4Zm10-11q4 4 2 8M9 8h1',
+  support:'M9 3h6v6h6v6h-6v6H9v-6H3V9h6Z',
+  magic:'M12 2l3 7 7 3-7 3-3 7-3-7-7-3 7-3zM4 4l1 1m14 14 1 1M4 20l1-1M19 5l1-1',
+  siege:'M3 20 9 8l3 6m5-9L5 15m12-10V2h5v5h-3ZM14 17a4 4 0 1 0 8 0 4 4 0 1 0-8 0M6 21a3 3 0 1 0 0-6 3 3 0 1 0 0 6',
+  flying:'M3 5c7 0 9 5 9 5s2-5 9-5l-3 6-4 1 3 2-5 6-5-6 3-2-4-1z',
+  hero:'M2 6l6 5 4-8 4 8 6-5-3 11H5zM6 21h12',
+};
 export function card(d,i,frontier=false){
   return '<button class="troop '+(d.hero?'champion':d.role)+'" data-unit="'+d.id+'" '+
     'aria-label="Recruit '+d.name+' for '+d.cost+' gold'+(frontier?' and '+lumberPrice(d.id)+' lumber':'')+'. '+d.job+'. '+d.ability+'. '+d.text+' Special: '+SPECIALS[d.id].name+'.">'+
-    '<div class="portrait">'+portrait(d.id)+frame(d.faction)+'<kbd>'+((i+1)%10)+'</kbd><i class="copies" hidden aria-hidden="true"></i><i class="skill-pips" aria-hidden="true"></i><span>'+d.job+'</span></div>'+
+    '<div class="portrait">'+portrait(d.id)+frame(d.faction)+'<kbd>'+((i+1)%10)+'</kbd><i class="copies" hidden aria-hidden="true"></i><i class="skill-pips" aria-hidden="true"></i>'+
+    '<svg class="role-badge" viewBox="0 0 24 24" aria-hidden="true"><path d="'+badges[d.role]+'"/></svg></div>'+
     '<b>'+d.name+'</b><div class="stats"></div><div class="purchase"></div></button>';
 }
 const decimal=n=>Number(n.toFixed(2));

@@ -1,0 +1,75 @@
+.sr-only{
+  position:absolute!important;width:1px!important;height:1px!important;margin:-1px!important;
+  padding:0!important;clip-path:inset(50%);overflow:hidden!important;white-space:nowrap;border:0!important
+}
+body button.hint-seal,#arena #line header button.hint-seal,body dialog[id] button.hint-seal:enabled{
+  flex:none;display:inline-grid;place-items:center;margin:0;padding:0;width:25px;min-width:25px;
+  height:25px;min-height:25px;border:1px solid #bb954e;border-radius:50%;
+  background:radial-gradient(ellipse at 40% 15%,#564535,#28170c 78%);color:#ffdf9d;
+  box-shadow:inset 0 0 0 2px #24160d,0 1px 2px #090403;font:italic bold 16px/1 Georgia,serif;
+  text-transform:none;text-shadow:0 1px 2px #090603;cursor:help
+}
+body button.hint-seal:is(:hover,:focus-visible,[aria-expanded=true]){outline:1px solid #ffdd95;outline-offset:1px}
+[data-hint]{-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
+body #field-hint{
+  position:fixed;z-index:100;pointer-events:none;box-sizing:border-box;
+  width:max-content;max-width:min(294px,calc(100vw - 20px));margin:0;padding:11px 15px;
+  color:#fff0cc;font:550 13px/1.45 Inter,sans-serif;text-align:left;text-transform:none;white-space:pre-line;
+  background:linear-gradient(115deg,#362418f7,#140e0dfc),var(--timber) center/cover;
+  border:1px solid #e6bc70;box-shadow:inset 0 0 0 3px #160e08, inset 0 0 0 4px #886337,0 5px 16px #090402ac;
+  text-shadow:0 1px 1px #000;overflow-wrap:anywhere
+}
+#arena #formation-tools button{width:38px;padding-inline:4px}
+#arena #formation-tools button svg{width:17px;height:17px}
+#arena #roster .troop .role-badge{
+  position:absolute;z-index:1;bottom:2px;left:2px;width:clamp(18px,1.65vw,25px);height:auto;
+  padding:2px;box-sizing:border-box;color:#ffe2a0;background:linear-gradient(#352212f5,#120d0af5);
+  border:1px solid #a9844e;box-shadow:0 1px 4px #0009;fill:#dbab5528;stroke-width:2
+}
+#arena #roster .troop .skill-pips{bottom:7px}
+#arena #roster .troop .portrait:after{background:linear-gradient(transparent 74%,#09080788),radial-gradient(ellipse,transparent 61%,#130c0260)}
+#arena #line header:not(:has(#line-help[hidden])) #line-title{margin-right:0}
+#arena #line header #line-help{margin-right:auto}
+#arena #line #line-tip:empty{display:none}
+#arena #line #line-tip:not(:empty){font-weight:600}
+#arena #field #preview-label{pointer-events:auto;cursor:pointer}
+#arena #field #preview-label:empty{display:none}
+#arena #field #preview-label:hover{border-color:#ffe7a2}
+#arena #sites button span{display:inline-flex;align-items:center;justify-content:center;gap:5px}
+#arena #sites button.unbuilt .lock{font-size:11px;opacity:.9}
+#arena #sites button.unbuilt small{margin:0;color:#ffda98}
+.frontier #arena #sites button{min-height:30px;padding:5px 8px}
+.frontier #arena #harvest .production b{display:flex;align-items:center;gap:4px;font-size:13px;line-height:1}
+#harvest .production svg{width:16px;height:16px;fill:currentColor;stroke:none}
+#harvest .production small:empty{display:none}
+#arena #orders #turn:empty{display:none}
+#arena #orders .wave-title #eta{font-variant-numeric:tabular-nums}
+#menu #tip .starting-facts{display:flex;align-items:center;justify-content:center;gap:14px;flex-wrap:wrap}
+#menu .starting-facts span{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+#menu .starting-facts svg{width:17px;height:17px;color:#f7c978}
+#score-key{font:550 13px/1.45 Inter,sans-serif;color:#f2e2c7;margin:8px 0}
+#score-key summary{width:fit-content;color:#efcb8e;cursor:pointer;padding:6px 0;font:700 13px var(--serif)}
+#score-key dl{display:grid;grid-template-columns:max-content 1fr;gap:5px 14px;margin:4px 0;padding:10px;background:#07050266}
+#score-key dt{color:#e5bf7e}
+#score-key dd{margin:0}
+#scores.final .live-key,#scores:not(.final) .final-key{display:none}
+@media(max-width:960px){
+  .frontier #arena #harvest .production b{justify-content:center;display:inline-flex;font-size:11px;vertical-align:middle}
+  #harvest .production svg{width:14px;height:14px}
+}
+@media(max-width:700px) and (min-height:591px){
+  #arena #command #line header:has(#line-help:not([hidden])){height:28px;min-height:28px;padding-bottom:0}
+  #arena #command #line header:has(#line-help:not([hidden])) #line-tip{
+    position:static;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;margin:0;text-align:right
+  }
+  #arena #command #line header:has(#line-help:not([hidden])) #line-title{margin-right:0}
+}
+@media(max-width:560px){
+  #arena #sites button.unbuilt span{gap:3px}
+  .frontier #arena #sites button{padding:5px;min-height:31px}
+  #menu #tip .starting-facts{font-size:11px;gap:9px}
+  #arena #formation-tools button{width:36px}
+}
+@media(max-height:590px) and (min-width:651px){
+  #arena #line header button.hint-seal{width:18px;height:18px;min-width:18px;min-height:18px;font-size:12px}
+}

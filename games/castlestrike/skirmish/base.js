@@ -27,7 +27,7 @@ export function initBase({show,order,match,openForge,workforce}){
   function renderKeep(reason){
     const {keep,faction}=leader();
     panel.dataset.house=faction;
-    $('keep-house').textContent=ARMIES[faction].name+' · Stronghold';
+    $('keep-house').textContent=ARMIES[faction].name;
     $('keep-title').textContent=keepName(keep);
     $('keep-note').hidden=!!workforce&&!reason;
     $('keep-note').textContent=reason||'Upgrade your keep to unlock new buildings and recruits for your army.';
@@ -35,11 +35,12 @@ export function initBase({show,order,match,openForge,workforce}){
       const available=keep>=tier;
       const recruits=TROOPS[faction].filter(d=>unlock(d)===tier);
       const title=available||!workforce?'<strong>'+name+'</strong>':
-        '<button class="inspect-building" data-open="'+key+'" aria-label="Preview '+name+'">'+name+' ›</button>';
+        '<button class="inspect-building" data-open="'+key+'" data-hint="'+detail+'" aria-label="Preview '+name+'">'+name+' ›</button>';
       return '<section class="'+(available?'built':tier===keep+1?'next':'locked')+'" data-building="'+key+'">'+
         '<header>'+title+
-        (available?'<button data-open="'+key+'">Open</button>':'<span>'+keepName(tier)+' · '+price(KEEP_COST[tier-1],lumberCost(tier-1))+'</span>')+'</header>'+
-        '<p>'+detail+'</p><div class="unlocks">'+recruits.map(d=>'<span>'+portrait(d.id)+d.name+'</span>').join('')+'</div></section>';
+        (available?'<button data-open="'+key+'" data-hint="'+detail+'" aria-label="Open '+name+'">Open</button>':'<span>'+keepName(tier)+' · '+price(KEEP_COST[tier-1],lumberCost(tier-1))+'</span>')+'</header>'+
+        '<p>'+(key==='armory'?'Army damage, health &amp; speed':'3 new skills per unit')+'</p>'+
+        '<div class="unlocks">'+recruits.map(d=>'<span>'+portrait(d.id)+d.name+'</span>').join('')+'</div></section>';
     }).join('');
     refreshWallet();
     workforce?.refreshKeep();
@@ -79,16 +80,18 @@ export function initBase({show,order,match,openForge,workforce}){
     last=key;
     $('keep').textContent=keepName(keep)+(cost?' ↑':'');
     $('keep').classList.toggle('ready',canBuy);
-    $('keep').title=cost?'Upgrade to '+keepName(keep+1)+' for '+cost+' gold'+(wood?' and '+wood+' lumber':'')+' (K)':'Keep fully upgraded (K)';
+    $('keep').dataset.hint=cost?'Upgrade to '+keepName(keep+1)+' for '+cost+' gold'+(wood?' and '+wood+' lumber':'')+' (K)':'Keep fully upgraded (K)';
     const hall=site('hall');
-    hall.innerHTML='<span>'+keepName(keep)+'<small>'+(cost?'Upgrade · '+cost+'g':'Fully built')+'</small></span>';
-    if(workforce)hall.querySelector('small').textContent='Hire peasants';
+    hall.innerHTML='<span>'+keepName(keep)+(workforce?'':'<small>'+(cost?'Upgrade · '+cost+'g':'Fully built')+'</small>')+'</span>';
+    if(workforce)hall.dataset.hint='Hire peasants, build houses and upgrade the keep (K).';
     hall.classList.toggle('ready',canBuy);
     for(const b of buildings){
       const active=keep>=b.tier,node=site(b.key);
       node.classList.toggle('unbuilt',!active);
-      node.innerHTML='<span>'+b.name+'<small>'+(active?(b.tier===2?'Army upgrades':'Specials'):keepName(b.tier))+'</small></span>';
-      node.title=active?b.detail:'Opens at '+keepName(b.tier);
+      const requirement=active?'':'<i class="lock" aria-hidden="true"></i><small>'+['','I','II','III'][b.tier]+'</small>';
+      node.innerHTML='<span>'+b.name+requirement+'</span>';
+      node.dataset.hint=(active?'':'Opens at '+keepName(b.tier)+'. ')+b.detail;
+      node.setAttribute('aria-label',b.name+(active?'':' · Opens at '+keepName(b.tier)));
     }
   }
   return {openKeep,refresh};

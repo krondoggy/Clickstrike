@@ -1,0 +1,99 @@
+// One shared tip for the field and all building windows. A dialog is in
+// the browser's top layer, so its tips belong inside it.
+export function initHints(){
+  const tip=document.createElement('div');
+  tip.id='field-hint';
+  tip.setAttribute('role','tooltip');
+  tip.hidden=true;
+  let anchor,pending,held,swallow,timer,pinned;
+  const hit=e=>e.target.closest?.('[data-hint]');
+  function clear(){
+    clearTimeout(timer);
+    pending=held=null;
+    pinned=false;
+    if(!anchor)return;
+    const ids=(anchor.getAttribute('aria-describedby')||'').split(' ').filter(id=>id&&id!==tip.id);
+    if(ids.length)anchor.setAttribute('aria-describedby',ids.join(' '));
+    else anchor.removeAttribute('aria-describedby');
+    if(anchor.classList.contains('hint-seal'))anchor.setAttribute('aria-expanded','false');
+    anchor=null;
+    tip.hidden=true;
+    tip.remove();
+  }
+  function reveal(el){
+    clear();
+    if(!el.isConnected||!el.dataset.hint||!el.getClientRects().length)return;
+    anchor=el;
+    tip.textContent=el.dataset.hint;
+    (el.closest('dialog[open]')||document.body).append(tip);
+    tip.hidden=false;
+    const r=el.getBoundingClientRect(),pad=9,w=tip.offsetWidth,h=tip.offsetHeight;
+    const x=Math.max(pad,Math.min(innerWidth-w-pad,r.left+(r.width-w)/2));
+    const above=r.top-h-pad,below=r.bottom+pad;
+    const y=above>=pad?above:Math.max(pad,Math.min(innerHeight-h-pad,below));
+    tip.style.left=x+'px';
+    tip.style.top=y+'px';
+    el.setAttribute('aria-describedby',[el.getAttribute('aria-describedby'),tip.id].filter(Boolean).join(' '));
+    if(el.classList.contains('hint-seal'))el.setAttribute('aria-expanded','true');
+  }
+  document.addEventListener('pointerover',e=>{
+    if(e.pointerType!=='mouse'||e.buttons)return;
+    const el=hit(e);
+    // Recruit cards already have their own detailed mouse and keyboard panel.
+    if(!el||el.hasAttribute('data-unit')||el===anchor||el===pending)return;
+    clear();
+    pending=el;
+    timer=setTimeout(()=>reveal(el),240);
+  });
+  document.addEventListener('pointerout',e=>{
+    const el=anchor||pending;
+    if(!pinned&&e.pointerType==='mouse'&&el&&el.contains(e.target)&&!el.contains(e.relatedTarget))clear();
+  });
+  document.addEventListener('focusin',e=>{
+    const el=hit(e);
+    if(el?.matches(':focus-visible:not([data-unit])'))reveal(el);
+  });
+  document.addEventListener('focusout',e=>{if(anchor===e.target)clear();});
+  document.addEventListener('pointerdown',e=>{
+    swallow=null;
+    const el=hit(e);
+    if(el&&el===anchor&&el.classList.contains('hint-seal'))return;
+    clear();
+    if(!el||e.pointerType==='mouse'||!e.isPrimary||e.button!==0||el.classList.contains('hint-seal'))return;
+    held={id:e.pointerId,x:e.clientX,y:e.clientY};
+    timer=setTimeout(()=>{
+      reveal(el);
+      // A long press reveals the explanation without spending, moving or toggling.
+      swallow=el;
+    },450);
+  },true);
+  document.addEventListener('pointermove',e=>{
+    if(held?.id===e.pointerId&&Math.hypot(e.clientX-held.x,e.clientY-held.y)>6)clear();
+  },{capture:true,passive:true});
+  document.addEventListener('pointerup',e=>{if(held?.id===e.pointerId)clear();},true);
+  document.addEventListener('pointercancel',clear,true);
+  document.addEventListener('click',e=>{
+    const el=hit(e);
+    if(!el||!(el===swallow&&e.detail)&&!el.classList.contains('hint-seal'))return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    if(el===swallow){swallow=null;return;}
+    if(el===anchor&&pinned)clear();
+    else{
+      reveal(el);
+      pinned=true;
+    }
+  },true);
+  document.addEventListener('keydown',e=>{
+    if(e.key==='Escape'&&anchor){
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      clear();
+    }
+  },true);
+  document.addEventListener('close',clear,true);
+  document.addEventListener('scroll',clear,true);
+  window.addEventListener('resize',clear);
+  window.addEventListener('blur',clear);
+  return clear;
+}

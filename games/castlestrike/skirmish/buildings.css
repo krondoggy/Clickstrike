@@ -108,7 +108,6 @@ body #keep-panel #crew button .price .short{color:#ffa68e}
 #forge-focus{display:flex;align-items:center;gap:12px;min-width:0}
 #forge-focus>div:first-child{width:49px;height:49px;flex:none;border:1px solid var(--gold);box-shadow:0 0 0 2px #140f0d}
 #forge-preview .art{display:block;width:100%;height:100%}
-#forge-note{font-size:12px;min-height:16px}
 #forge-tabs{display:grid;gap:6px}
 #forge-tabs button,.training button,#skill-grid button{margin:0;min-width:0;white-space:normal}
 #skill-grid{display:grid;gap:6px}
@@ -119,7 +118,10 @@ body #keep-panel #crew button .price .short{color:#ffa68e}
 #skill-grid button div,#skill-picture{position:relative;overflow:hidden;flex:none;width:41px;height:41px;border:1px solid #ac8858}
 #skill-grid .art,#skill-picture .art{position:absolute;inset:-2%}
 #skill-grid span{font:700 12px Inter}
-#skill-grid small{display:block;font-size:10px;font-weight:500;color:#cfbe98;margin-top:3px}
+#smithy #skill-grid small{display:flex;gap:6px;margin:7px 0 0 2px}
+#smithy #skill-grid small i{width:6px;height:6px;transform:rotate(45deg);border:1px solid #907752;background:#0b0908}
+#smithy #skill-grid small .lit{background:#ffd372;border-color:#fff3b7;box-shadow:0 0 6px #f604}
+#smithy #skill-grid .reserve small:not(:has(.lit)){display:none}
 .skill-heading{display:flex;align-items:center;gap:12px}
 #skill-picture{border-color:var(--spell)}
 #skill-unit{color:#dfd2bc;font:650 12px Inter}
@@ -129,8 +131,11 @@ body #keep-panel #crew button .price .short{color:#ffa68e}
   display:flex;align-items:center;justify-content:center;gap:10px;margin:0;
   font:750 15px/1.2 var(--serif);padding:6px 18px;color:#efdcba;min-height:43px
 }
-#smithy .scope{font:500 12px/1.4 Inter;color:#ccc3b5;margin:9px 0}
-#forge-note:empty{display:none}
+#smithy .scope{
+  display:flex;flex:none;align-items:center;justify-content:center;gap:9px;
+  font:550 12px/1.4 Inter;color:#e4d7c0;margin:0 var(--pad) 8px;text-align:center
+}
+#smithy #forge-note:empty,#smithy #forge-note:not(:empty)+#forge-scope{display:none}
 
 
 body #smithy.building{width:min(660px,96vw)}
@@ -161,13 +166,12 @@ body #smithy #forge-upgrade-keep{
 }
 body #smithy #forge-upgrade-keep:disabled{filter:none;border-image:var(--oak);color:#e5c9a2}
 #smithy #forge-upgrade-keep .price{font-size:13px}
-#smithy #army-shop>p{margin:9px 0 0;text-align:center;font-size:13px;color:#e4d7c0}
 #smithy #tech{display:grid;gap:9px}
 #smithy .tech{
   grid-template-columns:54px minmax(0,1fr) auto 110px;gap:12px;margin:0;
   background:linear-gradient(100deg,color-mix(in srgb,var(--glow) 12%,#0b1019e6),#0a0c14ab 65%),var(--slate)
 }
-#smithy .forge-result{font:550 12px Inter;font-variant-numeric:tabular-nums;color:#e2d6c3}
+#smithy .forge-result{font:550 14px Inter;font-variant-numeric:tabular-nums;color:#e2d6c3}
 #smithy .forge-result strong{color:var(--glow);font-weight:750}
 #smithy .tech svg{
   width:52px;height:52px;padding:9px;
@@ -188,7 +192,7 @@ body #smithy #tech button small{font:600 12px Inter}
 }
 body #smithy #forge-preview button{width:42px;margin:0;flex:none;color:#ffdea4;font:700 27px/1 Georgia,serif;padding:0 0 5px}
 #smithy #forge-preview small{color:#eedbb8}
-#smithy #forge-note{margin-top:9px;color:#c6f3ac;text-align:center}
+#smithy #forge-note{color:#c6f3ac}
 #smithy>form{padding:0 var(--pad) 12px;flex:none}
 #smithy>form button.gold{min-height:41px;margin:0;font-size:15px}
 #smithy #skill-shop{display:grid;grid-template-columns:42% minmax(0,1fr);gap:10px 13px}
@@ -206,9 +210,8 @@ body #smithy #forge-preview button{width:42px;margin:0;flex:none;color:#ffdea4;f
   background:linear-gradient(110deg,color-mix(in srgb,var(--spell) 14%,#0d0b14),#0b0a10ba),var(--slate)
 }
 #smithy #skill-picture{width:62px;height:62px;box-shadow:0 0 0 2px #14100d,0 0 10px #000}
-#smithy #skill-shop .scope{grid-column:1/-1;text-align:center;margin:0}
-#smithy .training{padding:4px 6px 6px}
-#smithy .training small{display:block;text-align:center;font:550 11px/1.25 Inter;color:#ffdc96;text-shadow:var(--chisel);margin-bottom:4px}
+#smithy .training{padding:6px}
+#smithy #forge-lock:not([hidden])~#skill-shop .training{display:none}
 #smithy #skill-name{font-size:19px;line-height:1.1;text-shadow:var(--chisel)}
 #smithy #skill-unit{font-size:11px}
 /* The three leaves share a bound spine. Each rune opens that spell's preview. */
@@ -232,12 +235,24 @@ body #smithy #skill-next .lesson.nova{--rune:#ffe283}
 body #smithy #skill-next .lesson.ward{--rune:#97cdff}
 body #smithy #skill-next .lesson.heal{--rune:#7bf4bb}
 body #smithy #skill-next .lesson.hex{--rune:#deacff}
-.lesson svg{
-  width:100%;height:37px;padding:6px;grid-row:1/3;align-self:center;
+#smithy .lesson-rune{grid-row:1/3;align-self:center;position:relative}
+#smithy .lesson-rune svg{
+  width:100%;height:37px;padding:6px;
   color:var(--rune);background:radial-gradient(color-mix(in srgb,var(--rune) 24%,#0b0b12),#100f13);
   border:2px solid;border-color:#ffe5a4 #ae6f34 #78401f #e2a85a;
   box-shadow:0 0 0 1px #472514,0 2px 3px #47251470,inset 0 0 0 1px #210d06
 }
+#smithy .lesson-rune:before{
+  content:'';position:absolute;right:-4px;bottom:-4px;width:14px;height:14px;border:1px solid #e8c27c;
+  border-radius:50%;background:#29190f;box-shadow:0 1px 2px #422310ab
+}
+#smithy .lesson-rune:after{
+  content:'';position:absolute;right:0;bottom:0;border-style:solid;border-width:4px 0 4px 6px;
+  border-color:transparent transparent transparent #ffda8b
+}
+#smithy .lesson:hover .lesson-rune:after{border-left-color:#fff}
+#smithy .lesson-title svg{width:14px;height:14px;stroke-width:2.1}
+#smithy .learned .lesson-title svg,#smithy .next .lesson-title svg{width:18px;height:18px;stroke-width:3}
 .lesson-title{display:flex;gap:4px 9px;align-items:center;justify-content:space-between;font:750 14px/1.2 var(--serif)}
 .lesson-title>span{display:flex;align-items:center;gap:8px;font:700 11px Inter;color:#68401d}
 .learned .lesson-title>span{color:#225421}
@@ -305,7 +320,6 @@ body #smithy #skill-next .lesson.hex{--rune:#deacff}
   #forge-shortfall{font-size:11px}
   body #smithy #forge-upgrade-keep{min-height:45px;padding:4px 12px;font-size:13px}
   #smithy #forge-upgrade-keep .price{font-size:12px}
-  #smithy #army-shop>p{font-size:12px;margin-top:7px}
   #smithy #forge-preview{gap:6px;padding:6px}
   #forge-focus{gap:7px}
   #forge-focus>div:first-child{width:39px;height:39px}
@@ -319,7 +333,7 @@ body #smithy #skill-next .lesson.hex{--rune:#deacff}
   #smithy #skill-grid span{overflow-wrap:anywhere;letter-spacing:-.02em}
   #smithy .training button{font-size:13px}
   body #smithy #skill-next .lesson{grid-template-columns:31px minmax(0,1fr);gap:3px 8px;padding:7px 9px}
-  .lesson svg{height:31px;padding:5px}
+  #smithy .lesson-rune svg{height:31px;padding:5px}
   .lesson-title{font-size:13px;gap:5px}
   .lesson-title>span{font-size:10px;gap:5px}
   .lesson-text{line-height:1.3}
@@ -370,6 +384,15 @@ body #smithy #skill-next .lesson.hex{--rune:#deacff}
   #smithy .skill-heading{padding-block:5px}
   body #smithy #skill-next .lesson{padding-block:5px;gap:2px 6px}
   #smithy .training button{min-height:39px}
+}
+@media(max-height:690px) and (max-width:560px){
+  #smithy:has(#skill-shop:not([hidden]))>form{display:none}
+  #smithy .banner{padding-block:5px}
+  #smithy .banner .crest{width:35px;height:35px}
+  #smithy #forge-tabs{margin-top:5px}
+  #smithy #forge-lock{padding-block:4px;margin-bottom:4px}
+  #smithy .building-content{padding-block:5px}
+  #smithy .scope{margin-bottom:2px}
 }
 @media(min-width:746px) and (max-height:740px){
   #smithy #skill-grid button div{width:39px;height:39px}

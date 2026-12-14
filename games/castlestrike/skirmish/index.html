@@ -11,16 +11,16 @@
 <body data-mode="frontier">
   <main id="arena">
     <header class="top">
-      <button id="home" class="icon" title="Main menu" aria-label="Main menu" data-icon="menu"></button>
+      <button id="home" class="icon" data-hint="Save and return to the main menu." aria-label="Main menu" data-icon="menu"></button>
       <div class="side" id="player"></div>
       <div class="time">
-        <button class="icon" id="pause" aria-label="Pause" title="Pause (Space)" data-icon="pause"></button>
-        <button id="score-toggle" title="Scoreboard (Tab)" aria-label="Open scoreboard" aria-describedby="wave-seal next-clock" aria-haspopup="dialog">
+        <button class="icon" id="pause" aria-label="Pause" data-hint="Pause (Space)" data-icon="pause"></button>
+        <button id="score-toggle" data-hint="Scoreboard (Tab) · Each wave sends one commander from each side." aria-label="Open scoreboard" aria-describedby="wave-seal next-clock" aria-haspopup="dialog">
           <span id="wave-seal"><small>Wave</small><b id="wave-number">1</b></span>
           <span id="next-clock" role="timer"><small id="clock-label">Starts in</small><strong id="clock">00:35</strong></span>
           <span id="match-clock"><small>Scores</small><span id="elapsed">00:00</span></span>
         </button>
-        <button class="icon" id="speed" title="Change speed" aria-label="Change speed">1×</button>
+        <button class="icon" id="speed" data-hint="Change battle speed" aria-label="Change speed">1×</button>
       </div>
       <div class="side" id="enemy"></div>
       <button class="icon sound" aria-label="Sound" title="Toggle sound"></button>
@@ -35,16 +35,16 @@
           <span class="front-label">Front <svg viewBox="0 0 24 16" aria-hidden="true"><path d="M0 6h12L8 0l16 8-16 8 4-6H0z"/></svg></span>
         </div>
         <div id="formation-tools" role="group" aria-label="Formation tools">
-          <button id="grid-toggle" aria-pressed="true" title="Toggle guide lines without snapping"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18"/><path d="M9 3v18m6-18v18M3 9h18M3 15h18"/></svg>Grid</button>
-          <button id="repeat" aria-pressed="false" title="Keep placing this troop (Shift)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11V8q0-3 4-3h13m-4-4 4 4-4 4m5 4v3q0 3-4 3H4m4 4-4-4 4-4"/></svg>Repeat</button>
-          <button id="tokens" aria-pressed="false" title="Use portrait tokens for tight formations"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M5 19c.5-6 4-4 5-6-5-8 9-8 4 0 1 2 4.5 0 5 6"/></svg>Tokens</button>
-          <button id="undo" aria-label="Undo" title="Undo placement (Ctrl+Z)" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3 2 10l7 7M3 10h11q7 0 7 10"/></svg></button>
-          <button id="redo" aria-label="Redo" title="Redo placement (Ctrl+Y)" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 3 7 7-7 7m6-7H10q-7 0-7 10"/></svg></button>
+          <button id="grid-toggle" aria-label="Grid" aria-pressed="true" data-hint="Grid · Show or hide guides. Troops move freely either way."><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18"/><path d="M9 3v18m6-18v18M3 9h18M3 15h18"/></svg></button>
+          <button id="repeat" aria-label="Repeat" aria-pressed="false" data-hint="Repeat · Place multiple copies of a troop, or hold Shift."><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11V8q0-3 4-3h13m-4-4 4 4-4 4m5 4v3q0 3-4 3H4m4 4-4-4 4-4"/></svg></button>
+          <button id="tokens" aria-label="Tokens" aria-pressed="false" data-hint="Tokens · Switch between portraits and models for precise placement."><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M5 19c.5-6 4-4 5-6-5-8 9-8 4 0 1 2 4.5 0 5 6"/></svg></button>
+          <button id="undo" aria-label="Undo" data-hint="Undo placement (Ctrl+Z)" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3 2 10l7 7M3 10h11q7 0 7 10"/></svg></button>
+          <button id="redo" aria-label="Redo" data-hint="Redo placement (Ctrl+Y)" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 3 7 7-7 7m6-7H10q-7 0-7 10"/></svg></button>
         </div>
       </div>
       <button id="map-view">Full map</button>
       <button id="base-view" hidden>My base</button>
-      <button id="follow" hidden aria-pressed="false" title="Follow the leading army">Follow</button>
+      <button id="follow" hidden aria-pressed="false" data-hint="Keep the camera on the leading army.">Follow</button>
       <div id="map-summary" hidden>
         <div class="army-totals"><b id="west-count"></b><span>On the field</span><b id="east-count"></b></div>
         <nav aria-label="Zoom to landmark">
@@ -59,7 +59,7 @@
       </div>
       <div id="sites"><button data-site="0"></button><button data-site="1"></button>
         <button data-work="hall"></button><button data-work="armory"></button><button data-work="academy"></button></div>
-      <div id="preview-label">Next wave</div>
+      <button id="preview-label" type="button">Next wave</button>
       <div id="lane" hidden>
         <button data-nav="west" title="West castle" aria-label="West castle" data-icon="castle"></button>
         <canvas id="radar" role="slider" tabindex="0" aria-label="Battle camera" aria-valuemin="-90" aria-valuemax="90"></canvas>
@@ -80,12 +80,20 @@
         <div class="treasury"><i class="coin"></i><b id="gold"></b><span id="pay"></span></div>
         <div id="mines"><button data-mine="0"></button><button data-mine="1"></button></div>
         <div class="base-actions">
-          <button id="keep" aria-haspopup="dialog" title="Upgrade your keep (K)"></button>
-          <button id="forge" aria-haspopup="dialog" title="Open upgrades (G)"><span id="forge-count"></span></button>
+          <button id="keep" aria-haspopup="dialog"></button>
+          <button id="forge" aria-haspopup="dialog" data-hint="Armory and Academy (G) · Select a troop to see its training."><span id="forge-count"></span></button>
         </div>
       </aside>
       <section id="line">
-        <header><h2 id="line-title">Recruit troops</h2><span id="line-tip"></span><button id="service-button" aria-haspopup="dialog" title="Service record" hidden>Record</button><button id="close-unit" title="Clear selection (Esc)" hidden>← Recruits</button><button id="scout" aria-haspopup="dialog" title="Scout enemy waves (R)" hidden>Scout</button><button class="codex" aria-label="Open unit guide">Units</button></header>
+        <header>
+          <h2 id="line-title">Recruit troops</h2>
+          <button id="line-help" type="button" class="hint-seal" aria-label="Formation advice">i</button>
+          <span id="line-tip"></span>
+          <button id="service-button" aria-haspopup="dialog" title="Service record" hidden>Record</button>
+          <button id="close-unit" title="Clear selection (Esc)" hidden>← Recruits</button>
+          <button id="scout" aria-haspopup="dialog" data-hint="Scout enemy waves (R)" hidden>Scout</button>
+          <button class="codex" aria-label="Open unit guide" data-hint="Unit guide · Compare abilities, training and counters.">Units</button>
+        </header>
         <div class="command-deck">
           <button id="inspection" aria-haspopup="dialog" aria-labelledby="line-title" aria-describedby="inspect-stats" hidden><span id="inspect-stats"></span></button>
           <div id="roster"></div>
@@ -175,7 +183,7 @@
       <div><div class="eyebrow" id="keep-house"></div><h2 id="keep-title"></h2></div>
       <form method="dialog"><button class="icon close" aria-label="Close keep">×</button></form>
     </header>
-    <div class="forge-wallet"><span class="gold-stock"><i class="coin"></i><b id="keep-gold"></b> gold</span><span id="keep-wave"></span></div>
+    <div class="forge-wallet"><span class="gold-stock"><i class="coin"></i><b id="keep-gold"></b><em class="sr-only"> gold</em></span><span id="keep-wave"></span></div>
     <div class="building-content">
       <p id="keep-note"></p>
       <div id="keep-layout">
@@ -194,7 +202,7 @@
       <div><div class="eyebrow" id="forge-army"></div><h2 id="forge-title">Armory</h2></div>
       <form method="dialog"><button class="icon close" aria-label="Close upgrades">×</button></form>
     </header>
-    <div class="forge-wallet"><span class="gold-stock"><i class="coin"></i><b id="forge-gold"></b> gold</span><span id="forge-wave"></span></div>
+    <div class="forge-wallet"><span class="gold-stock"><i class="coin"></i><b id="forge-gold"></b><em class="sr-only"> gold</em></span><span id="forge-wave"></span></div>
     <div id="forge-tabs" role="group" aria-label="Upgrade category">
       <button id="return-keep">Keep</button>
       <button id="army-tab" aria-controls="army-shop">Army upgrades</button>
@@ -203,12 +211,11 @@
     <div class="building-content">
     <section id="army-shop">
       <div id="forge-preview">
-        <button id="forge-prev" aria-label="Preview previous troop">‹</button>
+        <button id="forge-prev" aria-label="Preview previous troop" data-hint="Preview previous troop">‹</button>
         <div id="forge-focus" aria-live="polite"></div>
-        <button id="forge-next" aria-label="Preview next troop">›</button>
+        <button id="forge-next" aria-label="Preview next troop" data-hint="Preview next troop">›</button>
       </div>
       <div id="tech"></div>
-      <p>Upgrades apply to your whole army starting next march.</p>
     </section>
     <section id="skill-shop" hidden>
       <div id="skill-grid" role="group" aria-label="Choose a troop to train"></div>
@@ -218,11 +225,13 @@
           <div><small id="skill-unit"></small><h3 id="skill-name"></h3><p id="skill-current"></p></div>
         </div>
         <div id="skill-next" role="group" aria-label="Preview a lesson"></div>
-        <div class="training"><small>Select any skill above to preview it.</small><button id="train-skill"></button></div>
+        <div class="training"><button id="train-skill"></button></div>
       </section>
-      <div class="scope">From your next march, every copy casts these moves in order, 0.9s apart after its special.</div>
     </section>
-    <div id="forge-note" role="status"></div>
+    </div>
+    <div class="scope">
+      <span id="forge-note" role="status"></span><span id="forge-scope"></span>
+      <button type="button" id="forge-hint" class="hint-seal" aria-label="How upgrades work">i</button>
     </div>
     <form method="dialog"><button class="gold">Return to battle</button></form>
   </dialog>
@@ -249,33 +258,72 @@
     </form>
   </dialog>
   <dialog id="guide">
-    <form method="dialog"><button class="icon close" aria-label="Close">×</button>
-    <div class="eyebrow">Field guide</div><h2>How to play</h2>
-    <button type="button" class="preferences">Battle effects</button>
-    <button type="button" id="credits-button">Credits</button>
-    <p>Three commanders defend one castle on each side of the crossing. Break through two forward towers and two inner towers to destroy the enemy castle.</p>
-    <h3>Set your line</h3>
-    <p>Drag a card into camp, or choose a card and tap any clear spot. Up to 48 troops can march. Their rings can touch. Grid shows guide lines without snapping. Tokens switches to portraits for precise placement. Undo and Redo reverse moves and pre-battle recruitment. Arrow keys nudge a selected troop. The gold edge on your right marches first. Keep ranged troops to the left. The top and bottom rows march along the flanks. Troops favor enemies in their own row. Spread out to avoid splash damage or group up to share healing. Survivors regroup when the road clears. Drag troops or tap a troop and its destination to move or swap. Turn on Repeat or hold Shift to place several copies. A star on the placement marker shows a faction bonus. A red cross means the troops are too close. Open Units for abilities and counters.</p>
-    <h3>Mix your armies</h3>
-    <p>Each commander leads a faction. Auto gives each commander a different faction. You can also choose Rowan’s and Vale’s armies before battle, including duplicates.</p>
-    <div id="guide-factions"></div>
-    <h3>Take turns</h3>
-    <p id="turn-guide">You face Magnus first. After 35 seconds, Rowan faces Rook. Vale and Ash follow 35 seconds later. Your formation deploys again at 1:45. Survivors keep fighting alongside the next army. The castles stand 180 meters apart. Infantry meet at the crossing after about 32 seconds. Follow tracks the action. Tap the lane map to jump to a fight or a castle. Scout (R) shows each opponent’s last deployment. Select a unit there to check its abilities and counters.</p>
-    <p>Full map shows all three allied camps. These are safe places to plan. Enemy formations stay hidden until they march. Each commander has a separate treasury.</p>
-    <h3>Fight for the bridge</h3>
-    <p>All waves use the same road. Only one team can advance the meter at a time. When both teams are on the bridge, the meter freezes and neither gets bonus gold. Clear the bridge to resume capture. Control pays each teammate 4 extra gold per payday. Only troops damage defenses. The match continues until a castle falls.</p>
-    <h3>Fund your next wave</h3>
-    <p id="funding-guide">Hire peasants at the keep to bring back gold and lumber. Houses provide room for peasants and recruits.</p>
-    <h3>Upgrade your army</h3>
-    <p>Recruits use their own special after their first attack. Summoned skeletons use basic attacks. Open Units to watch and hear any move, even before you learn it.</p>
-    <p>Upgrade your keep (K) to unlock the Armory at Keep II and the Academy at Keep III. Select a troop and press G to train it. Each of the three lessons adds a new spell or attack to every copy of that troop from your next march onward.</p>
-    <p>After the opening special, trained troops use their learned moves in order, 0.9 seconds apart. Losing a target delays the next move. When the base cooldown ends, the sequence starts over.</p>
-    <p>Use Army upgrades to improve attack damage, health or attack speed for your future waves. Each has six levels with rising gold costs. Your allies and opponents buy upgrades separately. Research purchases are permanent for the match.</p>
-    <p>Tap a fighter to see live stats, even while paused. Tap the stats to open the unit guide. Press Esc or choose Recruits to go back.</p>
-    <p>Select a placed troop to check its next march, promote or dismiss it. Each promotion adds 32% base health and damage. Dismissals refund the full cost in preparation and 75% during battle. Edits apply on your next turn. After launch, the battle continues while you edit.</p>
-    <p>Choose a permanent path at Rank III. Gold rings show attack range. Dashed rings show nearby effects. Open Record for the distances and the troop’s career. Click the clock to compare all six commanders.</p>
-    <p class="tip">Tab for scores · F for formation · Space to pause · 1–9 and 0 to recruit · Esc to cancel · Scroll to zoom · Right-drag or swipe to pan</p>
-    <button class="gold">Understood</button></form>
+    <form method="dialog">
+      <header>
+        <button class="icon close" aria-label="Close field guide">×</button>
+        <h2>How to play</h2>
+        <p>Share a castle with two allies.<br>Destroy the enemy castle first.</p>
+      </header>
+      <div class="chapters">
+        <ol aria-label="Your first wave">
+          <li class="first-hire">Hire a <b>miner</b> at the keep.</li>
+          <li>Tap a <b>card</b>, then an open spot.</li>
+          <li id="turn-guide">Select Begin battle to send your first wave.</li>
+        </ol>
+        <details>
+          <summary><i data-icon="march"></i>Formation</summary>
+          <p><b>Front line.</b> The right edge marches first. Place guards there and archers behind them. Use the top and bottom rows to flank.</p>
+          <p><b>Spacing.</b> Rings can touch. A red cross means overlap. A star marks a faction bonus. Spread out against splash damage or group up for healing.</p>
+          <p><b>Move or swap.</b> Drag a troop or tap it and its destination. Grid adds guide lines. Tokens shows portraits. Repeat keeps a card selected.</p>
+          <p><b>Dismiss.</b> Recover the full cost before the first wave and 75% afterward. You can undo moves and pre-battle recruitment.</p>
+        </details>
+        <details class="village-chapter">
+          <summary><i data-icon="castle"></i>Peasants &amp; houses</summary>
+          <div id="funding-guide"></div>
+          <p><b>Room for troops.</b> Each peasant and each troop in formation takes one place. Later waves and summons use no extra space. You can place up to 48 troops.</p>
+        </details>
+        <details>
+          <summary><i data-icon="battle"></i>Waves &amp; the bridge</summary>
+          <p><b>March order.</b> You, Rowan and Vale take turns every 35 seconds. Your formation returns every 105 seconds for free. Survivors fight alongside the next wave.</p>
+          <p><b>Time.</b> The clock runs while you plan or shop. You can pause after the first wave. Changes apply on your next march.</p>
+          <p><b>Bridge.</b> Hold it for 4 extra gold per commander every 10 seconds. When both sides are on it, capture and bonus gold stop until one side clears the bridge.</p>
+          <p><b>Victory.</b> Only troops can damage the four towers and castle on either side.</p>
+        </details>
+        <details>
+          <summary><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12l8-7 8 7M4 20l8-7 8 7"/></svg>Upgrades &amp; skills</summary>
+          <p><b>Promote</b> a troop in formation for 32% more base health and damage per rank. Choose its permanent path at Rank III.</p>
+          <p><b>Keep II · Armory.</b> Raise damage, health and attack speed across your army. Each has six levels.</p>
+          <p><b>Keep III · Academy.</b> Teach each troop type three new moves. Training applies to every copy you send for the rest of the match.</p>
+          <p><b>In combat.</b> After its first attack, a recruit uses its special, then learned moves 0.9 seconds apart. Losing a target delays the next move. The sequence resets when the special is ready again. Summons use basic attacks.</p>
+        </details>
+        <details>
+          <summary><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5l8-3 8 3v6c0 5-5 9-8 11-3-2-8-6-8-11zM12 2v20M4 9h16"/></svg>Faction bonuses</summary>
+          <p>Choose your allies’ factions or leave both on <b>Auto</b> to play with six different armies.</p>
+          <div id="guide-factions"></div>
+        </details>
+        <details>
+          <summary><i data-icon="focus"></i>Controls &amp; scouting</summary>
+          <p><b>Inspect.</b> Tap any fighter for stats, then tap the stats for the unit guide. A gold ring shows attack range. Dashed rings show nearby effects. Open Record for details.</p>
+          <p><b>Scout.</b> Check each rival’s last wave and tap a troop for counters. Tap the wave clock for scores.</p>
+          <p><b>Camera.</b> Swipe or drag with the right mouse button to pan. Scroll to zoom. Tap the lane map to jump or select Follow to track the action.</p>
+          <dl>
+            <dt>Keep / upgrades</dt><dd>K / G</dd>
+            <dt>Formation</dt><dd>F</dd>
+            <dt>Recruit</dt><dd>1–9, 0</dd>
+            <dt>Repeat</dt><dd>Shift</dd>
+            <dt>Nudge troop</dt><dd>Arrow keys</dd>
+            <dt>Scout / scores</dt><dd>R / Tab</dd>
+            <dt>Pause</dt><dd>Space</dd>
+            <dt>Cancel</dt><dd>Esc</dd>
+          </dl>
+        </details>
+      </div>
+      <div class="guide-actions">
+        <button type="button" class="preferences">Battle effects</button>
+        <button type="button" id="credits-button">Credits</button>
+        <button class="gold">Done</button>
+      </div>
+    </form>
   </dialog>
   <dialog id="paths" class="chronicle" aria-labelledby="paths-title">
     <form method="dialog"><button class="icon close" aria-label="Cancel promotion">×</button></form>
@@ -288,6 +336,19 @@
   <dialog id="scores" class="chronicle" aria-labelledby="score-title">
     <form method="dialog"><button class="icon close" aria-label="Close scoreboard">×</button></form>
     <div class="eyebrow" id="score-time"></div><h2 id="score-title">Scoreboard</h2>
+    <details id="score-key">
+      <summary>Reading the scores</summary>
+      <dl>
+        <dt>K / L</dt><dd>Troops killed and lost</dd>
+        <dt>Absorbed</dt><dd>Damage taken or blocked by shields</dd>
+        <dt>Army</dt><dd>Gold value including promotions</dd>
+        <dt>Income</dt><dd id="income-key">Average gold and lumber per 10s, including bridge gold</dd>
+        <dt>Upgrades</dt><dd>Armory / Academy / veterans</dd>
+        <dt class="live-key">Enemy intel</dt><dd class="live-key">Economy and upgrades at last march</dd>
+        <dt class="final-key">Dmg / 100g</dt><dd class="final-key">Uses net gold spent, including buildings</dd>
+        <dt class="final-key">Honors</dt><dd class="final-key">Damage + healing + half of damage absorbed. Top troop combines each commander’s copies.</dd>
+      </dl>
+    </details>
     <div id="score-content"></div>
   </dialog>
   <dialog id="result">

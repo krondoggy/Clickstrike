@@ -22,8 +22,8 @@
 #arena .troop{transition:transform .15s ease,box-shadow .15s ease}
 #arena .troop[aria-pressed=true]{border-color:#fff2b6;box-shadow:0 0 0 1px #ffcf72,0 0 12px #feaa3775}
 #arena .troop.locked .art{filter:saturate(.4) brightness(.7)}
-.troop .lock{display:inline-block;position:relative;width:8px;height:7px;border-radius:1px;background:currentColor;margin-top:3px;opacity:.76}
-.troop .lock:before{position:absolute;content:'';width:4px;height:4px;top:-4px;left:1px;border:1px solid currentColor;border-radius:3px}
+:is(.troop,#sites) .lock{display:inline-block;position:relative;width:8px;height:7px;border-radius:1px;background:currentColor;margin-top:3px;opacity:.76}
+:is(.troop,#sites) .lock:before{position:absolute;content:'';width:4px;height:4px;top:-4px;left:1px;border:1px solid currentColor;border-radius:3px}
 #arena .troop .copies{position:absolute;top:5px;right:4px;font:750 10px/15px Inter;min-width:16px;border:1px solid #bfc9ca;background:#091624ec;color:#e8f6fa;z-index:2;border-radius:2px}
 #arena .troop .skill-pips{top:auto;bottom:18px}
 #arena #orders.imminent #turn,#arena #orders.imminent #eta{color:#ffcf62}

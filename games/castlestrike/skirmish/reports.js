@@ -96,9 +96,7 @@ export function scoreboard(s,final){
     return '<section class="host"><h3>'+name+' castle <small>'+fmt(reduced(side,'damage'))+' damage · '+reduced(side,'kills')+(reduced(side,'kills')===1?' kill':' kills')+
       (casts?' · '+fmt(casts)+' Academy casts':'')+'</small></h3>'+members+'</section>';
   }).join('');
-  const notes='<p class="ledger-key">K / L counts troop kills and losses. Absorbed includes shield hits. Army value includes promotions. '+(s.muster.frontier?'Income estimates average gold and lumber per 10s for assigned workers and bridge control.':'Income pays every 10s.')+' Upgrades show Armory / Academy / veterans.'+
-    (final?' Efficiency uses net gold spent, including buildings.':' Enemy economy and upgrades reflect the last march.')+
-    (since?' Records start at '+stamp(since)+' in this older save.':'')+'</p>';
+  const notes=since?'<p class="ledger-key">Records start at '+stamp(since)+' in this older save.</p>':'';
   return (final?honors(s):'')+'<div class="score-labels">'+headings.map(h=>'<span>'+h+'</span>').join('')+'</div>'+groups+notes+
-    (final?'<p class="ledger-key">MVP and top troop earn one point per damage dealt or healed and half a point per damage absorbed. Troop scores combine all copies under one commander.</p>'+battleHistory(s):'');
+    (final?battleHistory(s):'');
 }
