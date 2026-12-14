@@ -1,5 +1,6 @@
 import * as THREE from '../vendor/three.module.js';
 import { animateUnit, createUnitModel } from './unit-models.js';
+import { wingRate } from './unit-animation.js';
 
 // Small orthographic views of the same articulated meshes. The guide doesn't
 // allocate another WebGL context, and Canvas-only devices use the same poses.
@@ -25,7 +26,15 @@ function relief(rgba,depth,w,h,scale){
   const edge=close*2,shade=far*1.46;
   for(let y=far;y<h-close;y++)for(let x=far;x<w-close;x++){
     const i=y*w+x,z=depth[i];
-    if(z===-Infinity)continue;
+    if(z===-Infinity){
+      // A fine ink edge separates pale helmets and airborne units from the
+      // painted sky. Read depth so newly inked pixels cannot grow the edge.
+      if(depth[i-1]!==-Infinity||depth[i+1]!==-Infinity||
+          depth[i-w]!==-Infinity||depth[i+w]!==-Infinity){
+        rgba[i*4]=15;rgba[i*4+1]=13;rgba[i*4+2]=29;rgba[i*4+3]=138;
+      }
+      continue;
+    }
     const crease=z+edge,cast=z+shade;
     const shadow=(depth[i-close]>crease?.11:0)+(depth[i+close]>crease?.09:0)+
       (depth[i-w*close]>crease?.15:0)+(depth[i+w*close]>crease?.055:0)+
@@ -38,7 +47,7 @@ function relief(rgba,depth,w,h,scale){
 export function miniature(canvas,detailed=false){
   const w=canvas.width,h=canvas.height,ctx=canvas.getContext('2d');
   const pixels=ctx.createImageData(w,h),rgba=pixels.data,depth=new Float32Array(w*h);
-  return function paint(root,elevation,scale,baseline){
+  return function paint(root,elevation,scale,baseline,center=w*.5){
     depth.fill(-Infinity);
     rgba.fill(0);
     view.makeRotationX(elevation);
@@ -49,7 +58,7 @@ export function miniature(canvas,detailed=false){
       const finish=mesh.geometry.attributes.finish?.array;
       const m=transform.multiplyMatrices(view,mesh.matrixWorld).elements;
       const mirrored=transform.determinant()<0;
-      const x0=w*.5+m[12]*scale,y0=baseline-m[13]*scale;
+      const x0=center+m[12]*scale,y0=baseline-m[13]*scale;
       for(let i=0;i<xyz.length;i+=9){
         const a=xyz[i],b=xyz[i+1],c=xyz[i+2];
         const x=x0+scale*(m[0]*a+m[4]*b+m[8]*c),y=y0-scale*(m[1]*a+m[5]*b+m[9]*c);
@@ -108,29 +117,34 @@ export function canvasFigures(compact=false){
   return (ctx,spec,unit,p,scale,time,reduced)=>{
     const id=spec.model,team=unit.team,m=unit.motion;
     const moving=m.walk>.35&&!reduced,attacking=Number.isFinite(m.attack);
-    const step=attacking?Math.round(m.attack*12):reduced?0:Math.floor(time*(moving?14:6))%10;
+    const flyer=spec.role==='flying',camp=unit.rosterId==='plan';
+    // Bias the origin toward the back for long swings. Wings need extra
+    // vertical room during a dive. Undo both offsets when stamping the pose.
+    const density=flyer?14.5:17,origin=flyer?78:60,baseline=flyer?78:88;
+    const rate=flyer?wingRate[id]:2.58;
+    const frames=flyer?rate*5/Math.PI:moving?14:6;
+    const step=attacking?Math.round(m.attack*12):reduced?0:Math.floor(time*frames)%10;
     const key=id+team+(attacking?'a':moving?'w':'i')+step;
     let sprite=poses.get(key);
-    const flyer=spec.role==='flying',camp=unit.rosterId==='plan';
     if(!sprite){
       if(!models.has(id+team))models.set(id+team,createUnitModel(id,team,compact));
       const model=models.get(id+team),phase=step*Math.PI/5;
       Object.assign(model.userData,{stridePhase:phase,wheelAngle:phase,phase:0,walkBlend:moving?1:0});
       model.rotation.y=1.045;
-      animateUnit(model,{motion:{walk:moving?1:0,speed:0,delta:0,spawn:1,hit:0,death:0,attack:attacking?step/12:Infinity}},phase/(flyer?5.7:2.536));
+      animateUnit(model,{motion:{walk:moving?1:0,speed:0,delta:0,spawn:1,hit:0,death:0,attack:attacking?step/12:Infinity}},phase/rate);
       if(flyer)model.position.y-=3;
-      paint(model,.473,17,92);
+      paint(model,.473,density,baseline,origin);
       sprite=document.createElement('canvas');
       sprite.width=temp.width;sprite.height=temp.height;
       sprite.getContext('2d').drawImage(temp,0,0);
       if(poses.size>=limit)poses.delete(poses.keys().next().value);
       poses.set(key,sprite);
     }
-    const k=scale/17*(camp?(flyer?.52:.72):1);
+    const k=scale/density*(camp?(flyer?.52:.72):1);
     ctx.save();
     ctx.translate(p.x,p.y-(flyer&&!camp?scale*1.63:0));
     if(Math.sin(unit.heading??(team==='enemy'?-1:1))<0)ctx.scale(-1,1);
-    ctx.drawImage(sprite,-72*k,-92*k,144*k,120*k);
+    ctx.drawImage(sprite,-origin*k,-baseline*k,temp.width*k,temp.height*k);
     ctx.restore();
   };
 }

@@ -9,57 +9,61 @@ const {PI,cos,sin}=Math;
 function beasts(p,{cloth,trim},bear){
   const {horse:b,beast:h,tail}=p;
   b.length=h.length=tail.length=0;
-  const fur=bear?'#884224':'#113c48',ruff=bear?'#55271b':'#0e2032';
-  const muzzle=bear?'#d58b4c':'#428184';
+  const fur=bear?'#a55528':'#194754',ruff=bear?'#52271e':'#102136';
+  const muzzle=bear?'#df985b':'#4c9996';
   put(b,'sphere',fur,0,1.03,-.17,bear?1.55:1.09,bear?1.48:1.04,2.5);
   put(b,'armor',cloth,0,1.13,-.46,bear?1.62:1.15,bear?1.35:1.03,.93);
-  put(b,'sphere',ruff,0,bear?1.31:1.04,.47,bear?1.9:1.18,bear?1.8:1.08,1.54);
+  put(b,'sphere',ruff,0,bear?1.31:1.09,.47,bear?1.9:1.28,bear?1.8:1.18,1.54);
   if(bear){
     put(tail,'rock',fur,0,0,-.33,.5,.54,.5);
     put(b,'armor',bark,0,1.94,.45,1.78,.43,1.35);
     put(b,'rock',moss,0,2.09,.43,1.43,.4,1.27);
   }else{
     // The low, long cat carries its tuft in a high curl.
-    put(tail,'taper',fur,0,.15,-.61,.25,1.32,.26,-1.32);
-    put(tail,'taper',fur,0,.59,-1.21,.17,.76,.19,-.26);
-    put(tail,'leaf',muzzle,0,.99,-1.15,.65,.66,.23,.39,1.4);
+    put(tail,'taper',fur,0,.024,-.484,.28,1.068,.28,-1.521);
+    put(tail,'taper',fur,0,.264,-1.187,.231,.773,.237,-.849);
+    put(tail,'taper',fur,0,.759,-1.419,.207,.637,.222,.181);
+    put(tail,'leaf',muzzle,0,1.145,-1.208,.743,.85,.24,.727,1.389);
   }
-  const y=bear?.28:-.04;
-  put(h,'sphere',fur,0,y,.57,bear?1.48:1.22,bear?1.34:1.07,1.25);
-  put(h,'armor',dark,0,y-.16,1.02,.72,.42,.52);
-  put(h,'armor',muzzle,0,y+.008,1.05,.78,.36,.57);
-  put(h,'rock',dark,0,y+.067,1.334,.41,.26,.23);
-  if(bear)put(h,'armor',trim,0,y-.012,1.254,.783,.185,.138);
+  const y=bear?.266:.014;
+  put(h,'sphere',fur,0,y,.57,bear?1.6:1.34,bear?1.42:1.16,1.275);
+  put(h,'armor',dark,0,y-.214,1.019,.754,.467,.602);
+  put(h,'armor',muzzle,0,y-.018,1.066,.86,.362,.646);
+  put(h,'rock',dark,0,y+.039,1.38,.466,.278,.235);
+  if(bear)put(h,'armor',trim,0,y-.038,1.258,.842,.17,.138);
   for(const d of sides){
     const s=side(d);
-    put(h,'rock',ruff,d*.313,y+.341,1.024,bear?.707:.555,.198,.25,0,d*.308,d*.338);
+    put(h,'rock',ruff,d*.339,y+.369,1.028,bear?.774:.645,.196,.311,0,d*.308,d*.338);
     put(b,'sash',cloth,d*(bear?.813:.58),1.05,-.45,.79,.78,.08,0,d*PI/2);
     put(b,'leaf',trim,d*(bear?.863:.631),1.02,-.45,.58,.52,.04,0,d*PI/2);
     for(const f of ['F','B']){
       const thigh=p['hoof'+s+f][0],shin=p['hock'+s+f][0],paw=p['foot'+s+f][0];
       thigh.color=fur;
       shin.color=paw.color=ruff;
-      if(bear){
-        thigh.sx=.64;thigh.sz=.73;
-        shin.sx=.481;shin.sz=.55;
-        paw.sx=.59;paw.sz=.709;
-      }
+      thigh.sx=bear?.64:.444;thigh.sz=bear?.73:.518;
+      shin.sx=bear?.481:.297;shin.sz=bear?.55:.351;
+      paw.sx=bear?.62:.422;paw.sz=bear?.751:.585;
+      // Wide pads read as paws even when the legs are moving together.
+      paw.z=.049;
+      if(f==='F')put(p['foot'+s+f],'rock',bear?'#b77540':'#2c6971',0,.043,paw.sz*.45,paw.sx*.894,.205,.218);
     }
-    put(h,'rock',dark,d*.328,y+.163,1.063,.403,.266,.196,0,d*.38,d*.31);
-    put(h,'leaf','#ffb51b',d*.324,y+.169,1.158,.277,.255,.074,0,d*.38,-d*1.07);
-    put(h,'cone',ivory,d*.255,y-(bear?.193:.291),1.21,.18,bear?.33:.63,.16,PI);
+    put(h,'rock',dark,d*.351,y+.19,1.077,.492,.339,.226,0,d*.464,d*.25);
+    put(h,'leaf','#ffb51b',d*.35,y+.19,1.178,.313,.276,.084,0,d*.471,-d*1.199);
+    put(h,'rock',dark,d*.341,y+.194,1.221,.069,.147,.057,0,d*.451);
+    put(h,'cone',ivory,d*.256,y-(bear?.263:.327),1.286,.18,bear?.36:.635,.176,3.012);
     if(bear){
-      put(h,'sphere',fur,d*.53,.809,.38,.56,.54,.36);
-      put(h,'rock',ruff,d*.53,.838,.502,.334,.365,.173);
+      put(h,'sphere',fur,d*.575,.841,.38,.617,.592,.426);
+      put(h,'rock',ruff,d*.583,.867,.535,.374,.414,.191);
       put(h,'torus',trim,d*.424,.158,1.018,.299,.3,.55,0,d*.56);
       for(let j=0;j<3;j++){
-        put(b,'shield',j===1?moss:bark,d*.8,1.64-j*.06,.85-j*.52,.791,.96,.235,0,d*1.226,.28);
-        put(b,'rock',trim,d*.929,1.77-j*.06,.85-j*.52,.179,.161,.178);
+        put(b,'shield',j===1?moss:bark,d*(.807-.087*j),1.526+j*.069,.838-j*.491,.82,1.127,.228,-1.235,d*1.129,-d*.881);
+        put(b,'rock',trim,d*(.901-.07*j),1.642+j*.069,.922-j*.494,.179,.161,.178);
       }
-      put(b,'leaf',trim,d*.573,2.056,.696,.751,.859,.182,1.139,0,d*.517);
+      put(b,'leaf',trim,d*.528,2.025,.763,.765,1.092,.207,1.14,d*.356,d*.517);
+      put(h,'fang',ruff,d*.594,.105,.743,.625,.856,.276,.25,d*.598,-d*.373);
     }else{
-      put(h,'cone',ruff,d*.414,.455,.442,.391,.721,.35,-.48,0,-d*.49);
-      put(h,'cone',muzzle,d*.446,.504,.53,.173,.369,.165,-.49,0,-d*.49);
+      put(h,'cone',ruff,d*.44,.481,.469,.477,.859,.439,-.471,0,-d*.48);
+      put(h,'cone',muzzle,d*.469,.533,.592,.224,.484,.214,-.478,0,-d*.465);
       for(let j=0;j<3;j++)put(h,'fang',j===1?muzzle:fur,d*.524,.188-j*.159,.68-j*.083,.435,.596,.172,.64,d*.89,-d*.23);
       for(let j=0;j<2;j++)put(b,'fang',muzzle,d*.44,1.365,.686-j*.393,.405,.584,.155,.235,d*.81,d*.26);
     }
@@ -72,21 +76,22 @@ function oak(p,c){
   c.glow='#ffac33';
   put(b,'taper',bark,0,.453,0,1.44,1.53,1.19,PI);
   put(b,'armor',c.cloth,0,.26,0,1.46,.293,1.22);
-  put(h,'armor',bark,0,.22,.026,1.24,1.38,1.09);
-  put(h,'rock','#a96936',0,.055,.547,.24,.396,.265);
-  put(h,'rock',dark,0,-.118,.539,.49,.115,.152);
-  put(h,'rock',rust,0,.89,-.07,1.59,.754,1.33);
-  put(h,'rock','#ffb734',0,1.107,.081,.85,.393,.866);
+  put(h,'armor','#804226',0,.22,.026,1.285,1.404,1.09);
+  put(h,'rock','#b57847',0,.055,.632,.264,.342,.271);
+  put(h,'rock',dark,0,-.111,.663,.441,.106,.124);
+  put(h,'rock',rust,0,.89,-.07,1.62,.905,1.337);
+  put(h,'rock','#fb9522',-.124,1.132,.073,1.182,.548,1.054);
+  put(h,'fang','#8e502c',0,-.444,.512,.747,.872,.305);
   put(b,'leaf',c.glow,0,.215,.64,.512,.372,.145);
   for(const d of sides){
     put(h,'rock',dark,d*.23,.199,.492,.582,.364,.28,0,d*.28,d*.24);
-    put(h,'rock',c.glow,d*.234,.18,.585,.338,.134,.134,0,d*.26,d*.24);
+    put(h,'rock',c.glow,d*.236,.172,.591,.372,.166,.135,0,d*.26,d*.24);
     put(h,'rock','#a5683d',d*.302,.364,.497,.746,.29,.371,0,d*.23,d*.357);
-    put(h,'fang','#a3653c',d*.295,-.235,.452,.56,1.082,.32,0,d*.471,-d*.23);
+    put(h,'fang','#b4723e',d*.331,-.188,.512,.603,.841,.34,0,d*.471,-d*.382);
     put(h,'cone',bark,d*.76,.878,0,.281,1.21,.31,-.31,0,-d*.84);
-    put(h,'rock','#ea781d',d*.689,.848,-.068,1.03,.656,.944);
-    put(h,'leaf',lime,d*.963,1.083,.003,.516,.581,.176,0,0,-d*.854);
-    put(h,'cone',bark,d*.523,1.058,.14,.199,.707,.192,.176,0,d*.276);
+    put(h,'rock','#ea781d',d*.691,.96+d*.059,-.093,.971,.715,1.117);
+    put(h,'leaf','#ffb72b',d*.87,1.095+d*.051,.184,.652,.793,.189,0,0,-d*1.278);
+    put(h,'cone',bark,d*.747,.954,.379,.247,1.158,.231,-.168,0,-d*.511);
     const arm=p['arm'+side(d)],hand=p['hand'+side(d)];
     arm.length=0;
     put(arm,'armor',bark,0,-.114,0,.964,1.013,.965);
@@ -95,7 +100,9 @@ function oak(p,c){
     put(arm,'leaf','#355830',d*.359,.188,.219,.611,.877,.215,.597,0,-d*.629);
     put(arm,'leaf',c.trim,0,-.024,.484,.427,.478,.125);
     put(arm,'armor',c.cloth,0,-.306,0,.994,.212,.988);
-    for(const part of hand)part.color=part.kind==='rock'?bark:'#aa6738';
+    for(const part of hand)part.color=part.z>.27?'#aa6738':bark;
+    for(const part of p['boot'+side(d)])part.color=bark;
+    for(const part of p['shin'+side(d)])part.color=part.sy>.2?bark:moss;
     for(const part of p['elbow'+side(d)])part.color=bark;
     put(b,'fang','#af6d36',d*.509,.477,.424,.561,1.098,.268,0,d*.336,d*.29);
     put(b,'leaf',lime,d*.417,.752,.523,.527,.572,.112,0,0,d*.73);
@@ -106,57 +113,76 @@ function owl(p,c){
   const {body:b,head:h,tail}=p;
   // A short fanned tail and round, barred wings replace the gryphon's spines.
   b.length=tail.length=h.length=0;
-  const frost='#f7f2e7',silver='#8b869c',gold='#e7a348';
-  put(b,'sphere',frost,0,-.05,0,1.49,1.375,2.131);
+  const frost='#f6f1df',silver='#747788',gold='#d7913c';
+  put(b,'sphere','#e2dbc8',0,-.05,0,1.49,1.485,2.158);
   put(b,'armor',c.cloth,0,.323,-.23,1.424,.659,1.159);
-  put(h,'sphere',frost,0,.191,.222,1.81,1.721,1.426);
-  put(h,'cone','#352131',0,.039,1.137,.346,.566,.373,2.83);
+  put(h,'sphere',frost,0,.218,.209,1.996,1.847,1.592);
+  put(h,'cone',dark,0,.019,1.199,.421,.567,.421,2.826);
   for(let j=-2;j<=2;j++)put(tail,'leaf',j%2?silver:frost,j*.287,.029-.023*Math.abs(j),-.497,1.036,1.555,.116,-PI/2,0,j*.244);
   for(const d of sides){
-    put(h,'armor',silver,d*.351,.18,.748,.871,.18,.886,PI/2);
-    put(h,'sphere',frost,d*.351,.18,.814,.76,.78,.328);
-    put(h,'sphere',dark,d*.314,.208,.932,.511,.474,.21);
-    put(h,'rock','#98e236',d*.314,.206,1.021,.29,.278,.094);
-    put(h,'rock',dark,d*.313,.207,1.062,.117,.202,.055);
-    put(h,'rock',ivory,d*.323,.455,.87,1.011,.312,.458,0,d*.195,d*.429);
-    put(h,'leaf',gold,d*.334,.773,.591,.41,.66,.132,-.52,0,-d*.856);
-    put(b,'cone',gold,d*.302,-.676,.457,.221,.643,.29,2.632);
+    put(h,'armor',silver,d*.381,.229,.806,1.018,.211,1.092,PI/2);
+    put(h,'sphere',frost,d*.381,.223,.896,.922,.936,.355);
+    put(h,'sphere',dark,d*.352,.255,1.021,.626,.586,.287);
+    put(h,'rock','#a8ea4b',d*.352,.261,1.136,.363,.404,.123);
+    put(h,'rock',dark,d*.352,.262,1.196,.137,.274,.057);
+    put(h,'rock',ivory,d*.42,.512,1.004,1.136,.39,.412,0,d*.147,d*.386);
+    put(h,'leaf',gold,d*.407,.853,.688,.487,.692,.171,-.547,0,-d*.89);
+    put(b,'cone',gold,d*.302,-.657,.527,.238,.534,.284,2.492);
     const wing=p['wing'+side(d)],fan=p['fan'+side(d)];
-    for(const [i,part] of wing.entries())part.color=i===6?c.cloth:i===7?gold:i===9?silver:frost;
-    for(const [i,part] of fan.entries()){
-      part.color=i<5?(i%2?silver:frost):i===6?gold:ivory;
-      if(i<5){part.sx=1.637-.055*(i-2)**2;part.sy=2.055;}
+    wing.length=fan.length=0;
+    // Broad cream feathers over slate tips, with a single amber band.
+    // The outboard fan folds on the last inch of the inboard feathers.
+    for(let j=0;j<5;j++){
+      const primary=1.867-.072*(j-2)**2;
+      put(wing,'pinion',j===0?c.cloth:frost,0,.051-j*.044,.338-j*.227,1.71,1.87,.145,PI/2,0,-.048*j);
+      put(fan,'pinion',j%2?silver:'#d6cdc0',-.123,.065-j*.059,.317-j*.161,primary,2.298,.143,PI/2,0,-.244*j);
+      put(fan,'pinion',j===1||j===3?gold:frost,-.115,.161-j*.038,.346-j*.153,primary*.746,1.935,.149,PI/2,0,-.224*j);
     }
+    put(wing,'pinion',gold,.039,.123,.203,1.61,1.663,.098,PI/2);
+    put(wing,'pinion',ivory,.051,.169,.147,1.092,1.134,.117,PI/2);
+    put(wing,'pinion',silver,0,.103,-.187,1.311,1.271,.131,PI/2,0,-.139);
   }
 }
 
 function hurler(p,c){
   c.glow='#ff8714';
   p.ammo.length=0;
-  put(p.ammo,'sphere',c.glow,0,.331,0,1.263,1.4,1.263);
-  put(p.weapon,'armor',bark,0,.435,-1.486,1.591,.3,1.57);
-  for(let i=0;i<7;i++){
-    const a=i*PI*2/7;
-    put(p.ammo,'leaf',i%2?rust:'#ab431a',.63*sin(a),.275,.63*cos(a),1.143,1.197,.14,.24,a);
-    put(p.weapon,'cone',c.trim,.748*sin(a),.8,.748*cos(a)-1.481,.209,.948,.202,-.446*cos(a),0,.446*sin(a));
+  put(p.ammo,'sphere',c.glow,0,.342,0,1.385,1.501,1.385);
+  put(p.weapon,'armor',bark,0,.435,-1.486,1.536,.387,1.57);
+  for(let i=0;i<6;i++){
+    const a=i*PI/3;
+    put(p.ammo,'leaf',i%2?rust:'#92341b',.602*sin(a),.334,.602*cos(a),1.076,1.327,.185,-.157*cos(a),a,.157*sin(a));
+    put(p.weapon,'cone',c.trim,.715*sin(a),.819,.715*cos(a)-1.481,.222,.936,.233,-.309*cos(a),0,.309*sin(a));
   }
+  for(const d of sides)put(p.body,'taper',bark,d*.397,.839,-.632,.279,1.666,.31,.912);
   for(const part of p.body){
-    if(part.kind==='leaf')part.color=part.color===c.trim?lime:moss;
+    if(part.kind==='leaf'&&Math.abs(part.x)>.8&&part.y>.8){
+      part.color=part.color===c.trim?lime:moss;
+      part.sy=.902-.242*part.z;
+      part.rx=-.618+.531*part.z;
+    }
     if(part.color==='#894329')part.color='#5e2a1a';
+  }
+  for(const d of sides)for(const axle of ['F','B']){
+    const wheel=p['wheel'+side(d)+axle];
+    for(const part of wheel){
+      if(part.kind==='box')part.color='#926138';
+      if(part.color==='#392b39')part.color='#512f24';
+    }
   }
 }
 
 // A common face leaves the silhouette free for headdresses and hair.
-function face(h,skin,brow,eyes){
+function face(h,skin,brow,eyes,tilt=.214){
   h.length=0;
-  put(h,'sphere',skin,0,.222,.059,.912,.92,.896);
-  put(h,'rock',skin,0,.154,.498,.149,.146,.141);
-  put(h,'rock','#712e27',0,.018,.441,.207,.067,.047);
+  put(h,'sphere',skin,0,.211,.088,1.049,1.025,.978);
+  put(h,'rock',skin,0,.108,.561,.163,.169,.153);
+  put(h,'rock','#722733',0,-.027,.518,.233,.067,.063);
   for(const d of sides){
-    put(h,'rock',dark,d*.19,.257,.467,.282,.217,.145,0,d*.203,d*.2);
-    put(h,'rock',eyes,d*.188,.246,.524,.201,.137,.079,0,d*.195,d*.201);
-    put(h,'box',dark,d*.174,.257,.565,.072,.096,.031);
-    put(h,'box',brow,d*.192,.37,.501,.344,.079,.091,0,d*.197,d*.264);
+    put(h,'rock',dark,d*.219,.205,.531,.31,.218,.148,0,d*.247,d*tilt);
+    put(h,'rock',eyes,d*.212,.194,.591,.263,.171,.083,0,d*.252,d*tilt);
+    put(h,'box',dark,d*.195,.209,.626,.079,.104,.037);
+    put(h,'rock',brow,d*.214,.321,.55,.423,.104,.114,0,d*.281,d*tilt);
   }
 }
 
@@ -165,69 +191,71 @@ function mantle(p,c,color,tip){
     const arm=p['arm'+side(d)];
     arm.length=1;
     put(arm,'armor',c.cloth,0,0,0,.678,.47,.656,0,0,-d*.29);
-    for(let j=-1;j<=1;j++)put(arm,'leaf',j===0?tip:color,d*.123,.206-.077*Math.abs(j),j*.19,.675,.953,.12,0,0,-d*(1.09-.255*j));
+    for(let j=-1;j<=1;j++)put(arm,'leaf',j===0?tip:color,d*.161,.201-.064*Math.abs(j),j*.192,.672,.983,.138,0,d*.249,-d*(1.08-.32*j));
   }
 }
 
 function dryad(p,c){
   const h=p.head;
-  face(h,c.skin,pine,lime);
+  face(h,'#df8959',pine,lime,.144);
   mantle(p,c,moss,lime);
   put(h,'sphere',moss,0,.454,-.173,1.195,.863,1.123);
   for(const d of sides){
     put(h,'cone',c.skin,d*.579,.251,.041,.274,.961,.279,-.453,0,-d*1.186);
-    put(h,'leaf',lime,d*.252,.612,.321,.935,.783,.193,0,d*.45,-d*.855);
-    put(h,'fang',moss,d*.437,.102,.304,.49,1.177,.276,0,d*.47,-d*.244);
-    put(h,'cone',bark,d*.509,.733,-.083,.164,.803,.182,0,0,-d*.665);
-    for(let i=0;i<3;i++)put(h,'leaf',i===1?lime:pine,d*(.32+.116*i),.062,-.642+.143*i,.791,1.892-.238*i,.25,.708,0,d*.236);
-    put(h,'leaf','#cae052',d*.376,.737,-.31,.573,1.246,.221,.881,0,-d*.571);
+    put(h,'leaf',lime,d*.274,.596,.372,1.121,.801,.237,0,d*.424,-d*1.187);
+    put(h,'fang',moss,d*.474,.096,.321,.482,1.152,.286,0,d*.47,-d*.275);
+    put(h,'cone','#a86734',d*.543,.701,-.041,.183,.963,.182,-.36,0,-d*.614);
+    for(let i=0;i<3;i++)put(h,'leaf',i===1?lime:pine,d*(.28+.121*i),.038,-.517+.122*i,.751,1.764-.222*i,.246,.631,0,d*.292);
+    put(h,'leaf','#c8de51',d*.334,.616,-.238,.849,1.357,.242,.976,0,-d*.683);
     put(p.body,'leaf',moss,d*.378,-.09,.273,.871,1.039,.109,-.358,d*.67,d*.56);
   }
-  p.dart[1].color='#ffcf56';
-  put(p.dart,'leaf',lime,0,1.507,.06,.64,.77,.164,0,.212,-.723);
+  // The flared thorn points away from the jaw in the resting hand.
+  Object.assign(p.dart[1],{color:'#ffcf56',sx:.336,sy:.877});
+  put(p.dart,'leaf',lime,.149,1.562,.011,.522,.738,.167,0,.143,-.741);
 }
 
 function druid(p,c){
   const h=p.head;
-  face(h,c.skin,ivory,lime);
+  face(h,c.skin,ivory,lime,.351);
   mantle(p,c,pine,moss);
   for(const a of [p.body,p.cape])for(const part of a)if(part.color===c.fabric)part.color=pine;
   // Hood and curled crook, with a hanging lime-green seed.
-  put(h,'sphere',pine,0,.385,-.172,1.398,1.386,1.192);
-  put(h,'taper',pine,0,.797,-.417,1.04,.964,.955,-.876);
-  put(h,'cone',moss,0,.88,-1.034,.689,.914,.586,-1.939);
-  put(h,'leaf',lime,0,.811,.363,.486,.556,.138,-.403);
+  put(h,'sphere',pine,0,.385,-.154,1.496,1.469,1.211);
+  put(h,'taper',pine,0,.724,-.391,1.172,1.113,1.134,-1.026);
+  put(h,'cone','#387747',0,.779,-.971,.782,1.186,.742,-2.196);
+  put(h,'leaf',lime,0,.804,.398,.618,.524,.16,-.328);
   for(const d of sides){
-    put(h,'box',pine,d*.486,.284,.156,.284,1.23,.547,0,0,d*.243);
-    put(h,'box',c.trim,d*.31,.63,.407,.811,.116,.266,.322,0,-d*.39);
-    put(h,'cone','#dbcec3',d*.242,-.28,.508,.51,1.172,.397,-.282,0,PI+d*.153);
-    put(h,'rock',ivory,d*.203,.062,.583,.557,.207,.32,0,0,-d*.36);
+    put(h,'taper',pine,d*.525,.177,.198,.442,1.182,.751,0,0,d*.196);
+    put(h,'box',c.trim,d*.305,.598,.473,.751,.106,.256,.319,0,-d*.404);
+    put(h,'cone','#d7bf9d',d*.221,-.297,.481,.623,1.246,.461,-.182,0,PI+d*.132);
+    put(h,'rock',ivory,d*.201,.037,.641,.621,.221,.336,0,0,-d*.372);
   }
-  put(h,'cone',ivory,0,-.44,.634,.499,1.388,.39,-.294,0,PI);
+  put(h,'cone',ivory,0,-.477,.634,.594,1.406,.447,-.247,0,PI);
   put(h,'cylinder',c.trim,0,-.768,.74,.283,.155,.31,-.271);
   p.handR.length=5;
   put(p.handR,'torus',bark,0,1.746,0,.921,1.024,1.192);
   put(p.handR,'leaf',c.glow,0,1.775,0,.795,.648,.199);
-  put(p.handR,'leaf',lime,.454,2.053,0,.727,.824,.256,0,0,-.873);
+  put(p.handR,'leaf',lime,.449,2.006,0,.704,.817,.213,0,0,-.707);
 }
 
 function sylva(p,c){
   const h=p.head;
   c.glow='#ffb228';
-  face(h,c.skin,bark,c.glow);
+  face(h,'#ed9562','#70261c',c.glow,.217);
   mantle(p,c,c.trim,'#ffd862');
   put(h,'sphere',rust,0,.357,-.235,1.19,1.042,.97);
-  put(h,'torus',c.glow,0,.543,-.681,1.684,1.684,1.238);
-  put(h,'leaf',c.trim,0,.628,.428,.617,.616,.193);
+  put(h,'torus',c.glow,0,.555,-.573,1.727,1.727,1.225,-.288);
+  put(h,'leaf',c.trim,0,.646,.498,.686,.642,.204);
   for(const d of sides){
     put(h,'cone',c.skin,d*.591,.237,.013,.21,.757,.233,-.287,0,-d*1.15);
-    put(h,'leaf',rust,d*.287,.577,.23,.773,.808,.35,0,d*.623,-d*.855);
-    put(h,'cone',rust,d*.491,-.096,-.515,.727,1.953,.776,.562,0,PI+d*.399);
-    put(h,'fang','#e26229',d*.445,.021,.248,.538,1.024,.21,0,d*.317,-d*.217);
+    put(h,'leaf','#e16631',d*.277,.581,.341,.81,.791,.35,0,d*.451,-d*1.123);
+    put(h,'taper','#9b3621',d*.347,-.013,-.454,.782,1.496,.778,.562,0,PI+d*.28);
+    put(h,'fang','#e26229',d*.473,.005,.282,.507,.995,.212,0,d*.288,-d*.216);
+    put(h,'fang',rust,d*.596,-.228,-.516,.819,1.567,.428,.723,0,-d*.445);
     put(h,'taper',c.trim,d*.854,.709,-.07,.191,1.267,.189,0,0,-d*1.216);
-    put(h,'cone','#ffd556',d*1.434,1.039,-.125,.163,.773,.172,0,0,-d*.446);
+    put(h,'cone','#ffd556',d*1.438,1.103,-.084,.194,.784,.183,0,0,-d*.447);
     put(h,'cone',c.trim,d*.906,1.097,-.068,.137,.839,.127,0,0,d*.479);
-    put(h,'leaf',rust,d*1.179,.679,.033,.474,.527,.112,0,0,d*.45);
+    put(h,'leaf',rust,d*1.179,.714,.011,.57,.618,.137,0,0,d*.49);
     put(p.body,'sash',rust,d*.419,-.264,.216,.422,1.288,.147,-.093,d*.58,d*.284);
   }
   // A solar bloom in place of the healer's crook.
@@ -238,51 +266,64 @@ function sylva(p,c){
   }
   put(p.handR,'rock',c.glow,0,1.721,0,.666,.672,.61);
   p.handL.length=1;
-  put(p.handL,'rock',c.glow,0,.368,0,.434,.466,.433);
+  put(p.handL,'rock',c.glow,0,.305,.047,.415,.449,.431);
 }
 
 function moth(p,c){
   const h=p.head,b=p.body,plum='#492043',lilac='#d797fc',rose='#a947ac';
-  face(h,'#c897de',plum,'#ffa622');
+  face(h,'#d9a0ea',plum,'#ffb627',.297);
   mantle(p,c,plum,rose);
-  put(h,'sphere',plum,0,.385,-.144,1.101,.961,.981);
+  put(h,'sphere',plum,0,.379,-.163,1.218,1.111,1.064);
   for(let i=b.length-1;i>=0;i--){
     // Remove the old diamond-shaped wings, including their luminous tips.
-    if(b[i].kind==='rock'&&b[i].sx===.87)b.splice(i,1);
-    else if(b[i].kind==='cone')b[i].color=lilac;
+    if((b[i].kind==='rock'&&b[i].sx===.87)||b[i].kind==='cone')b.splice(i,1);
   }
   for(const d of sides){
-    put(h,'leaf',lilac,d*.492,.102,.135,.692,1.129,.356,.561,0,-d*.219);
+    const hand=p['hand'+side(d)];
+    hand.length=1;
+    put(hand,'leaf',c.trim,0,.024,.126,.545,.594,.216,.866);
+    put(hand,'rock',c.glow,0,.211,.224,.248,.326,.239);
+    put(h,'leaf',lilac,d*.483,.127,.163,.896,1.31,.329,.63,0,-d*.339);
     put(h,'cone','#ce8adb',d*.568,.254,.117,.229,1.024,.176,-.127,0,-d*1.194);
-    put(h,'leaf',rose,d*.49,.742,.163,.476,.971,.135,0,0,-d*1.069);
-    put(h,'box',c.trim,d*.426,.711,.228,.054,.941,.036,0,0,-d*1.069);
-    // Wing eyespots are paired so they can be read from behind too.
-    put(b,'leaf',plum,d*.99,.894,-.596,1.92,2.012,.209,-.27,0,-d*.744);
-    put(b,'leaf',lilac,d*.912,.171,-.581,1.639,1.72,.173,.264,0,-d*1.978);
-    put(b,'leaf',rose,d*.979,.882,-.592,1.568,1.832,.26,-.27,0,-d*.744);
-    put(b,'rock',c.trim,d*1.183,1.098,-.652,.578,.595,.413);
-    put(b,'rock',plum,d*1.183,1.098,-.652,.353,.389,.507);
-    put(b,'leaf',rose,d*1.049,.145,-.576,.956,.971,.237,.264,0,-d*1.978);
+    put(h,'leaf',rose,d*.49,.721,.214,.464,.963,.158,0,0,-d*1.088);
+    put(h,'box',c.trim,d*.432,.688,.303,.049,.929,.036,0,0,-d*1.088);
+    // Sweep the upper pair back so the eye markings show in profile. The
+    // pale hindwings trail lower, clear of the hands during casting.
+    put(b,'leaf',plum,d*.972,.889,-.785,1.991,2.002,.178,-.105,d*.477,-d*.744);
+    put(b,'leaf',rose,d*.972,.889,-.785,1.649,1.746,.219,-.105,d*.477,-d*.744);
+    put(b,'rock',c.trim,d*1.187,1.097,-.924,.709,.736,.371,-.105,d*.477);
+    put(b,'rock',plum,d*1.187,1.097,-.924,.431,.515,.446,-.105,d*.477);
+    put(b,'leaf',lilac,d*.921,.004,-.615,1.636,1.828,.183,.194,d*.314,-d*2.25);
+    put(b,'leaf',rose,d*.935,-.019,-.624,1.191,1.221,.239,.194,d*.314,-d*2.25);
   }
 }
 
 function spore(p,c){
-  const h=p.head;
-  face(h,'#efb874',bark,'#ffdf5b');
-  put(h,'armor','#f19328',0,.542,-.034,2.332,.372,2.147);
-  put(h,'sphere','#dc321e',0,.742,-.034,2.427,1.119,2.296);
-  put(h,'rock',ivory,0,1.269,.036,.52,.168,.436);
-  for(let j=0;j<7;j++){
-    const a=j*PI*2/7;
-    put(h,'rock',ivory,.884*sin(a),1.052,.813*cos(a),.312,.193,.338,.581,a);
+  const {head:h,body:b}=p;
+  // A squat, leafy stalk replaces the rib cage of the shared crouching rig.
+  b.length=0;
+  put(b,'taper',pine,0,.426,0,1.161,1.327,1.001);
+  put(b,'armor',c.cloth,0,.421,0,1.169,.411,1.023);
+  put(b,'armor',moss,0,.866,0,1.313,.472,1.168);
+  face(h,'#f7c580',bark,'#ffdf5b',.331);
+  put(h,'armor','#ffb03f',0,.555,-.134,2.356,.392,2.211,-.176);
+  put(h,'sphere','#c12817',0,.712,-.122,2.454,1.029,2.367,-.176);
+  put(h,'sphere','#f3431d',0,.876,-.224,2.064,1.042,1.934,-.15);
+  put(h,'rock',ivory,.043,1.376,-.298,.593,.174,.481);
+  for(let j=0;j<6;j++){
+    const a=j*PI/3;
+    put(h,'rock',ivory,.821*sin(a),1.113+.109*cos(a),.824*cos(a)-.177,.391,.22,.394,.54*cos(a),0,-.54*sin(a));
   }
   for(const d of sides){
-    put(h,'box',rust,d*.261,.12,.432,.192,.075,.064,0,d*.54,d*.346);
-    put(h,'leaf',moss,d*.509,.038,-.082,.777,1.005,.278,0,d*.592,d*.198);
-    put(p.body,'leaf',lime,d*.372,.692,.413,.628,.84,.147,0,d*.408,d*1.046);
-    put(p.body,'rock',rust,d*.163,.703,.552,.271,.283,.22);
-    put(p['arm'+side(d)],'armor',c.cloth,0,.096,0,.63,.348,.711);
+    put(h,'box',rust,d*.307,.072,.497,.175,.063,.074,0,d*.547,d*.39);
+    put(h,'leaf',moss,d*.519,.071,-.043,.831,1.009,.281,0,d*.579,d*.179);
+    put(b,'leaf',lime,d*.363,.672,.49,.723,.83,.19,0,d*.408,d*1.033);
+    put(b,'rock',rust,d*.119,.693,.579,.257,.276,.227);
+    const arm=p['arm'+side(d)];
+    arm.length=1;
+    put(arm,'armor',c.cloth,0,.02,0,.646,.479,.699);
     p['elbow'+side(d)][0].color=c.cloth;
+    p['hand'+side(d)][0].color='#dea462';
   }
 }
 

@@ -79,7 +79,13 @@ export function bake(parts, finish) {
       if(surface){
         // Darken the underside of each painted piece and pick out its bevel.
         const height=Math.min(.5,Math.max(-.5,(v.y-p.y)/Math.max(.01,p.sy)));
-        const value=surface.light ? 1 : .87+.52*height+.15*n.y;
+        let value=surface.light ? 1 : .87+.52*height+.15*n.y;
+        if(surface.fabric){
+          // Paint a deeper hem into the cloth once. The local height also
+          // follows the long points of the mantles below the piece origin.
+          const fall=(v.y-p.y)/Math.max(.01,p.sy);
+          value=Math.max(.33,1.06+.576*fall+.106*n.y);
+        }
         colors.setXYZ(vertex,c.r*value,c.g*value,c.b*(.15+.85*value));
         surfaces.setXY(vertex,surface.metal,surface.light);
       }else colors.setXYZ(vertex,c.r,c.g,c.b);

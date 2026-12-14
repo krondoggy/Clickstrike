@@ -52,20 +52,25 @@ function mount(l,t,gait,walk,idle,w,k,down,wolf,length) {
   }
 }
 
-function flyer(l,id,t,gait,walk,w,k,down,phase){
-  const eagle=id==='gryphon',ice=id==='frostwyrm';
+// Radians per second. The canvas sprite cache samples the same full beat.
+export const wingRate={gryphon:5.28,owl:4.27,roc:5.97,seraph:3.57,wyvern:6.73,frostwyrm:4.55};
+function flyer(l,id,t,walk,w,k,down,phase){
+  const eagle=id==='gryphon',ice=id==='frostwyrm',angel=id==='seraph',owl=id==='owl';
   // A quicker power stroke, a folding recovery and a trailing wing tip.
-  const cycle=t*(eagle?5.28:ice?4.55:6.733)+phase;
-  const beat=cycle-.26*sin(cycle);
+  const cycle=t*wingRate[id]+phase;
+  const beat=cycle-(owl?.43:angel?.12:.26)*sin(cycle);
   const flap=sin(beat);
-  l.body.rotation.set(.121*walk-w*.291+k*(eagle?.503:.316)+.055*sin(cycle-.7),.044*sin(cycle*.5),.034*flap);
+  const stroke=angel?.36:owl?.428:id==='roc'?.603:.535;
+  const dive=angel?.146:eagle?.503:.316;
+  l.body.rotation.set(.121*walk-w*.291+k*dive+.055*sin(cycle-.7),.044*sin(cycle*.5),.034*flap);
   l.body.position.z+=k*.371-w*.155;
   l.head.rotation.x=-.114*walk-w*.321+k*.293-.074*sin(cycle-1.1);
+  if(owl)l.head.rotation.y=.273*sin(cycle)*(1-w-k);
   l.head.position.z+=k*(ice?.463:.29);
   l.tail.rotation.set(-.093+.238*sin(beat-.871),.285*sin(t*2.67+phase),0);
   for(const d of sides){
     const s=side(d);
-    l['wing'+s].rotation.set(.085*cos(beat),d*(.104+walk*.118+.09*cos(beat)),d*(.159+.535*flap+w*.439-k*.279+down*.661));
+    l['wing'+s].rotation.set(.085*cos(beat),d*(.104+walk*.118+.09*cos(beat)),d*((angel?.33:.159)+stroke*flap+w*.439-k*.279+down*.661));
     l['fan'+s].rotation.set(.151*sin(beat-.67),.217+.182*cos(beat-.49),.492*sin(beat-1.238)-.234+down*.77);
   }
   return 3.786-.197*cos(cycle-.49)+.22*w-.471*k;
@@ -129,6 +134,54 @@ function gesture(l,id,at) {
   }
 }
 
+// Carry equipment at rest, then blend into the common contact poses. The
+// body leads with the shield while the head stays trained down the lane.
+function readyPose(data,amount,breath){
+  const {limbs:l,rig,model,caster,type}=data;
+  if(rig==='archer'){
+    const bow=model==='archer';
+    l.body.rotation.y+=(bow?.24:.12)*amount;
+    l.armL.rotation.x-=(bow?.26:.54)*amount;
+    l.handL.rotation.x+=(bow?.38:.54)*amount;
+    l.handL.rotation.z+=(bow?.44:.1)*amount;
+    l.elbowR.rotation.x-=.36*amount;
+  }else if(caster){
+    // Spellcasters read from the off hand or cradle their magic.
+    if(type==='ghost'){
+      l.armL.rotation.z-=.34*amount;
+      l.armR.rotation.z+=.23*amount;
+      l.body.rotation.y+=.126*amount;
+    }else{
+      const book=rig==='priest';
+      l.elbowL.rotation.x-=(book?.43:.19)*amount+.083*breath;
+      l.handL.rotation.x+=(book?.38:.17)*amount;
+      l.armL.rotation.y+=(book?.28:.1)*amount;
+      l.body.rotation.y-=.115*amount;
+    }
+  }else if(rig==='footman'||rig==='skeleton'||rig==='spearman'||rig==='paladin'){
+    const guard=rig==='footman',pike=rig==='spearman';
+    l.body.rotation.y+=(guard?.235:.125)*amount;
+    l.armL.rotation.x-=(guard?.355:.223)*amount;
+    l.handL.rotation.x+=(guard?.337:.21)*amount;
+    l.handL.rotation.y-=(guard?.52:.32)*amount;
+    l.handR.rotation.z-=(pike?.19:.22)*amount;
+    l.handR.rotation.x+=(guard?.225:pike?-.168:-.088)*amount;
+  }else if(type==='mounted'){
+    l.armR.rotation.z+=.153*amount;
+    l.handR.rotation.z-=.32*amount;
+    l.handL.rotation.y-=.325*amount;
+  }else if(model==='monk'){
+    l.body.rotation.y+=.255*amount;
+    l.elbowR.rotation.x-=.84*amount;
+    l.armR.rotation.y-=.35*amount;
+    l.elbowL.rotation.x-=.412*amount;
+  }else if(rig==='ironmaw'||rig==='tauren'||rig==='abomination'){
+    l.armR.rotation.z+=.17*amount;
+    l.armL.rotation.z-=.17*amount;
+    l.body.rotation.y+=.11*amount;
+  }
+}
+
 function fighter(data,u,t,gait,walk,idle,pose,hit,down,length,turn) {
   const {limbs:l,type,rig:id,heavy,caster}=data;
   const {windup:w,strike:k,strength:a,drive,follow}=pose;
@@ -160,7 +213,10 @@ function fighter(data,u,t,gait,walk,idle,pose,hit,down,length,turn) {
       -.024*breath+(mounted?-.83*l.horse.rotation.x:.033*sin(2*gait-.58)*walk),
     stride*.137+(w*.314-drive*.269),sway+recoil*.365-.136*turn);
   if(l.plume)l.plume.rotation.x=idle*.095+sin(gait*2-.98)*.161*walk-w*.217+k*.346+follow*.187;
-  if(l.cape){
+  if(data.model==='engineer'){
+    // The boiler is strapped to the back, not a trailing cloak.
+    l.cape.rotation.x=.05;
+  }else if(l.cape){
     l.cape.rotation.set(.235+walk*(.37+.094*sin(gait*2-1.42))+.076*sin(3.89*t+data.phase)+.18*k+.27*follow-sway,
       -.174*walk*cos(gait-.84)-.24*turn,.08*sin(t*2.52+data.phase));
   }
@@ -234,6 +290,7 @@ function fighter(data,u,t,gait,walk,idle,pose,hit,down,length,turn) {
     if(slash&&u.attacks%3===2&&w>0)l.body.rotation.z-=.251*w;
     if(smash)l.body.position.y+=.178*w-.087*k;
   }
+  readyPose(data,(1-a)*(1-down)*(1-walk*.48),breath);
   // Counter the shoulders after each attack style has set its final yaw.
   l.head.rotation.set(-.063-breath*.052-(ghoul?.481:heavy?.164:0)+.18*hit+.52*down+stun-.037*walk*sin(gait*2-.45),
     -.65*l.body.rotation.y+.092*sin(t*1.62+data.phase)*(1-a)+.31*turn,-.56*sway);
@@ -273,7 +330,7 @@ export function animateUnit(root,unit,time,reduced=false) {
   }
   let y=0;
   if(type==='flying'){
-    y=flyer(l,id,t,gait,walk,w,k,down,phase);
+    y=flyer(l,data.model,t,walk,w,k,down,phase);
     l.body.rotation.z-=.38*turn;
     l.head.rotation.y+=.27*turn;
   }

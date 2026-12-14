@@ -30,11 +30,12 @@ export function figureMaterial(){
   return material;
 }
 
-export function finishFor({plate,trim,glow}){
-  const metals=new Set([trim,iron,brass,'#a8bed0','#df9d43','#ffcc57']);
+export function finishFor({plate,trim,glow,cloth}){
+  const metals=new Set([trim,iron,brass,'#a8bed0','#df9d43','#ffcc57','#c1d5e0','#566780']);
   return ({kind,color})=>({
     metal:metals.has(color)||kind==='blade'||kind==='axe'?1:color===plate?.58:0,
     light:color===glow?.82:0,
+    fabric:color===cloth||kind==='mantle'||kind==='sash',
   });
 }
 
@@ -87,7 +88,7 @@ function regalia(id,p,c,spec){
   }
   if(p.cape){
     const [base,lining]=p.cape;
-    base.color=trim;
+    base.color=plate;
     lining.color=cloth;
     p.cape.length=2;
     put(p.cape,'mantle',fabric,0,-.031,-.115,base.sx*.48,base.sy*.81,.036);

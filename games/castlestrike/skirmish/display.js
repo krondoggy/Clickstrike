@@ -36,7 +36,7 @@ export function createDisplay(dialog,canvas,buttons,listen){
     }
     if(flying)figure.position.y-=2.64;
     // Leave room for the whole cast, including a raised staff or wingtip.
-    const pitch=flying&&card.id!=='seraph'?.458:siege||type==='spider'?.354:.205;
+    const pitch=flying&&card.id!=='seraph'?.394:siege||type==='spider'?.354:.205;
     const {caster,rig:model,heavy}=figure.userData;
     const tall=action==='attack'||special;
     const framing=flying?(tall?8:7.38):riding?(tall?5.98:5.38):
@@ -114,11 +114,12 @@ export function createDisplay(dialog,canvas,buttons,listen){
     playCue=dialog.open&&action==='special'&&!reduce.matches;
     card=d;figure=createUnitModel(d.model,team);equip(figure,focus||{});
     clock=0;scale=null;
-    figure.userData.phase=.4;
     // Show the bow arm, the wingspan or the rider's profile on first sight.
     const {type,rig}=figure.userData;
+    const spread=type==='flying'&&d.id!=='seraph';
+    figure.userData.phase=spread?1.94:.4;
     angle=type==='mounted'||type==='beast'||type==='siege'?.839:
-      rig==='archer'?-.595:type==='flying'&&d.id!=='seraph'?.696:
+      rig==='archer'?-.595:spread?.52:
       d.id==='reaper'?.56:figure.userData.caster?.32:.468;
     canvas.parentElement.dataset.type=figure.userData.type;
     if(reduce.matches)action='idle';
