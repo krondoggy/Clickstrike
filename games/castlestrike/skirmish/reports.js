@@ -2,7 +2,7 @@ import { CARDS, ARMIES } from './armies.js';
 import { NAMES, COLORS, earnings, keepName } from './lineup.js';
 import { impact, armyInfo } from './ledger.js';
 import { PATHS, benefits, veteran, veteranStats, cooldownOf } from './veterans.js';
-import { SPECIALS } from './specials.js';
+import { SPECIALS, LESSONS } from './specials.js';
 import { ranges } from './ranges.js';
 import { portrait,frame } from './cards.js';
 
@@ -14,13 +14,16 @@ const reduced=(t,k)=>t.reduce((sum,r)=>sum+r[k],0);
 
 export function serviceSheet(focus){
   const {id,stats:p,record:r,rank,branch,live}=focus,d=CARDS[id],path=veteran(id,branch);
+  const sequence=focus.tier==null?'':'<section class="cast-record"><h3>Abilities used</h3>'+
+    [SPECIALS[id],...LESSONS[id].slice(0,focus.tier)].map((move,i)=>
+      '<div><span>'+['Base','I','II','III'][i]+'</span><b>'+move.name+'</b><span>'+fmt(r?.casts?.[i]||0)+'</span></div>').join('')+'</section>';
   const legend=ranges(id,p.range).map(r=>'<span style="--ring:'+r.color+'">'+r.name+' · '+r.radius+'m</span>').join('');
   return '<header>'+face(id)+'<div><small>'+d.job+' · Rank '+rank+'</small><h2 id="service-name">'+(path?.name||d.name)+'</h2>'+
     '<p>'+(live?'This fighter · '+NAMES[focus.commander]:'Recruit history · '+(r?.marches||0)+(r?.marches===1?' march':' marches'))+'</p></div></header>'+
     '<div class="ring-key">'+legend+'</div>'+
     '<div class="honor-stats">'+tally('Kills',r?.kills||0)+tally('Damage dealt',r?.damage||0)+tally('Healing',r?.healing||0)+
       tally('Damage taken',r?.taken||0)+tally('Shield blocked',r?.blocked||0)+tally('Absorbed',r?r.taken+r.blocked:0)+'</div>'+
-    (path?'<p class="path-note">'+benefits(path).join(' · ')+'</p>':'')+
+    sequence+(path?'<p class="path-note">'+benefits(path).join(' · ')+'</p>':'')+
     '<p>'+(live?'Only this deployment counts here. Select the recruit in camp to see all its marches.':
       'The record follows this recruit when moved or promoted. Absorbed damage includes health lost and shield hits.')+'</p>';
 }
@@ -89,7 +92,9 @@ export function scoreboard(s,final){
         cell('Army',a?fmt(a.value)+'g':'-')+cell('Income',a?'+'+a.income+'g'+(s.muster.frontier?'<br>+'+a.lumber+'L':''):'-')+cell('Upgrades',upgrades)+
         (final?cell('Dmg / 100g',r.spent?fmt(100*r.damage/r.spent):'—'):'')+'</div>';
     }).join('');
-    return '<section class="host"><h3>'+name+' castle <small>'+fmt(reduced(side,'damage'))+' damage · '+reduced(side,'kills')+(reduced(side,'kills')===1?' kill':' kills')+'</small></h3>'+members+'</section>';
+    const casts=side.reduce((sum,r)=>sum+(r.casts?.slice(1).reduce((n,v)=>n+v,0)||0),0);
+    return '<section class="host"><h3>'+name+' castle <small>'+fmt(reduced(side,'damage'))+' damage · '+reduced(side,'kills')+(reduced(side,'kills')===1?' kill':' kills')+
+      (casts?' · '+fmt(casts)+' Academy casts':'')+'</small></h3>'+members+'</section>';
   }).join('');
   const notes='<p class="ledger-key">K / L counts troop kills and losses. Absorbed includes shield hits. Army value includes promotions. '+(s.muster.frontier?'Income estimates average gold and lumber per 10s for assigned workers and bridge control.':'Income pays every 10s.')+' Upgrades show Armory / Academy / veterans.'+
     (final?' Efficiency uses net gold spent, including buildings.':' Enemy economy and upgrades reflect the last march.')+

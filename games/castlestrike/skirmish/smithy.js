@@ -1,4 +1,4 @@
-import { SPECIALS, MAX_SKILL, costOf, skillText } from './specials.js';
+import { SPECIALS, LESSONS, MAX_SKILL, costOf, skillText } from './specials.js';
 import { COSTS, TECH, forgeLevel } from './forge.js';
 import { CARDS, ARMIES, TROOPS, profile, pack } from './armies.js';
 import { portrait } from './cards.js';
@@ -6,12 +6,27 @@ import { spendableGold } from './frontier.js';
 import { keepName } from './lineup.js';
 import { keepUpgrade } from './base.js';
 import { price } from './workforce.js';
+import { veteran, veteranStats } from './veterans.js';
 
 const $=id=>document.getElementById(id);
 const emblems={
   power:'M7 28l19-19 9-2-2 9-19 19 M5 21l14 14 M8 31l-4 5 M17 23l10-10',
   health:'M20 4l14 5v10q0 10-14 17Q6 29 6 19V9Z M20 12v15 M13 19h14',
   haste:'M3 9l10 11L3 31M15 9l10 11-10 11M27 9l10 11-10 11',
+};
+const glyphs={
+  strike:'M7 18L21 4l-1 6L10 20M5 14l7 7M8 18l-5 5M4 20l2 2',
+  volley:'M3 21L20 4M13 5l7-1-1 7M2 14L12 4M4 5l8-1M10 22l10-10M19 20l1-8',
+  nova:'M12 1l2 7 6-4-4 6 7 2-7 2 4 6-6-4-2 7-2-7-6 4 4-6-7-2 7-2-4-6 6 4Z',
+  ward:'M12 2L21 5v5q0 8-9 12Q3 18 3 10V5Z M12 6l3 5-3 5-3-5Z',
+  heal:'M10 3h4v6h6v5h-6v7h-4v-7H4V9h6Z M3 2v4M1 4h4M21 17v4M19 19h4',
+  hex:'M1 12Q12-2 23 12Q12 26 1 12Z M12 8l3 4-3 4-3-4Z M12 1v2M12 21v2M3 3l2 2M19 19l2 2M3 21l2-2M19 5l2-2',
+};
+const numerals=['I','II','III'];
+const valueOf={
+  power:p=>p.damage+' ATK',
+  health:p=>p.maxHp+' HP',
+  haste:p=>p.attackSpeed.toFixed(2)+'s / hit',
 };
 
 export function initSmithy({show,order,match,selected,wave,preview}){
@@ -25,7 +40,7 @@ export function initSmithy({show,order,match,selected,wave,preview}){
   shop.innerHTML=TECH.map(t=>'<section class="tech '+t.id+'">'+
     '<svg aria-hidden="true" viewBox="0 0 40 40"><path d="'+emblems[t.id]+'"/></svg>'+
     '<div><b>'+t.name+'</b><small></small><div class="levels">'+
-    COSTS.map(()=>'<i></i>').join('')+'</div></div>'+
+    COSTS.map(()=>'<i></i>').join('')+'</div></div><div class="forge-result"></div>'+
     '<button data-tech="'+t.id+'"></button></section>').join('');
   let skills=false,active,shownGold,shownWood,shownWave,shownKeep;
   const requiredTier=()=>skills?3:2;
@@ -53,7 +68,8 @@ export function initSmithy({show,order,match,selected,wave,preview}){
   };
   function training(leader){
     const roster=TROOPS[leader.faction];
-    const count=id=>leader.slots.filter(p=>p?.id===id).length;
+    const counts=new Map();
+    for(const p of leader.slots)if(p)counts.set(p.id,(counts.get(p.id)||0)+1);
     const tier=id=>leader.skills[id]||0;
     const grid=$('skill-grid');
     if(grid.dataset.army!==leader.faction){
@@ -61,26 +77,39 @@ export function initSmithy({show,order,match,selected,wave,preview}){
       grid.innerHTML=roster.map(d=>'<button data-student="'+d.id+'"><div>'+portrait(d.id)+'</div><span>'+d.name+'<small></small></span></button>').join('');
     }
     for(const b of grid.children){
-      const id=b.dataset.student,n=count(id),level=tier(id);
+      const id=b.dataset.student,n=counts.get(id)||0,level=tier(id);
       b.setAttribute('aria-pressed',id===active);
       b.classList.toggle('reserve',!n);
-      b.querySelector('small').textContent=n?(level===MAX_SKILL?'Mastered':'Lv '+level+' / '+MAX_SKILL):'Reserve';
-      b.title=SPECIALS[id].name;
+      b.querySelector('div').dataset.learned=numerals[level-1]||'';
+      b.querySelector('small').textContent=n?(level===MAX_SKILL?'Mastered':level+' / '+MAX_SKILL+' learned'):'Reserve';
+      b.title=CARDS[id].name+' · '+n+' in formation · '+level+' of '+MAX_SKILL+' learned';
+      b.setAttribute('aria-label',b.title);
     }
-    const skill=SPECIALS[active],level=tier(active),cost=costOf(active,level);
+    const skill=SPECIALS[active],level=tier(active),owned=counts.has(active);
     $('skill-detail').style.setProperty('--spell',skill.color);
     $('skill-picture').innerHTML=portrait(active);
-    $('skill-unit').textContent=CARDS[active].name+' · '+(level?'Level '+level:'Base')+' · '+skill.seconds+'s cooldown';
+    $('skill-unit').textContent=CARDS[active].name+' · '+skill.seconds+'s base cooldown';
     $('skill-name').textContent=skill.name;
-    $('skill-current').textContent=skillText(active,level);
-    $('skill-next').innerHTML=cost?'<b>Level '+(level+1)+'</b> '+skillText(active,level+1):'<b>Mastered</b> All upgrades learned.';
+    $('skill-current').textContent=skillText(active,0);
+    // All lessons, even locked ones, can be inspected without buying them.
+    $('skill-next').innerHTML=LESSONS[active].map(({style,name,text},i)=>{
+      const learned=i<level,locked=i>level||!owned||leader.keep<3;
+      const state=learned?'Learned':locked?'Locked':'Next';
+      const isPreview=i===Math.min(level,MAX_SKILL-1);
+      const cost=costOf(active,i);
+      return '<button'+(isPreview?' id="try-skill"':'')+' data-lesson="'+(i+1)+'" class="lesson '+style+' '+state.toLowerCase()+'"'+
+        ' aria-label="Preview '+name+'. '+state+'. '+(learned?'':cost+' gold. ')+text+'" title="Preview '+name+'">'+
+        '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+glyphs[style]+'"/></svg>'+
+        '<span class="lesson-title"><b>'+numerals[i]+' · '+name+'</b><span>'+state+(learned?'':price(cost))+'</span></span>'+
+        '<span class="lesson-text">'+text+'</span></button>';
+    }).join('');
   }
   function skillPrice(leader){
-    const train=$('train-skill'),cost=costOf(active,leader.skills[active]||0);
+    const train=$('train-skill'),level=leader.skills[active]||0,cost=costOf(active,level);
     const budget=spendableGold(leader),owned=leader.slots.some(p=>p?.id===active);
     train.disabled=leader.keep<3||!cost||!owned||budget<cost;
-    train.innerHTML=leader.keep<3?'Requires Keep III':!cost?'Max level':!owned?'Recruit first':
-      train.disabled?'Need '+(cost-budget)+'g':'Upgrade <i class="coin"></i> '+cost;
+    train.innerHTML=leader.keep<3?'Requires Keep III':!cost?'All skills learned':!owned?'Recruit '+CARDS[active].name+' first':
+      train.disabled?'Need '+(cost-budget)+' more gold':'Learn '+LESSONS[active][level].name+price(cost);
   }
   const render=()=>{
     const s=match(),l=s.muster.leaders[0],f=l.forge;
@@ -99,19 +128,25 @@ export function initSmithy({show,order,match,selected,wave,preview}){
     if(skills){
       training(l);skillPrice(l);return;
     }
+    // Match the march calculations, including hero growth, formation and
+    // veteran modifiers. Keep a selected copy when duplicates have different ranks.
+    const slot=selected(),j=l.slots[slot]?.id===active?slot:l.slots.findIndex(p=>p?.id===active);
+    const unit=l.slots[j],rank=unit?.rank||1,path=veteran(active,unit?.branch);
+    const paired=!!unit&&pack(l.slots,j);
+    const stats=forge=>veteranStats(profile(active,rank,shownWave,paired,forge),path);
+    const current=stats(f),name=path?.name||CARDS[active].name;
+    $('forge-focus').innerHTML='<div>'+portrait(active)+'</div><div><b>'+name+'</b><small>'+
+      (unit?'Rank '+numerals[rank-1]+(paired?' · Pack hunt':''):'Recruit preview')+' · Wave '+shownWave+'</small></div>';
     TECH.forEach((t,i)=>{
       const n=f[t.id],cost=COSTS[n],row=shop.children[i],button=row.querySelector('button');
       const label=t.stat+' +'+n*t.bonus+'%'+(cost?' → +'+(n+1)*t.bonus+'%':'');
       row.querySelector('small').textContent=label;
-      for(const [k,pip] of Array.from(row.querySelectorAll('i')).entries())pip.classList.toggle('lit',k<n);
-      button.setAttribute('aria-label',t.name+'. '+label+'. '+(cost?'Upgrade for '+cost+' gold.':'Max level.'));
+      const value=valueOf[t.id],next=cost?value(stats({...f,[t.id]:n+1})):null;
+      row.querySelector('.forge-result').innerHTML=value(current)+(next?' → <strong>'+next+'</strong>':'');
+      for(const [k,pip] of row.querySelectorAll('.levels i').entries())pip.classList.toggle('lit',k<n);
+      button.setAttribute('aria-label',t.name+'. '+label+'. '+(next?name+' from '+value(current)+' to '+next+'. Upgrade for '+cost+' gold.':'Max level.'));
     });
     techPrices(l);
-    const j=selected()??l.slots.findIndex(Boolean),unit=l.slots[j];
-    const id=unit?.id||TROOPS[l.faction][0].id,rank=unit?.rank||1;
-    const stats=profile(id,rank,shownWave,unit&&pack(l.slots,j),f);
-    $('forge-preview').innerHTML='<div>'+portrait(id)+'</div><div><b>'+CARDS[id].name+
-      ' · Rank '+rank+'</b><small>'+stats.maxHp+' HP &nbsp; '+stats.damage+' ATK &nbsp; '+stats.attackSpeed.toFixed(2)+'s per hit</small></div>';
   };
   function techPrices(leader){
     const budget=spendableGold(leader);
@@ -134,13 +169,14 @@ export function initSmithy({show,order,match,selected,wave,preview}){
   openForge.refresh=()=>{
     if(!panel.open)return;
     const s=match(),l=s.muster.leaders[0];
-    if(shownWave===wave(s)&&shownGold===s.gold&&shownWood===l.lumber&&shownKeep===l.keep)return;
+    const nextWave=wave(s);
+    if(shownWave===nextWave&&shownGold===s.gold&&shownWood===l.lumber&&shownKeep===l.keep)return;
     const top=content.scrollTop;
-    if(shownWave!==wave(s)||shownKeep!==l.keep)render();
+    if((!skills&&shownWave!==nextWave)||shownKeep!==l.keep)render();
     else{
-      // A deposit only changes affordability. Leave the selected student
-      // and preview intact while a player reads an upgrade.
-      shownGold=s.gold;shownWood=l.lumber;
+      // Only Armory stats scale by wave. Keep the selected Academy lesson
+      // and keyboard focus intact through deposits and new deployments.
+      shownGold=s.gold;shownWood=l.lumber;shownWave=nextWave;
       renderGate(l);
       $('forge-gold').textContent=shownGold.toLocaleString('en-US');
       if(skills)skillPrice(l);else techPrices(l);
@@ -153,15 +189,26 @@ export function initSmithy({show,order,match,selected,wave,preview}){
   }
   $('army-tab').onclick=()=>switchTab(false);
   $('skill-tab').onclick=()=>switchTab(true);
+  function cycle(step){
+    const roster=TROOPS[match().muster.leaders[0].faction],i=roster.findIndex(p=>p.id===active);
+    active=roster[(i+step+roster.length)%roster.length].id;
+    switchTab(false);
+  }
+  $('forge-prev').onclick=()=>cycle(-1);
+  $('forge-next').onclick=()=>cycle(1);
   $('skill-grid').onclick=e=>{
     const id=e.target.closest('[data-student]')?.dataset.student;
     if(id){active=id;switchTab(true);}
   };
-  $('try-skill').onclick=()=>preview(active);
+  $('skill-next').onclick=e=>{
+    const row=e.target.closest('[data-lesson]');
+    if(row)preview(active,Number(row.dataset.lesson));
+  };
   $('train-skill').onclick=()=>{
     if(!order('skill',{id:active}))return;
     render();
-    $('forge-note').textContent=SPECIALS[active].name+' trained for wave '+wave(match())+'.';
+    const level=match().muster.leaders[0].skills[active];
+    $('forge-note').textContent=CARDS[active].name+' learned '+LESSONS[active][level-1].name+' for wave '+shownWave+'.';
   };
   shop.onclick=e=>{
     const id=e.target.closest('[data-tech]')?.dataset.tech;

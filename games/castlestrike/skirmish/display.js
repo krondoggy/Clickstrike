@@ -1,13 +1,14 @@
 import { equip } from './regalia.js';
 import { specialPose } from './gestures.js';
 import { paintCast } from './spell-effects.js';
+import { LESSONS } from './specials.js';
 import { createUnitModel, animateUnit } from '../src/unit-models.js';
 import { miniature } from '../src/figure-view.js';
 import { ease, lerp } from '../src/render-motion.js';
 
 // A separate clock lets players inspect the game rig while the match is paused.
 export function createDisplay(dialog,canvas,buttons,listen){
-  let draw,playCue=false;
+  let draw,playCue=false,lesson=0;
   const reduce=matchMedia('(prefers-reduced-motion: reduce)');
   let action=reduce.matches?'idle':'attack',angle=-.51,drag=null;
   let figure,card,request,last=0,elapsed=0,clock=0,dirty=true;
@@ -31,7 +32,7 @@ export function createDisplay(dialog,canvas,buttons,listen){
     const special=action==='special',phase=elapsed%2.15-.46;
     if(special){
       specialPose(figure,phase);
-      if(playCue&&phase>=0){listen(card.id);playCue=false;}
+      if(playCue&&phase>=0){listen(card.id,lesson);playCue=false;}
     }
     if(flying)figure.position.y-=2.64;
     // Leave room for the whole cast, including a raised staff or wingtip.
@@ -69,9 +70,10 @@ export function createDisplay(dialog,canvas,buttons,listen){
     if(special&&phase>=0&&phase<.86){
       const source={x:width*.5,y:canvas.height*.55},d=Math.sin(angle)<0?-1:1;
       const target={x:source.x+d*width*.28,y:source.y+canvas.height*.09};
-      const aid=['priest','shaman','paladin','rain','druid','abbess','seraph','drummer','vigil'].includes(card.id);
-      paintCast(canvas.getContext('2d'),{unitId:card.id,tier:1,source,
-        targets:aid?[]:[target],allies:[source]},phase,Math.min(width*.098,canvas.height*.14),p=>p);
+      const style=LESSONS[card.id][lesson-1]?.style;
+      const aid=lesson?style==='ward'||style==='heal':['priest','shaman','paladin','rain','druid','abbess','seraph','drummer','vigil'].includes(card.id);
+      paintCast(canvas.getContext('2d'),{unitId:card.id,tier:lesson,lesson,style,source,
+        targets:aid?[]:[target],allies:aid?[source]:[]},phase,Math.min(width*.098,canvas.height*.14),p=>p);
     }
 
   }
@@ -103,7 +105,8 @@ export function createDisplay(dialog,canvas,buttons,listen){
     }
   };
   dialog.addEventListener('close',()=>{cancelAnimationFrame(request);drag=null;});
-  return (d,team,focus)=>{
+  function display(d,team,focus){
+    lesson=0;
     playCue=dialog.open&&action==='special'&&!reduce.matches;
     card=d;figure=createUnitModel(d.model,team);equip(figure,focus||{});
     clock=0;scale=null;
@@ -113,5 +116,11 @@ export function createDisplay(dialog,canvas,buttons,listen){
     if(reduce.matches)action='idle';
     canvas.setAttribute('aria-label',d.name+' 3D model. Drag or use arrow keys to rotate.');
     play(action);
+  }
+  display.preview=tier=>{
+    lesson=tier;
+    playCue=true;
+    play('special');
   };
+  return display;
 }

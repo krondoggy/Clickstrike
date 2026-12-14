@@ -31,8 +31,38 @@ const tracks={
   deathknight:({growl,metal,bell,hit})=>{growl(0,.47,198,54);bell(.005,196);bell(.04,277);metal(.08,348);hit(.19,71);},
 };
 
-export function signatureBuffer(context,id){
-  const rate=24000,buffer=context.createBuffer(1,rate,rate),out=buffer.getChannelData(0);
+// One compact phrase per motif and lesson rank, shared across the six armies.
+// Extra beats and harmonies cost no additional Web Audio voices in a crowd.
+const motifs={
+  strike:({wind,metal,hit},n)=>{
+    wind(0,.12,490,4600);hit(.056,125);
+    for(let i=0;i<n;i++)metal(.07+i*.073,573+i*152,.6);
+  },
+  volley:({pluck,wind},n)=>{
+    for(let i=0;i<=n;i++){
+      pluck(i*.062,656-i*104);wind(.017+i*.062,.16,4100,520);
+    }
+  },
+  nova:({wind,hit,spray},n)=>{
+    wind(0,.5,1750,93);hit(.013,76);spray(.045,6*n,.3,3700);
+    for(let i=1;i<n;i++)hit(.11*i,117-i*25);
+  },
+  ward:({metal,bell},n)=>{
+    metal(0,294,.7);
+    for(let i=0;i<n;i++)bell(.06+i*.06,[294,440,588][i]);
+  },
+  heal:({pluck,bell,wind},n)=>{
+    wind(0,.32,380,2900);pluck(0,523);
+    for(let i=0;i<n;i++)bell(.055+i*.083,[659,784,1046][i]);
+  },
+  hex:({growl,wind,pluck},n)=>{
+    growl(0,.49,271,64);wind(.015,.29,3520,312);
+    for(let i=0;i<n;i++)pluck(.083*i,387-i*87);
+  },
+};
+
+export function signatureBuffer(context,id,style,lesson=1){
+  const rate=24000,buffer=context.createBuffer(1,style?16800:rate,rate),out=buffer.getChannelData(0);
   let seed=7193;
   const rand=()=> (seed=(Math.imul(1664525,seed)+1013904223)>>>0)/4294967296;
   function sound(at,duration,hz,end,volume,shape='tone',fade=.003){
@@ -64,7 +94,8 @@ export function signatureBuffer(context,id){
     sound(start,.019+rand()*.09,pitch,pitch*.47,.18+rand()*.32,i%3?'wind':'tone');
   }};
   const d=EXPANSION[id];
-  if(d){
+  if(style)motifs[style]({wind,growl,hit,metal,pluck,bell,spray},lesson);
+  else if(d){
     const n=d.index, pitch=196*2**((n%13)/12), beat=.055+(n%5)*.011;
     if(d.faction==='grove'){
       wind(0,.49,490,2460);pluck(.024,pitch);bell(beat*2,pitch*1.5,.6);

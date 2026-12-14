@@ -174,11 +174,11 @@ const radar=initRadar(x=>{
   if(field.editing||field.overview||field.following)setView(false,false,x);
   else field.view(false,false,false,x);
 });
-const refreshScout=initScout({show,match:()=>game.state,choose:id=>pickCard(id,false),edit:()=>setView(true),inspect(i,id){
+const refreshScout=initScout({show,match:()=>game.state,choose:id=>pickCard(id,false),edit:()=>setView(true),inspect(i,id,tier=0){
   const s=game.state;
-  book(factionOf(s,i),id,s.muster.leaders[i].lastMarch.wave,'enemy');
+  book(factionOf(s,i),id,s.muster.leaders[i].lastMarch.wave,'enemy',{sighting:tier});
 }});
-const book=initBook(show,id=>audio.signature(id,{},true),frontier);
+const book=initBook(show,(id,lesson)=>audio.signature(id,{lesson},true),frontier);
 function selectedUnit(){
   return inspectUnit(game.state,selected===null?inspected:{commander:0,slot:selected});
 }
@@ -199,10 +199,9 @@ function clearSelection(){
 }
 $('close-unit').onclick=clearSelection;
 const openForge=initSmithy({show,order,match:()=>game.state,selected:()=>selected,wave:nextTurnWave,
-  preview(id){
+  preview(id,tier){
     const s=game.state,leader=s.muster.leaders[0],j=leader.slots.findIndex(p=>p?.id===id);
-    book(s.faction,id,nextTurnWave(s),undefined,{...leader,unit:leader.slots[j],paired:pack(leader.slots,j)});
-    document.querySelector('[data-pose=special]').click();
+    book(s.faction,id,nextTurnWave(s),undefined,{...leader,unit:leader.slots[j],paired:pack(leader.slots,j)},tier);
   },
 });
 const workforce=frontier?initWorkforce({order,confirmAction,match:()=>game.state,visit:()=>setView(true,false,0,true)}):null;
@@ -815,7 +814,7 @@ function updateHud(){
   const affordable=keep>=3&&leaders[0].slots.some(p=>p&&budget>=(costOf(p.id,leaders[0].skills[p.id]||0)??Infinity));
   $('forge').classList.toggle('ready',affordable||keep>=2&&TECH.some(t=>budget>=COSTS[forge[t.id]]));
   const focus=me()[selected];
-  changeText('forge-count',keep===1?'Upgrades':keep===2?'Armory':focus?'Skill '+(leaders[0].skills[focus.id]||0)+'/3':'Upgrades');
+  changeText('forge-count',keep===1?'Upgrades':keep===2?'Armory':focus?'Skills '+(leaders[0].skills[focus.id]||0)+'/3':'Upgrades');
   const pair=nextPair(s);
   changeText('wave',first?'First wave':prep?'Formation':'Next · '+NAMES[pair]);
   const remaining=timeToTurn(s);

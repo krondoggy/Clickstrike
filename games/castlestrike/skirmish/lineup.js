@@ -3,7 +3,7 @@ import { foundKeep, migrateCrew, validKeep, lumberPrice, lumberRefund, manageCre
 import { HOUSE_COST, MAX_HOUSES, population, populationLimit, populationMessage } from './frontier.js';
 import { createLedger, validateLedger, fighterRecord, armyInfo, valueOf } from './ledger.js';
 import { planMarch } from './march.js';
-import { SPECIALS, MAX_SKILL, costOf, castSpecial } from './specials.js';
+import { LESSONS, LESSON_DELAY, MAX_SKILL, costOf, castSpecial } from './specials.js';
 import { createGame, restoreGame } from '../src/engine.js';
 import { COSTS, TECH, newForge, forgeLevel, nextResearch } from './forge.js';
 import { UNIT_MAP } from '../src/data.js';
@@ -232,7 +232,8 @@ function validate(s) {
       const report=l.lastMarch;
       check(i>=3&&report&&int(report.wave,s.wave)&&report.wave>0&&(report.wave-1)%3===i-3);
       check(Array.isArray(report.troops)&&report.troops.length<=CAPACITY&&report.troops.length<=l.sent);
-      for(const p of report.troops)check(p&&int(p.rank,3)&&p.rank>0&&TROOPS[l.faction].some(d=>d.id===p.id));
+      for(const p of report.troops)check(p&&int(p.rank,3)&&p.rank>0&&TROOPS[l.faction].some(d=>d.id===p.id)&&
+        (p.tier===undefined||int(p.tier,l.skills[p.id]||0)));
     }
     check(l.slots.filter(p=>p&&UNIT_MAP[p.id]?.hero).length<=1);
     for(const p of l.slots)if(p!==null)check(p&&typeof p.id==='string'&&TROOPS[factionOf(s,i)].some(d=>d.id===p.id)&&int(p.rank,3)&&p.rank>0&&unlock(UNIT_MAP[p.id])<=l.keep&&validPath(p));
@@ -247,6 +248,8 @@ function validate(s) {
   for(const u of s.units)check(validPath(u)&&int(u.commander,5)&&int(u.specialLevel,MAX_SKILL)&&
     u.specialLevel<=(m.leaders[u.commander].skills[u.unitId]||0)&&(!u.summonedBy||!u.specialLevel)&&
     Number.isFinite(u.specialReady)&&u.specialReady>=0&&u.specialReady<=s.time+12&&
+    (u.lesson==null||!u.castAt&&int(u.lesson.tier,u.specialLevel)&&u.lesson.tier>0&&
+      Number.isFinite(u.lesson.at)&&u.lesson.at>=0&&u.lesson.at<=s.time+LESSON_DELAY+.001&&u.lesson.at<u.specialReady)&&
     Number.isFinite(u.castAt)&&u.castAt>=0&&u.castAt<=s.time+.41&&side(u.commander)===u.team&&isSlot(u.slot)&&(!u.summonedBy||u.unitId==='skeleton')&&int(u.rank,3)&&u.rank>0&&
     (u.point===undefined||validPoint(u.point,u.unitId))&&u.rankZ===position(u.commander,u.slot,u).z&&typeof u.formed==='boolean'&&(!u.escortUntil||Number.isFinite(u.escortUntil)&&u.escortUntil<=s.time+SHIELD_SECONDS));
 }
@@ -306,7 +309,7 @@ function attach({state:s,spawn,teamLimit}) {
       if(!cost)return no('Already at maximum level.');
       if(cost>budget)return shortfall(cost);
       pay(cost);leader.skills[id]=tier+1;
-      return success(SPECIALS[id].name+' upgraded for your next wave');
+      return success(LESSONS[id][tier].name+' learned for your next march');
     }
     if(type==='forge'){
       if(leader.keep<2)return no('Upgrade to Keep II to open the Armory.');
@@ -491,7 +494,7 @@ function attach({state:s,spawn,teamLimit}) {
         const {x,z}=position(i,slot,p),u=spawn(p.id,team,x,z);
         if(!u)continue;
         remaining--;l.sent++;
-        if(i>=3)troops.push({id:p.id,rank:p.rank});
+        if(i>=3)troops.push({id:p.id,rank:p.rank,...(l.skills[p.id]?{tier:l.skills[p.id]}:{})});
         Object.assign(u,{commander:i,slot,rank:p.rank,rankZ:z,formed:true,
           specialLevel:l.skills[p.id]||0,specialReady:0,castAt:0});
         setPoint(u,p.point);
@@ -576,7 +579,10 @@ function attach({state:s,spawn,teamLimit}) {
   function onImpact(attack,target){
     if(attack.unitId==='graveengine')target.curseTime=Math.max(target.curseTime,3);
   }
-  const cast=(u,target,tools)=>castSpecial(s,u,target,tools);
+  function cast(u,target,tools){
+    const lesson=castSpecial(s,u,target,tools);
+    if(lesson!==undefined)ledger.cast(u,lesson);
+  }
   const hits=(packets,nearby)=>modifyHits(packets,nearby,id=>fighterRecord(s,id),UNIT_MAP);
   return {command,tick,planMarch,cast,onSummon,onDeath,onImpact,record:ledger.record,modifyHits:hits,structureDamage:1,towerPower:()=>.85,fortressVictoryOnly:true,
     capturePressure:()=>bridgeState(s).pressure,enemyControlMessage:'The enemy secured the bridge.',

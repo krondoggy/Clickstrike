@@ -1,6 +1,7 @@
 import { signatureBuffer } from './signatures.js';
 import { BattleAudio, RECORDINGS } from '../src/audio.js';
 import { CARDS } from './armies.js';
+import { LESSONS } from './specials.js';
 import { locate } from './contacts.js';
 import { makeFoley } from './foley.js';
 
@@ -80,6 +81,15 @@ export class SkirmishAudio extends BattleAudio {
     const rate=pitch*(d.heavy?.84:1);
     const {surface,unitId:id,effectType:fx}=d;
     const flesh=surface==='blood'||surface==='ichor';
+    const lesson=d.signature&&d.lesson&&LESSONS[id]?.[d.lesson-1];
+    if(lesson){
+      const key='lesson-'+lesson.style+'-'+d.lesson;
+      if(!this.effectBuffers.has(key))this.effectBuffers.set(key,signatureBuffer(this.context,id,lesson.style,d.lesson));
+      // Give heavy units a lower register without baking per-unit copies.
+      const pitch=1.12-Math.min(CARDS[id].hp,1100)/4600;
+      this._sample([key],.32,{rate:pitch});
+      return;
+    }
     // Use the opening transient as a quieter accent on ordinary hits.
     if(CARDS[id]&&(d.signature||kind==='hit'||d.phase==='release')){
       const key='special-'+id;

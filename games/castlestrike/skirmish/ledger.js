@@ -12,7 +12,7 @@ export function armyInfo(l){
     keep:l.keep,armory:forgeLevel(l.forge),academy:Object.values(l.skills).reduce((n,v)=>n+v,0),
     veterans:l.slots.filter(p=>p?.branch).length};
 }
-const sourceId=id=>id?.replace(/-special$/,'');
+const sourceId=id=>id?.replace(/-(special|lesson[1-3])$/,'');
 const own=(dict,id)=>Object.hasOwn(dict,id)?dict[id]:null;
 export const fighterRecord=(s,id)=>own(s.muster.ledger.sources,id);
 
@@ -37,6 +37,15 @@ export function createLedger(s){
   // On an older save, give existing fighters their own history from now on.
   // Their original recruit could have moved or been sold before this update.
   for(const u of s.units)if(!own(sources,u.id))deploy(u);
+  // Four counters keep the entire casting history bounded even for a long match.
+  function cast(u,tier){
+    const unit=own(sources,u.id);
+    if(!unit)return;
+    const row=rows[unit.i],kind=row.units[unit.unitId]??=stats();
+    for(const record of [unit,kind,row,recruits.get(unit.tag)]){
+      if(record)(record.casts??=[0,0,0,0])[tier]++;
+    }
+  }
   function credit(id,key,amount){
     const unit=own(sources,sourceId(id));
     if(!unit)return; // castle and tower attacks belong to no individual commander
@@ -71,12 +80,13 @@ export function createLedger(s){
     const sum=i=>rows.slice(i,i+3).reduce((n,r)=>n+r.damage,0);
     timeline.push({time:s.time,wave:s.wave,west:sum(0),east:sum(3)});
   }
-  return {record,death,deploy,cleanup,wave,rows,
+  return {record,death,deploy,cleanup,wave,rows,cast,
     dismiss(p){if(p.service)recruits.delete(p.service.tag);}};
 }
 
 const validNumber=v=>Number.isFinite(v)&&v>=0&&v<1e13;
-const validStats=r=>r&&Object.keys(stats()).every(k=>validNumber(r[k]));
+const validStats=r=>r&&Object.keys(stats()).every(k=>validNumber(r[k]))&&
+  (r.casts===undefined||Array.isArray(r.casts)&&r.casts.length===4&&r.casts.every(n=>Number.isInteger(n)&&validNumber(n)));
 export function validateLedger(s,check){
   const {leaders,ledger}=s.muster;
   if(ledger===undefined)return;

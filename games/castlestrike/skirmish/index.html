@@ -158,6 +158,7 @@
         </div>
         <div id="book-entry" aria-live="polite"></div>
       </div></div>
+    <form method="dialog" class="back-to-academy"><button class="gold">Return to Academy</button></form>
   </dialog>
   <dialog id="intel" aria-labelledby="intel-title">
     <form method="dialog"><button class="icon close" aria-label="Close scout report">×</button></form>
@@ -201,19 +202,25 @@
     </div>
     <div class="building-content">
     <section id="army-shop">
-    <p>Army upgrades apply to every troop from your next march onward.</p>
-    <div id="tech"></div>
-    <div id="forge-preview"></div>
+      <div id="forge-preview">
+        <button id="forge-prev" aria-label="Preview previous troop">‹</button>
+        <div id="forge-focus" aria-live="polite"></div>
+        <button id="forge-next" aria-label="Preview next troop">›</button>
+      </div>
+      <div id="tech"></div>
+      <p>Upgrades apply to your whole army starting next march.</p>
     </section>
     <section id="skill-shop" hidden>
-      <div id="skill-grid"></div>
+      <div id="skill-grid" role="group" aria-label="Choose a troop to train"></div>
       <section id="skill-detail">
-        <div class="skill-heading"><div id="skill-picture"></div><div><small id="skill-unit"></small><h3 id="skill-name"></h3></div></div>
-        <p id="skill-current"></p>
-        <p id="skill-next"></p>
-        <div class="training"><button id="try-skill">Preview</button><button id="train-skill"></button></div>
+        <div class="skill-heading">
+          <div id="skill-picture"></div>
+          <div><small id="skill-unit"></small><h3 id="skill-name"></h3><p id="skill-current"></p></div>
+        </div>
+        <div id="skill-next" role="group" aria-label="Preview a lesson"></div>
+        <div class="training"><small>Select any skill above to preview it.</small><button id="train-skill"></button></div>
       </section>
-      <div class="scope">Upgrades all copies of this unit from your next wave until the match ends.</div>
+      <div class="scope">From your next march, every copy casts these moves in order, 0.9s apart after its special.</div>
     </section>
     <div id="forge-note" role="status"></div>
     </div>
@@ -260,7 +267,9 @@
     <h3>Fund your next wave</h3>
     <p id="funding-guide">Hire peasants at the keep to bring back gold and lumber. Houses provide room for peasants and recruits.</p>
     <h3>Upgrade your army</h3>
-    <p>Every recruited troop uses a special automatically after its first attack, with a separate cooldown. Open Units and choose Special to watch and hear it. Upgrade your own keep (K) for new recruits. Keep II opens the Armory automatically. Keep III adds the Academy, where you can upgrade each recruited unit’s special three times. Select a troop and press G to jump to its special at Keep III. Summoned skeletons use basic attacks.</p>
+    <p>Recruits use their own special after their first attack. Summoned skeletons use basic attacks. Open Units to watch and hear any move, even before you learn it.</p>
+    <p>Upgrade your keep (K) to unlock the Armory at Keep II and the Academy at Keep III. Select a troop and press G to train it. Each of the three lessons adds a new spell or attack to every copy of that troop from your next march onward.</p>
+    <p>After the opening special, trained troops use their learned moves in order, 0.9 seconds apart. Losing a target delays the next move. When the base cooldown ends, the sequence starts over.</p>
     <p>Use Army upgrades to improve attack damage, health or attack speed for your future waves. Each has six levels with rising gold costs. Your allies and opponents buy upgrades separately. Research purchases are permanent for the match.</p>
     <p>Tap a fighter to see live stats, even while paused. Tap the stats to open the unit guide. Press Esc or choose Recruits to go back.</p>
     <p>Select a placed troop to check its next march, promote or dismiss it. Each promotion adds 32% base health and damage. Dismissals refund the full cost in preparation and 75% during battle. Edits apply on your next turn. After launch, the battle continues while you edit.</p>

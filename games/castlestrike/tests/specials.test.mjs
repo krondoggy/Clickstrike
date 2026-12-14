@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { teams, resume } from '../skirmish/lineup.js';
 import { CARDS } from '../skirmish/armies.js';
-import { costOf, SPECIALS, skillText, takeCasts } from '../skirmish/specials.js';
+import { costOf, SPECIALS, LESSONS, LESSON_DELAY, skillText, takeCasts, castSpecial } from '../skirmish/specials.js';
 import { signatureBuffer } from '../skirmish/signatures.js';
 import { specialPose } from '../skirmish/gestures.js';
 import { createUnitModel, animateUnit } from '../src/unit-models.js';
@@ -44,23 +44,68 @@ function encounter(id,level){
   assert.ok(windup&&cast,id+' never cast');
   assert.equal(cast.tier,level);
   assert.equal(cast.unitId,id);
+  assert.equal(cast.lesson,0);
+  assert.equal(cast.name,SPECIALS[id].name);
   assert.ok(cast.targets.length||cast.allies.length);
   assert.equal(u.specialReady,cast.at+SPECIALS[id].seconds);
   assert.deepEqual(takeCasts(s),[]);
   const saved=resume(windup);
   while(saved.state.time<s.time)saved.update(.1);
   assert.equal(saved.serialize(),g.serialize());
+  const sequence=[];
+  let midway;
+  for(let i=0;i<33;i++){
+    if(i===10&&level>1)midway=resume(g.serialize());
+    g.update(.1);
+    midway?.update(.1);
+    for(const cue of takeCasts(s).filter(f=>f.sourceId===u.id)){
+      sequence.push(cue.lesson);
+      const move=LESSONS[id][cue.lesson-1];
+      assert.equal(cue.name,move.name);
+      assert.equal(cue.style,move.style);
+      assert.ok(cue.targets.length||cue.allies.length,move.name);
+      assert.ok(cue.at>=cast.at+cue.lesson*LESSON_DELAY-.0001);
+    }
+  }
+  assert.deepEqual(sequence,[1,2,3].slice(0,level),id+' training '+level);
+  assert.deepEqual(l.slots[9].service.casts,[1,+(level>=1),+(level>=2),+(level>=3)]);
+  assert.equal(u.specialReady,cast.at+SPECIALS[id].seconds);
+  if(midway)assert.equal(midway.serialize(),g.serialize(),id+' mid-combo resume');
   assert.ok(resume(g.serialize()));
-  return [v.hp,v.poison,v.armorBreak,u.shield,u.hp,...s.units.slice(2).map(a=>a.hp)];
+  return [v.hp,v.poison,v.armorBreak,v.slowAmount,v.curseTime,u.shield,u.hp,u.rallyTime,...s.units.slice(2).map(a=>a.hp)];
 }
 
 test('Every recruit casts its own automatic special and training improves the actual result',()=>{
   assert.equal(Object.keys(SPECIALS).length,60);
   assert.equal(new Set(ids.map(id=>SPECIALS[id].name)).size,60);
+  assert.deepEqual(Object.keys(LESSONS).sort(),[...ids].sort());
+  const moves=[...Object.values(SPECIALS),...Object.values(LESSONS).flat()];
+  assert.equal(new Set(moves.map(move=>move.name.toLowerCase())).size,240);
   for(const id of ids){
+    assert.equal(LESSONS[id].length,3);
     assert.equal(new Set([0,1,2,3].map(n=>skillText(id,n))).size,4);
-    const base=encounter(id,0),trained=encounter(id,3);
+    const [base,,,trained]=[0,1,2,3].map(tier=>encounter(id,tier));
     assert.notDeepEqual(trained,base,id);
+  }
+});
+
+test('Siege casts reach the castle edge and only resume on a living target in range',()=>{
+  for(const id of ids.filter(id=>CARDS[id].role==='siege')){
+    const s={time:1},u={unitId:id,id:'unit',x:0,z:0,range:13,attacks:1,specialLevel:3,specialReady:0,castAt:0,
+      hp:200,maxHp:300,team:'player',shield:0};
+    const castle={id:'castle',kind:'castle',team:'enemy',x:15.7,z:0,hp:900,maxHp:1000};
+    const tools={nearby:(_,team)=>team==='player'?[u]:[],abilityHits:[],heal:()=>{},applyStatus:()=>assert.fail('Building status')};
+    const act=(time,foe=castle)=>{s.time=time;return castSpecial(s,u,foe,tools);};
+    act(1);
+    assert.equal(act(1.4),0,id);
+    assert.equal(act(2.4,{...castle,hp:0}),undefined);
+    assert.equal(act(3,{...castle,x:17}),undefined);
+    assert.equal(act(3.2),1,id);
+    assert.equal(act(3.3),undefined);
+    assert.equal(act(4.1),2,id);
+    assert.equal(act(5),3,id);
+    assert.deepEqual(takeCasts(s).map(c=>c.lesson),[0,1,2,3]);
+    assert.ok(tools.abilityHits.every(h=>h.target===castle&&h.damage>0));
   }
 });
 
@@ -102,6 +147,8 @@ test('Army forge saves migrate with purchases intact and malformed skill data is
     s=>s.muster.leaders[0].skills={grunt:1},
     s=>s.muster.leaders[0].skills={footman:-1},
     s=>s.units[0].specialLevel=2,s=>s.units[0].specialReady=99,s=>s.units[0].castAt='a',
+    s=>s.units[0].lesson={at:1,tier:1},s=>s.units[0].lesson={at:'1',tier:0},
+    s=>s.muster.ledger.rows[0].casts=[1,2,3,-1],
   ]){
     const bad=JSON.parse(current.serialize());corrupt(bad);
     assert.throws(()=>resume(bad));

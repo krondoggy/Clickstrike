@@ -1,7 +1,7 @@
 import { veteran, benefits, cooldownOf } from './veterans.js';
 import { keepName } from './lineup.js';
 import { lumberPrice } from './frontier.js';
-import { SPECIALS, skillText } from './specials.js';
+import { SPECIALS, LESSONS, skillText, costOf } from './specials.js';
 import { createDisplay } from './display.js';
 import { ARMIES, FACTION, TROOPS, CARDS, COUNTERS, unlock, profile } from './armies.js';
 
@@ -37,10 +37,10 @@ export function card(d,i,frontier=false){
 }
 const decimal=n=>Number(n.toFixed(2));
 const life=p=>Math.ceil(p.health)+' / '+p.maxHp+' HP'+(p.shield?'  +'+Math.ceil(p.shield)+' shield':'');
-const skillRank=tier=>tier?'Lv '+tier:'Base';
+const skillRank=tier=>tier?tier+' / 3':'Base';
 const stat=(label,value,detail)=>'<span><small>'+label+'</small><b>'+value+'</b><small>'+detail+'</small></span>';
 
-export function inspectionCard({id,rank,stats:p,live,tier,readiness,branch,record}){
+export function inspectionCard({id,rank,stats:p,live,tier,readiness,branch,record,nextLesson}){
   const path=veteran(id,branch);
   const d=CARDS[id],skill=SPECIALS[id],summon=tier===null;
   const role=d.job+(d.hero?' Lv '+p.level:'')+(summon?' · Summoned':' · Rank '+rank);
@@ -56,8 +56,8 @@ export function inspectionCard({id,rank,stats:p,live,tier,readiness,branch,recor
       '</span></span>'+
     '<span class="techniques">'+
       '<span><b>'+d.ability+'</b><small>'+d.text+'</small></span>'+
-      '<span><b>'+(summon?'Raised guard':skill.name)+'</b> <em>'+subtitle+'</em>'+
-      (summon?'':'<small>'+skillText(id,tier)+'</small>')+'</span>'+
+      '<span><b>'+(summon?'Raised guard':nextLesson?LESSONS[id][nextLesson-1].name:skill.name)+'</b> <em>'+subtitle+'</em>'+
+      (summon?'':'<small>'+(nextLesson||!tier?skillText(id,nextLesson):LESSONS[id].slice(0,tier).map(m=>m.name).join(' → '))+'</small>')+'</span>'+
       (record?'<span class="quick-tally">'+record.kills+(record.kills===1?' kill · ':' kills · ')+Math.round(record.damage)+' damage · '+Math.round(record.healing)+' healed</span>':'')+
     '</span>';
 }
@@ -73,7 +73,8 @@ export function description(id,wave,rank=1,paired=false,forge,tier=0,inspection)
     (status?'<small>'+status+'</small>':'')+
     (path?'<span class="path-note"><b>'+path.name+'</b> · '+benefits(path).join(' · ')+'</span>':'')+
     '<span><b>'+d.ability+'</b> · '+d.text+'</span>'+
-    '<div class="skill-copy" style="--spell:'+skill.color+'"><b>'+skill.name+'</b> · '+(tier==null?'Summons cannot cast':(tier?'Lv '+tier:'Base')+' · '+cooldownOf(skill.seconds,path)+'s cooldown<br>'+skillText(id,tier))+'</div>'+
+    '<div class="skill-copy" style="--spell:'+skill.color+'"><b>'+skill.name+'</b> · '+(tier==null?'Summons cannot cast':cooldownOf(skill.seconds,path)+'s cooldown<br>'+skillText(id)+
+      (tier?'<br>'+LESSONS[id].slice(0,tier).map(m=>m.name).join(' → '):''))+'</div>'+
     '<small>'+d.attackType+' · '+(d.canHitAir?'Air & ground':'Ground only')+' · Range '+p.range+' · '+decimal(p.attackInterval??p.attackSpeed)+'s per hit</small>'+
     '<div class="counter">Weak to '+d.counter.toLowerCase()+'</div></div>';
 }
@@ -82,7 +83,7 @@ export function initBook(show,listen,frontier=false){
   const $=id=>document.getElementById(id);
   const tabs=$('book-tabs'),units=$('book-units'),entry=$('book-entry');
   const display=createDisplay($('codex'),$('figure'),$('pose-controls'),listen);
-  let wave=1, inspectedId, inspectedTeam, training;
+  let wave=1, inspectedId, inspectedTeam, training, lessonPreview;
   function choose(id){
     for(const b of units.children)b.setAttribute('aria-pressed',b.dataset.entry===id);
     const d=CARDS[id];
@@ -91,11 +92,36 @@ export function initBook(show,listen,frontier=false){
     const own=d.faction===training?.faction;
     const chosen=own&&training.unit?.id===id;
     const focus=id===inspectedId?training?.inspection:null;
-    const tier=focus?focus.tier:own?training.skills?.[id]:0;
-    entry.innerHTML=description(id,wave,chosen?training.unit.rank:1,chosen&&training.paired,own?training.forge:null,tier,focus)+
+    const tier=focus?focus.tier:own?training.skills?.[id]||0:id===inspectedId?training?.sighting||0:0;
+    entry.innerHTML=lessonPreview?
+      '<div class="unit-info"><small>'+d.job+' · '+ARMIES[d.faction].name+'</small><strong>'+d.name+'</strong>'+
+      '<div class="skill-copy" style="--spell:'+SPECIALS[id].color+'"></div></div>':
+      description(id,wave,chosen?training.unit.rank:1,chosen&&training.paired,own?training.forge:null,tier,focus)+
       '<div class="book-cost"><i class="coin"></i>'+d.cost+(frontier?' gold · '+lumberPrice(id)+' lumber':'')+' · '+keepName(unlock(d))+'</div>'+
       '<button id="counter-link">View counter · '+counter.name+' →</button>';
-    $('counter-link').onclick=()=>browse(counter.faction,counter.id);
+    if(!lessonPreview)$('counter-link').onclick=()=>browse(counter.faction,counter.id);
+    if(tier===null)return;
+    const skill=SPECIALS[id],section=entry.querySelector('.skill-copy');
+    const names=[skill.name,...LESSONS[id].map(m=>m.name)];
+    const cycle=cooldownOf(skill.seconds,veteran(id,focus?.branch));
+    section.innerHTML='<div class="move-bar" role="group" aria-label="Preview attacks in cast order">'+
+      names.map((name,i)=>'<button data-move="'+i+'" title="Preview '+name+'" aria-label="Preview '+name+'"'+
+        (i<=tier?' class="known"':'')+'>'+['Base','I','II','III'][i]+'</button>').join('')+
+      '</div><b class="move-name"></b> <small></small><div class="move-text"></div>';
+    function describeMove(i){
+      for(const b of section.querySelectorAll('button'))b.setAttribute('aria-pressed',+b.dataset.move===i);
+      section.querySelector('.move-name').textContent=names[i];
+      section.querySelector('small').textContent=i?(i<=tier?'Learned':'Academy · '+costOf(id,i-1)+'g'):cycle+'s cycle';
+      section.querySelector('.move-text').textContent=skillText(id,i)+(i?' Follows '+names[i-1]+'.':'');
+    }
+    section.onclick=e=>{
+      const b=e.target.closest('[data-move]');
+      if(!b)return;
+      const i=+b.dataset.move;
+      describeMove(i);
+      display.preview(i);
+    };
+    describeMove(0);
   }
   function browse(f,id){
     $('codex').dataset.house=f;
@@ -108,11 +134,15 @@ export function initBook(show,listen,frontier=false){
   tabs.innerHTML=FACTION.map(f=>'<button data-tab="'+f+'">'+ARMIES[f].name+'</button>').join('');
   tabs.onclick=e=>{const b=e.target.closest('[data-tab]');if(b)browse(b.dataset.tab);};
   units.onclick=e=>{const b=e.target.closest('[data-entry]');if(b)choose(b.dataset.entry);};
-  return (f,id,currentWave=1,team,preview)=>{
+  return (f,id,currentWave=1,team,preview,lesson)=>{
     training=preview;
+    lessonPreview=!!lesson;
+    $('codex').classList.toggle('lesson-preview',lessonPreview);
+    $('codex-title').textContent=lessonPreview?'Skill preview':'Unit guide';
     wave=currentWave;inspectedId=id;inspectedTeam=team;
     browse(f,id);
     show($('codex'));
     $('codex').scrollTop=0;
+    if(lesson)entry.querySelector('[data-move="'+lesson+'"]').click();
   };
 }

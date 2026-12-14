@@ -7,7 +7,7 @@ import { price } from './workforce.js';
 const $=id=>document.getElementById(id);
 const buildings=[
   {key:'armory',tier:2,name:'Armory',detail:'Boost damage, health and speed for the whole army.'},
-  {key:'academy',tier:3,name:'Academy',detail:'Train each unit’s special ability up to three times.'},
+  {key:'academy',tier:3,name:'Academy',detail:'Teach each troop three new attacks or spells for future marches.'},
 ];
 
 // Both the Keep and a locked building offer the same next keep tier.

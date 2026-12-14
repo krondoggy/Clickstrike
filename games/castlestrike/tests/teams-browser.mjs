@@ -427,10 +427,11 @@ try {
   await click('[data-student=footman]');
   await click('#train-skill');
   assert.equal(await page.evaluate(()=>castleStrike.state.muster.leaders[0].skills.footman),1);
-  assert.match(await page.innerText('#skill-current'),/43 damage/);
+  assert.match(await page.innerText('#skill-current'),/29 damage/);
+  assert.match(await page.innerText('#skill-next [data-lesson="1"].learned'),/Shield Hook/i);
   await click('#try-skill');
   assert.equal(await page.locator('[data-pose=special]').getAttribute('aria-pressed'),'true');
-  assert.match(await page.innerText('#book-entry'),/Shieldbreaker/);
+  assert.equal(await page.textContent('#book-entry .move-name'),'Gilded Mantle');
   await click('#codex .close');
   assert.ok(await page.isVisible('#smithy'));
   await click('#smithy .gold');

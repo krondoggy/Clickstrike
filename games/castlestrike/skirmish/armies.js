@@ -26,13 +26,13 @@ export const ARMIES = {
   },
   grove: {
     name:'Briarwild', style:'Roots & healing', trait:'Wild bloom',
-    effect:'Each special heals the most wounded ally within 6m for 30 HP.',
+    effect:'Each opening special heals the most wounded ally within 6m for 30 HP.',
     tip:'Keep beasts close to druids and dryads for healing.',
     counter:'Burst down their healers or pin the beasts away from them.',
   },
   storm: {
     name:'Stormkin', style:'Chain lightning', trait:'Conduction',
-    effect:'Offensive specials arc for 22 magic damage to one extra enemy within 4m.',
+    effect:'Offensive opening specials arc for 22 magic damage to one extra enemy within 4m.',
     tip:'Use shamans to punish tightly packed formations.',
     counter:'Spread your troops out to deny lightning arcs.',
   },

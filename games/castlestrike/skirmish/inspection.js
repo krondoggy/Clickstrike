@@ -14,10 +14,11 @@ export function inspectUnit(s,target){
     const u=s.units.find(unit=>unit.id===target);
     if(!u||u.hp<=0||u.action==='dead')return null;
     const stats=getUnitStats(s,u.unitId,{team:u.team,live:u});
-    const seconds=Math.max(0,Math.ceil(u.specialReady-s.time));
+    const lesson=u.specialReady>s.time?u.lesson:null;
+    const seconds=Math.max(0,Math.ceil((lesson?.at??u.specialReady)-s.time));
     return {id:u.unitId,commander:u.commander,team:u.team,rank:u.rank,wave:s.wave,live:true,
       branch:u.branch,record:fighterRecord(s,u.id),key:u.id,
-      tier:u.summonedBy?null:u.specialLevel,stats,
+      tier:u.summonedBy?null:u.specialLevel,nextLesson:lesson?.tier,stats,
       readiness:u.summonedBy?'Summoned':u.castAt?'Casting':seconds?seconds+'s':'Ready'};
   }
   // The map renders placeholder figures in the three friendly camps. Use

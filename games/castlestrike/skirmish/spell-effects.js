@@ -1,19 +1,22 @@
 import { EXPANSION } from '../src/recruits.js';
-import { SPECIALS } from './specials.js';
+import { LESSONS, SPECIALS } from './specials.js';
 
 const tau=Math.PI*2;
 const mix=(a,b,t)=>a+(b-a)*t;
 const clamp=n=>Math.max(0,Math.min(1,n));
 // Coordinates are projected from the actual recipients, including flying units.
 // The guide calls this same artist with an isolated stage and a sample target.
-export function paintCast(c,spell,age,scale,project,reduced=false){
-  const {unitId:id,source,targets,allies,tier}=spell;
-  if(age<0||age>=.86)return;
+export function paintCast(c,spell,age,scale,project,reduced=false,compact=false){
+  const {unitId:id,source,targets,allies,tier=0,lesson=0}=spell;
+  const life=lesson?.66:.86;
+  if(age<0||age>=life)return;
+  const style=lesson&&(spell.style||LESSONS[id]?.[lesson-1]?.style);
   const p=project(source),foes=targets.map(project),friends=allies.map(project);
-  const q=foes[0]||friends[0]||p;
+  const aid=style==='heal'||style==='ward';
+  const q=(aid&&friends[0])||foes[0]||friends[0]||p;
   const ink=SPECIALS[id].color;
-  const s=Math.min(62,Math.max(5.6,scale))*(1+tier*.054);
-  const u=age/.86,t=1-(1-u)**3;
+  const s=Math.min(62,Math.max(5.6,scale))*(lesson?.84+lesson*.08:1+tier*.054);
+  const u=age/life,t=1-(1-u)**3;
   const side=p.x>q.x?-1:1;
   c.save();c.globalCompositeOperation='lighter';
   c.globalAlpha=(1-u*u)*.88;c.lineCap='round';c.lineJoin='round';
@@ -73,7 +76,60 @@ export function paintCast(c,spell,age,scale,project,reduced=false){
     path([at(a,0,-.43),at(a,0,.45)]);path([at(a,-.34,-.07),at(a,.34,-.07)]);
   }
   if(reduced){arc(q,.91,.55);c.restore();return;}
-  flare(q,1.14*(1-u)+.32);
+  if(!compact)flare(q,1.14*(1-u)+.32);
+  // Follow-ups keep the unit's color. The silhouette tells what happened
+  // even at phone scale. Smaller impacts mark the other actual recipients.
+  if(lesson&&style){
+    const accent=aid?'#bbffe0':'#ffe8be';
+    for(const a of friends)if(a!==q)arc(a,.48+t*.46,.52);
+    for(const a of foes)if(a!==q&&style!=='volley')slash(a,-side*.9,.58);
+    switch(style){
+      case 'strike':
+        if(!compact)path([lerp(p,q,t),q],.07,accent);
+        slash(q,side*(.42+lesson*.28),.97+t*.52);
+        if(lesson>=2)slash(q,-side*1.12,.82);
+        if(!compact)burst(q,3+lesson,1.13,u);
+        break;
+      case 'volley':
+        for(const a of foes){
+          const head=lerp(p,a,clamp(2*t)),tail=lerp(p,a,clamp(t*1.35-.26));
+          const length=Math.hypot(a.x-p.x,a.y-p.y)||1;
+          const dx=(a.x-p.x)/length,dy=(a.y-p.y)/length;
+          path([tail,head],.1);
+          path([at(head,-.45*dx+.26*dy,-.45*dy-.26*dx),head,
+            at(head,-.45*dx-.26*dy,-.45*dy+.26*dx)],.11,accent);
+        }
+        break;
+      case 'nova':
+        arc(q,.32+t*(1.4+.24*lesson),.54,0,tau,.17*(1-u));
+        if(!compact)arc(q,.27+t*1.13,.54);
+        burst(q,compact?4:5+lesson*2,1.55,.38);
+        break;
+      case 'ward':
+        ward(q);
+        if(!compact)for(let j=0;j<lesson;j++){
+          const y=-.84-.25*j-.31*t;
+          path([at(q,-.31,y),at(q,0,y-.16),at(q,.31,y)],.065,accent);
+        }
+        break;
+      case 'heal':{
+        const a=at(q,0,.22-t*1.12);
+        arc(q,.55+.54*t,.42);
+        path([at(a,0,-.42),at(a,0,.42)],.18,accent);
+        path([at(a,-.42,0),at(a,.42,0)],.18,accent);
+        if(!compact)dots(q,3+lesson,1.07);
+        break;
+      }
+      case 'hex':{
+        const r=1.28-t*.61;
+        path([at(q,-r,0),at(q,0,-r),at(q,r,0),at(q,0,r),at(q,-r,0)],.11);
+        arc(q,.23,.95);
+        if(!compact)for(let j=0;j<=lesson;j++)arc(q,r+.22,.95,t*3+j*tau/(lesson+1),.8);
+        break;
+      }
+    }
+    c.restore();return;
+  }
   const unit=EXPANSION[id];
   if(unit){
     const n=unit.index, size=unit.hero?1.45:1;

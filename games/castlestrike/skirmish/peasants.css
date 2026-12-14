@@ -47,6 +47,9 @@ body.frontier #keep-panel #keep-pages button[aria-pressed=true]{border-image:var
 }
 #housing .house-badge{display:flex;align-items:center;gap:7px;font:700 15px var(--serif)}
 #housing .house-badge i{width:46px;height:46px;background:url(../assets/ui/cottage.svg) center/contain no-repeat}
+#housing .house-badge>div{white-space:nowrap}
+#free-places{display:block;color:#c8eaa6;font:650 12px/1.35 Inter}
+#housing.full #free-places{color:#ffaf63}
 #house-places{border-left:1px solid #ae8550;padding-left:16px}
 #house-places strong{display:block;font:750 16px var(--serif)}
 #used-places{color:#ffe195;white-space:nowrap}
@@ -107,14 +110,22 @@ body.frontier #keep-panel #crew .staffing button{
 }
 body.frontier #keep-panel #crew .staffing button:disabled{filter:saturate(.52) brightness(.72)}
 body.frontier #keep-panel #crew :is([data-hire],[data-industry]){
-  display:flex;align-items:center;justify-content:center;gap:9px;min-height:44px;margin:4px 0 0;padding:4px 9px;
-  font:750 clamp(13px,2.4vw,16px)/1.15 var(--serif);text-shadow:var(--chisel);color:#fff2cd;
+  display:flex;align-items:center;justify-content:center;gap:7px;min-height:44px;margin:4px 0 0;padding:4px 9px;
+  font:750 clamp(13px,2.4vw,15px)/1.15 var(--serif);text-shadow:var(--chisel);color:#fff2cd;
   background:none;box-shadow:none;border:none;border-image:var(--lapis)
 }
-body.frontier #keep-panel #crew [data-industry]{font-size:14px;min-height:37px;color:#f2d7a8;border-image:var(--oak)}
-body.frontier #keep-panel #crew :is([data-industry],[data-hire]):disabled{filter:grayscale(.6) brightness(.72)}
+body.frontier #keep-panel #crew [data-industry]{font-size:13px;min-height:40px;color:#f2d7a8;border-image:var(--oak)}
+body.frontier #keep-panel #crew :is([data-industry],[data-hire]):disabled{filter:saturate(.6) brightness(.86)}
 body.frontier #keep-panel #crew button:focus-visible{outline-offset:0}
-#crew button .price{font:750 14px Inter}
+#crew .trade-terms{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+#crew button .price{font:750 13px Inter;gap:6px}
+#crew .trade-terms .price span{gap:2px}
+#crew .trade-terms .price i{margin-right:0}
+#crew button .income{
+  padding-left:6px;border-left:1px solid #edcc8870;color:var(--yield);
+  font:700 12px/1.15 Inter;font-variant-numeric:tabular-nums;text-transform:none;letter-spacing:0
+}
+#housing.full+.work-yard [data-hire] .income{color:#ffaf63}
 #crew .due{
   position:relative;display:block;padding:9px 1px 6px;font:650 12px/1.55 Inter;
   color:var(--yield);font-variant-numeric:tabular-nums
@@ -138,6 +149,7 @@ body.frontier #keep-panel :is(#refund-worker,#dismiss-worker){
   #house-places strong{font-size:14px}
   #house-places small{font-size:11px}
   body.frontier #keep-panel #crew #build-house{flex-direction:column;gap:3px;min-height:42px;font-size:13px;padding:6px 13px}
+  body.frontier #keep-panel #crew :is([data-hire],[data-industry]){flex-direction:column;gap:2px;min-height:46px}
 }
 @media(max-width:565px),(max-height:610px){
   body.frontier #keep-panel{padding:10px;--scene:min(29vw,160px)}
@@ -150,8 +162,9 @@ body.frontier #keep-panel :is(#refund-worker,#dismiss-worker){
   .frontier #keep-panel .forge-wallet b{font-size:16px}
   .frontier #keep-panel .forge-wallet small{font-size:10px;margin-left:1px}
   body.frontier #keep-panel #keep-pages button{font-size:14px;min-height:36px;gap:5px}
-  #housing .house-badge{flex-direction:column;gap:0;font-size:10px}
-  #housing .house-badge i{width:33px;height:30px}
+  #housing .house-badge{flex-direction:column;gap:0;font-size:10px;text-align:center}
+  #housing .house-badge i{width:29px;height:24px}
+  #free-places{font-size:10px}
   #house-places strong{font-size:12px}
   #house-places small{font-size:10px}
   #crew .work-site{padding:0 6px}
@@ -168,6 +181,8 @@ body.frontier #keep-panel :is(#refund-worker,#dismiss-worker){
   }
   body.frontier #keep-panel #crew [data-industry]{font-size:12px;min-height:41px}
   #crew button .price{font-size:12px}
+  #crew button .income{font-size:11px;padding-left:5px}
+  #crew .trade-terms{gap:5px}
   #crew .due{font-size:11px}
   #crew #crew-note{font-size:13px}
   #crew .crew-foot{min-height:45px;padding-block:5px;gap:5px}
@@ -189,6 +204,8 @@ body.frontier #keep-panel :is(#refund-worker,#dismiss-worker){
   .frontier #keep-panel .banner .crest{width:29px;height:29px}
   .frontier #keep-panel #keep-wave{font-size:11px;max-width:95px}
   #crew .staffing .role{font-size:9px}
+  #crew button .trade-terms .price{font-size:11px;gap:4px}
+  #crew button .income{font-size:10px;padding-left:4px}
   #crew .work-site{padding:0 4px}
   body.frontier #keep-panel #crew .staffing button{width:30px}
   body.frontier #keep-panel #keep-pages button{font-size:12px}

@@ -85,9 +85,15 @@ Open **Battle effects** from the title screen or pause menu. **Auto** adapts bat
 
 Every recruited troop has a special in addition to its normal attacks and faction traits. It casts automatically after the first attack, then again when its cooldown ends and it has a target in range. Siege specials can hit buildings. Summoned guards cannot cast.
 
-At Keep III, select a troop in camp and press **G** to train that unit. You can also open the **Academy** to browse all ten specialties. **Preview** opens the model and plays the cast. Closing the guide returns you to the Academy.
+At Keep III, select a troop in camp and press **G** to train that unit. You can also open the **Academy** to browse the ten troops in your faction. Tap any lesson to watch and hear it before spending gold. In the Unit guide, choose **Base**, **I**, **II** or **III** to compare each move. Closing the guide returns you to the Academy.
 
-A unit begins with its base skill. Three upgrades increase its power, with a higher gold cost each time. Training belongs to your commander for this match, follows the unit type even if you dismiss it, and applies to every copy you deploy from your next wave onward. For example, 100 gold raises every future Sun Guard's Shieldbreaker from 29 to 43 base damage. Troops already fighting keep their original stats. Each AI commander trains independently. The **Armory** offers six levels each of health, damage and attack speed.
+Each of the 60 troop types has three distinct lessons. The opening special starts a sequence, then learned attacks and spells fire in order 0.9 seconds apart. Stuns and lost targets delay a move until the unit can fight again. Any unfinished sequence expires when the opening special comes off cooldown. Veteran bonuses, Wild Bloom and Conduction trigger once per opening special.
+
+A Sun Guard opens with Shieldbreaker. Its first lesson adds Shield Hook to slow a foe. The second adds Gilded Mantle to raise a ward or heal an already shielded guard. The third adds Lion’s Reprisal, a cleave that hits harder behind a shield.
+
+Each commander trains independently. Training stays with that troop type for the rest of the match, even if you dismiss the last copy. New training applies on your next march. Fighters already in battle keep the moves they knew at launch. The Scout report shows only the training seen on an opponent’s last march. Open a troop’s Record to see how many times it used each move.
+
+The **Armory** offers six levels each of health, damage and attack speed. Cycle through the portraits to see how the next upgrade would change each troop’s stats.
 
 ## Choose an army
 
@@ -98,8 +104,8 @@ A unit begins with its base skill. Three upgrades increase its power, with a hig
 | Sunward | Sunwall shields ranged, magic, support and siege troops directly behind infantry. Each shield absorbs up to 70 damage in 41 seconds. | Put a Sun Guard in front of a Skylark and a Pikeguard in the next row. |
 | Cinderclan | Pack Hunt grants 15% faster attacks to every member of a top or bottom row with at least two troops. | Put two Ashfangs ahead of a Dartling in one outer row. |
 | Veilbound | Soul Harvest heals allies within 6 meters for 32 HP on a permanent death. Summons and the first Boneguard revival do not trigger a heal. | Place a Boneguard ahead of a Soulbinder. The summons buy time for the next wave. |
-| Briarwild | Wild Bloom heals the most wounded ally within 6 meters for 30 HP after each special. | Place an Oakheart in front of a Druid. The Druid can clear poison while the Oakheart holds enemies in place. |
-| Stormkin | Conduction arcs offensive specials to one additional enemy within 4 meters of the target for 22 magic damage. | Put a Shaman behind a Crag guard. Aim for the busiest row to hit clustered enemies. |
+| Briarwild | Wild Bloom heals the most wounded ally within 6 meters for 30 HP after each opening special. | Place an Oakheart in front of a Druid. The Druid can clear poison while the Oakheart holds enemies in place. |
+| Stormkin | Conduction arcs offensive opening specials to one additional enemy within 4 meters of the target for 22 magic damage. | Put a Shaman behind a Crag guard. Aim for the busiest row to hit clustered enemies. |
 | Oathbound | Last Vow gives the two most wounded allies within 5 meters of a fallen troop a 50 HP shield for 5 seconds. | Place a Vigil beside a Paladin to keep the front rank alive. |
 
 At Keep II, the tenth card gives every faction a specialist. Sunward gets the Engineer, Cinderclan the Drummer and Veilbound the Reaper. Briarwild gets the Sporecap, Stormkin the Raincaller and Oathbound the Inquisitor.

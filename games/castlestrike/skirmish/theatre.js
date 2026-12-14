@@ -181,6 +181,7 @@ export class WarField extends Battlefield {
       this.maxWidth=610;
     }
     this.combatText=new CombatText();
+    this.lessonPoses=new Map();
     this.clock=0;this.dust=[];this.cameraTarget=null;
     this.table=warTable();
     this.projection=new THREE.Vector3();
@@ -411,8 +412,14 @@ export class WarField extends Battlefield {
       equip(root,u);
       this.teamRings.setColorAt(index++,color.set(teamColor(u.commander)));
       if(!this.reducedMotion&&!u.stunTime&&!u.summonedBy){
-        const at=u.castAt||u.specialReady-cooldownOf(SPECIALS[u.unitId].seconds,veteran(u.unitId,u.branch));
-        if(at>0)specialPose(root,this.time-at);
+        const lesson=this.lessonPoses.get(u.id);
+        if(lesson!==undefined&&!u.castAt){
+          // Follow-ups use a shorter gesture driven only by the release cue.
+          specialPose(root,(this.time-lesson)*1.8-.4);
+        }else{
+          const at=u.castAt||u.specialReady-cooldownOf(SPECIALS[u.unitId].seconds,veteran(u.unitId,u.branch));
+          if(at>0)specialPose(root,this.time-at);
+        }
       }
       const {type}=root.userData;
       if(u.rosterId==='plan'){
@@ -435,10 +442,14 @@ export class WarField extends Battlefield {
     const cues=this.contacts.read(frame,frame.time,this.audioEvents);
     this.audioEvents=[];
     this.cues=cues.sounds;
-    this.casts=this.casts.filter(f=>frame.time-f.at<.86);
-    for(const f of this.casts)if(!f.played&&f.at<=frame.time+.00001){
+    this.casts=this.casts.filter(f=>frame.time-f.at<(f.lesson?.66:.86));
+    this.lessonPoses.clear();
+    for(const f of this.casts){
+      if(f.at>frame.time+.00001)continue;
+      if(f.lesson)this.lessonPoses.set(f.sourceId,f.at);
+      if(f.played)continue;
       f.played=true;
-      this.cues.unshift({kind:'signature',unitId:f.unitId,x:f.source.x,z:f.source.z,tier:f.tier});
+      this.cues.unshift({kind:'signature',unitId:f.unitId,x:f.source.x,z:f.source.z,tier:f.tier,lesson:f.lesson});
     }
     this.combatText.update(frame,this.casts,!this.reducedMotion&&!this.editing&&this.width<99);
     this.aftermath.advance(this,cues.hits,frame.delta);
@@ -546,6 +557,7 @@ export class WarField extends Battlefield {
       if(this.sun)this.sun.shadow.needsUpdate=true;
     }
     this.casts.push(...takeCasts(s));
+    if(this.casts.length>96)this.casts.splice(0,this.casts.length-96);
     this.audioEvents=events;
     const delta=s.paused||this.reducedMotion?0:dt;
     this.clock+=delta;
@@ -582,7 +594,17 @@ export class WarField extends Battlefield {
       }
     }
     const project=p=>this.project(p.x,p.z,p.y);
-    for(const f of this.casts)paintCast(this.ink,f,this.time-f.at,this.viewWidth/this.width,project,this.reducedMotion);
+    // Cull distant effects without suppressing sound. Reserve a full ranged
+    // attack's reach outside the view so incoming volleys still have tails.
+    const scale=this.viewWidth/this.width,compact=this.quality==='low'||scale<7;
+    const dx=this.width*.5+24,dz=this.viewHeight/scale*.8+28;
+    let remaining=compact?12:28;
+    for(let i=this.casts.length-1;i>=0&&remaining;i--){
+      const f=this.casts[i];
+      if(f.at>this.time||Math.abs(f.source.x-this.center.x)>dx||Math.abs(f.source.z-this.center.z)>dz)continue;
+      paintCast(this.ink,f,this.time-f.at,scale,project,this.reducedMotion,compact);
+      remaining--;
+    }
     this.combatText.draw(this);
     if(this.selected)this.markSelection();
     return this.cues;

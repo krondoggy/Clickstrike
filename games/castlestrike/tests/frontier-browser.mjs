@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { pathToFileURL } from 'node:url';
 import { FRONTIER_KEY, tripTicks } from '../skirmish/frontier.js';
 import { KEY } from '../skirmish/lineup.js';
+import { LESSONS } from '../skirmish/specials.js';
 
 const modulePath=process.env.PLAYWRIGHT_MODULE;
 const {chromium}=await import(modulePath?pathToFileURL(modulePath).href:'playwright');
@@ -303,6 +304,38 @@ async function check(width,height,touch){
   await fits();
   await click('#keep-panel .close');
   await shot('village');
+  // Preview all three lessons, train, then verify both buildings after a reload.
+  await fund(2400,1200);
+  await page.evaluate(()=>{
+    const result=castleStrike.game.command({type:'recruit',id:'footman',slot:18});
+    if(!result.ok)throw Error(result.message);
+  });
+  await click('#sites [data-work=academy]');
+  await fits();
+  await shot('academy');
+  for(const [i,move] of LESSONS.footman.entries()){
+    await click('[data-lesson="'+(i+1)+'"]');
+    assert.equal(await page.textContent('.move-name'),move.name);
+    assert.ok((await page.textContent('.move-text')).includes(move.text));
+    assert.equal(await page.getAttribute('[data-pose=special]','aria-pressed'),'true');
+    assert.ok(await page.locator('#codex .close').evaluate(el=>el.getBoundingClientRect().top>=0));
+    if(i===2)await shot('preview');
+    await click('.back-to-academy button');
+    await click('#train-skill');
+    assert.equal(await page.locator('#skill-next .learned').count(),i+1);
+  }
+  assert.ok(await page.isDisabled('#train-skill'));
+  await click('#army-tab');
+  await click('#forge-next');
+  await click('[data-tech=health]');
+  await click('#smithy .close');
+  await page.reload();
+  await click('#continue');
+  await ready();
+  assert.deepEqual(await page.evaluate(()=>{
+    const leader=castleStrike.state.muster.leaders[0];
+    return [leader.skills.footman,leader.forge.health];
+  }),[3,1]);
   await page.goto(url+'?mode=skirmish');
   await page.waitForFunction(()=>window.castleStrike);
   assert.equal(await page.locator('#modes').count(),0);

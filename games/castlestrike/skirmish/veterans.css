@@ -70,6 +70,10 @@
 .ring-key span:before{content:'';width:14px;height:10px;border:2px dashed var(--ring);border-radius:100%}
 .ring-key span:first-child:before{border-style:solid}
 #service .path-note{font-weight:bold;color:var(--shine)}
+#service .cast-record{border-block:1px solid #866435;background:#120d09a6;padding:8px 14px}
+#service .cast-record h3{font:750 15px var(--serif);color:var(--gilt);margin:0 0 5px}
+#service .cast-record div{display:grid;grid-template-columns:44px 1fr auto;align-items:center;gap:6px;font-size:13px;padding:3px 0}
+#service .cast-record span{color:#e2bc79;font-variant-numeric:tabular-nums}
 #scores{width:min(97vw,1020px);--columns:minmax(163px,1.85fr) repeat(7,minmax(0,1fr))}
 #scores.final{--columns:minmax(163px,1.85fr) repeat(8,minmax(0,1fr))}
 #scores .score-labels,#scores .score-row{

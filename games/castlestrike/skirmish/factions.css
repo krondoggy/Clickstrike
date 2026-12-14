@@ -26,6 +26,34 @@
 .book-portrait .art,#book-units .art{display:block;position:absolute;inset:-1%}
 #book-entry .book-portrait{width:min(100%,168px);margin-bottom:13px;border:1px solid var(--metal)}
 #codex #counter-link{margin-top:10px;min-height:33px;color:var(--gold);font-size:12px}
+#codex .move-bar{display:grid;grid-template-columns:1.42fr repeat(3,1fr);gap:3px;margin:0 0 6px}
+body #codex .move-bar button{
+  min-height:34px;min-width:0;margin:0;padding:2px;font:750 13px var(--serif);
+  color:#d0b897;border:1px solid #886140;background:linear-gradient(#34251e,#160e0d)
+}
+body #codex .move-bar .known{color:#ffe5a3;border-bottom:3px solid #ce9846}
+body #codex .move-bar button:is([aria-pressed=true],:hover){
+  color:#fff3cb;border-color:#f0cf85;background:linear-gradient(#244580,#091b44);box-shadow:inset 0 0 0 2px #100d0ba3
+}
+#codex .move-text{margin-top:3px}
+#codex .move-name{color:var(--spell)}
+#codex:not(.lesson-preview) .back-to-academy,
+#codex.lesson-preview :is(#book-tabs,#book-units,#book-trait){display:none}
+#codex.lesson-preview{width:min(94%,740px)}
+#codex.lesson-preview .book-body{display:block;clear:both}
+#codex.lesson-preview .book-detail{display:grid;grid-template-columns:1.1fr 1fr;align-items:start;gap:18px}
+#codex.lesson-preview .display-case{margin:0}
+#codex.lesson-preview .unit-info{font-size:14px;line-height:1.45}
+#codex.lesson-preview .move-name{display:block;font:700 17px var(--serif)}
+#codex.lesson-preview .move-bar button{min-height:40px}
+#codex.lesson-preview #pose-controls{flex-wrap:wrap}
+#codex.lesson-preview #pose-controls button{flex:1 1 20%;padding:2px;min-height:34px}
+@media(max-width:650px){
+ #codex.lesson-preview .book-detail{grid-template-columns:1fr;gap:10px}
+ #codex.lesson-preview #figure{height:clamp(112px,22vh,200px);object-fit:contain}
+ #codex.lesson-preview .unit-info{font-size:13px}
+ #codex.lesson-preview #pose-controls button{font-size:10px;min-width:0}
+}
 #menu button,#codex button,.troop{-webkit-tap-highlight-color:transparent}
 .unit-info{display:grid;gap:6px;font:500 13px/1.44 Inter,sans-serif;color:#f0eee5}
 .unit-info strong{font:800 21px/1.15 var(--serif);color:#fff1d0}
