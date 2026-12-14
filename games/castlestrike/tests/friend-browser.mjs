@@ -11,61 +11,27 @@ const files=new Set((await readdir(root,{recursive:true})).map(f=>f.replaceAll('
 const base='https://example.test/Clickstrike/';
 const game=base+'games/castlestrike/skirmish/';
 
+// PeerJS still negotiates the connection and serializes the game's traffic.
 function localSignaling(){
-  window.rtcPackets=0;
-  class Events extends EventTarget {
-    on(type,callback){this.addEventListener(type,event=>callback(event.detail));return this;}
-    emit(type,detail){this.dispatchEvent(new CustomEvent(type,{detail}));}
+  const peers=new Map(),messages=new Set();
+  function route(socket){
+    const params=new URL(socket.url()).searchParams;
+    const id=params.get('id');
+    assert.match(id,/^cs-[a-f0-9]+$/);
+    assert.equal(params.get('version'),'1.5.5');
+    assert.ok(!peers.has(id));
+    peers.set(id,socket);
+    socket.onClose(()=>peers.delete(id));
+    socket.onMessage(packet=>{
+      const message=JSON.parse(packet);
+      if(message.type==='HEARTBEAT')return;
+      assert.ok(['OFFER','ANSWER','CANDIDATE'].includes(message.type));
+      messages.add(message.type);
+      peers.get(message.dst)?.send(JSON.stringify({...message,src:id}));
+    });
+    socket.send(JSON.stringify({type:'OPEN'}));
   }
-  class Connection extends Events {
-    constructor(peer,channel){
-      super();
-      this.peer=peer;
-      this.open=false;
-      this.channel=channel;
-      channel.onopen=()=>{this.open=true;this.emit('open');};
-      channel.onclose=()=>{this.open=false;this.emit('close');};
-      channel.onerror=e=>this.emit('error',e.error);
-      channel.onmessage=e=>{window.rtcPackets++;this.emit('data',JSON.parse(e.data));};
-    }
-    send(obj){this.channel.send(JSON.stringify(obj));}
-    close(){this.channel.close();}
-  }
-  window.Peer=class extends Events {
-    constructor(id){
-      super();
-      this.id=id;
-      const pc=this.pc=new RTCPeerConnection({iceServers:[]});
-      pc.onicecandidate=event=>{
-        if(!event.candidate)window.signal({from:id,to:this.target,sdp:pc.localDescription.toJSON()});
-      };
-      window.receiveSignal=async({from,to,sdp})=>{
-        if(to!==id)return;
-        this.target=from;
-        pc.ondatachannel=e=>this.emit('connection',new Connection(from,e.channel));
-        await pc.setRemoteDescription(sdp);
-        if(sdp.type==='offer')await pc.setLocalDescription();
-      };
-      queueMicrotask(()=>this.emit('open',id));
-    }
-    connect(id){
-      this.target=id;
-      const connection=new Connection(id,this.pc.createDataChannel('battle'));
-      void this.pc.setLocalDescription();
-      return connection;
-    }
-    destroy(){this.pc.close();}
-  };
-}
-
-function unavailableSignaling(){
-  window.Peer=class {
-    on(type,callback){
-      if(type==='error')queueMicrotask(()=>callback({type:'network'}));
-      return this;
-    }
-    destroy(){}
-  };
+  return {route,messages};
 }
 
 // One subscription per player. Route opaque MQTT publishes exactly as sent
@@ -104,12 +70,12 @@ const browser=await chromium.launch({
 async function challenge(relay){
   const size=relay?2:1;
   const mode=size+'v'+size;
-  const broker=localBroker();
+  const broker=localBroker(),signaling=localSignaling();
   const errors=[];
   const host=await browser.newPage({viewport:{width:1280,height:800},reducedMotion:'reduce'});
   const guest=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true,reducedMotion:'reduce'});
   const players=[host,guest];
-  for(const [p,other] of [[host,guest],[guest,host]]){
+  for(const p of players){
     p.on('pageerror',e=>{errors.push(e.message);console.error(e.message);});
     await p.route('**/*',route=>{
       const url=route.request().url();
@@ -119,9 +85,20 @@ async function challenge(relay){
       errors.push(url);
       return route.abort();
     });
-    await p.routeWebSocket('**/*',relay?broker:socket=>socket.close());
-    if(!relay)await p.exposeFunction('signal',packet=>other.evaluate(data=>window.receiveSignal(data),packet));
-    await p.addInitScript(relay?unavailableSignaling:localSignaling);
+    await p.routeWebSocket('**/*',socket=>{
+      const url=new URL(socket.url());
+      if(url.origin==='wss://0.peerjs.com'&&url.pathname==='/peerjs'){
+        return relay?socket.close():signaling.route(socket);
+      }
+      if(relay&&url.pathname==='/mqtt')return broker(socket);
+      return socket.close();
+    });
+    await p.addInitScript(()=>{
+      // Only use local ICE candidates. Never contact external STUN/TURN.
+      window.RTCPeerConnection=new Proxy(RTCPeerConnection,{
+        construct(Target,[config]){return new Target({...config,iceServers:[]});},
+      });
+    });
   }
   async function signup(p,name,faction){
     await p.waitForSelector('#friendly[open]');
@@ -142,7 +119,7 @@ async function challenge(relay){
   await host.click('#friend-copy');
   const link=await host.evaluate(()=>window.copied);
   assert.equal(link,await host.inputValue('#friend-link'));
-  assert.equal(link.split('#')[0],game);
+  assert.equal(link.split('#')[0],game+'?play=friends-1');
   assert.ok(new URL(link).hash.length>20);
   assert.ok(!link.includes('Amber'));
   await guest.goto(link);
@@ -168,8 +145,9 @@ async function challenge(relay){
   }
   for(const [p,job] of [[host,'lumber'],[guest,'gold']]){
     await p.waitForFunction(expected=>castleStrike.state.muster.leaders[3].peasants[0]?.job===expected,job);
-    if(!relay)assert.ok(await p.evaluate(()=>window.rtcPackets>0));
+    assert.ok(await p.evaluate(()=>window.Peer===window.peerjs.Peer));
   }
+  if(!relay)assert.deepEqual([...signaling.messages].sort(),['ANSWER','CANDIDATE','OFFER']);
   console.log('Both orders crossed the '+(relay?'encrypted relay.':'WebRTC channel.'));
   const loser=relay?host:guest;
   await loser.click('#home');

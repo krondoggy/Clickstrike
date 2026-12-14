@@ -11,8 +11,8 @@ export async function request(action, payload={}) {
   return data;
 }
 
-// Only the server advances time and accepts orders. Replaying its ordered
-// inputs keeps the wire cost independent of the number of moving fighters.
+// Only the referee (host tab or ranked server) controls time and accepts
+// orders. Replaying inputs keeps traffic independent of the unit count.
 export function replica(initial){
   const {teamSize,faction,opponentFaction,seed,seat}=initial;
   const simulation=teams({frontier:true,teamSize,faction,opponentFaction,seed,humans:[0,3]});
@@ -26,8 +26,9 @@ export function replica(initial){
     if(source.muster.tick!==tick)throw Error('Battle clock out of sync.');
   }
   function sync(data){
-    if(data.after!==offset)throw Error('Battle orders out of sync.');
+    if(data.after!==offset||!Number.isSafeInteger(data.tick)||data.tick<source.muster.tick)throw Error('Battle orders out of sync.');
     for(const order of data.orders){
+      if(!Number.isSafeInteger(order.tick)||order.tick>data.tick)throw Error('Invalid order tick.');
       advance(order.tick);
       if(!simulation.command(order.cmd,order.seat).ok)throw Error('Battle order out of sync.');
       offset++;

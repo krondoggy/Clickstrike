@@ -4,6 +4,9 @@ import { createReferee } from './friendly-match.js';
 
 export function newInvite(teamSize){
   const url=new URL(location.pathname,location.origin);
+  // Use a separate cache key from the solo page. Older cached copies
+  // predate the signaling client, and a URL fragment alone won't reload it.
+  url.searchParams.set('play','friends-1');
   url.hash='join='+teamSize+'-'+randomId(32);
   return url.href;
 }
@@ -121,6 +124,8 @@ export function connectFriend({url,host,name,faction,avatar,onStatus,onOpponent,
   // liveMatch issues one request at a time. The guest retries lost messages,
   // while the host validates the same commands directly against its referee.
   function send(action,payload){
+    // A guest can acknowledge the last result and close before the host's
+    // next frame. Deliver that result even after the channel has closed.
     if(closed&&!(host&&previous?.data?.phase==='finished'))throw disconnected();
     if(host){
       const data=referee(0,action,payload);

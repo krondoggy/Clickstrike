@@ -10,7 +10,7 @@ Under **Battle effects**, **Graphics** defaults to **Auto**. It adjusts 3D resol
 
 ## Invite a friend
 
-[Host a friendly battle](https://krondoggy.github.io/Clickstrike/games/castlestrike/skirmish/#invite) on GitHub Pages. Pick your username, avatar, faction and team size, then create a link and send it privately. Each human commands one camp. AI allies fill the other camps. Both players select **Ready** to start. Keep both tabs open. Reloading ends the session.
+[Host a friendly battle](https://krondoggy.github.io/Clickstrike/games/castlestrike/skirmish/?play=friends-1#invite) on GitHub Pages. Pick your username, avatar, faction and team size, then create a link and send it privately. Each human commands one camp. AI allies fill the other camps. Both players select **Ready** to start. Keep both tabs open. Reloading ends the session.
 
 The host simulates and validates the match. Friend battles leave your solo save and ranked record untouched. Direct play uses PeerJS Cloud for signaling and a WebRTC data channel between browsers. As with any direct connection, your opponent may learn your network address. If direct play fails, the game can send encrypted orders through the public Mosquitto test broker. Availability of these free services varies by network. The invite fragment is the key to the session. Share it only with your opponent.
 

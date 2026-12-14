@@ -23,7 +23,7 @@ function peerClient(){
 // two ends inside the data channel before revealing either player profile.
 export function openChannel({token,teamSize,host,onStatus,onConnect,onData,onClose}){
   const local=randomId(12);
-  let peer,direct,relay,selected,remote,closed=false,relayOpen=false;
+  let peer,direct,relay,selected,remote,closed=false,relayOpen=false,relayFailed=false;
   let proof,expected,guestHello,timeout,fallback;
   const channel={send,close,relayed:false};
   const waiting='Waiting for your friend. Keep this tab open.';
@@ -95,10 +95,9 @@ export function openChannel({token,teamSize,host,onStatus,onConnect,onData,onClo
     const old=peer;
     peer=direct=null;
     old?.destroy();
-    if(relay&&!relayOpen&&relayFailed)return fail();
+    if(relayFailed)return fail();
     startRelay();
   }
-  let relayFailed=false;
   function attach(link){
     if(selected||closed||direct){link.close();return;}
     direct=link;
