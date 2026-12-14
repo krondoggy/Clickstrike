@@ -44,6 +44,14 @@ try{
     await page.waitForFunction(()=>!!window.castleStrike);
     assert.equal(await page.locator('#modes').count(),0);
     assert.equal(await page.getAttribute('body','data-mode'),'frontier');
+    if(!await page.isVisible('#new')){
+      // Online leads on a first visit. The menu remembers the AI tab.
+      assert.equal(await page.getAttribute('#mode-online','aria-selected'),'true');
+      assert.ok(await page.isVisible('#invite'));
+      assert.ok(await page.isHidden('#online'));
+      assert.ok(await page.isHidden('#hall'));
+      await page.click('#mode-ai');
+    }
     assert.ok(await page.isVisible('#new'));
   }
   for(const suffix of ['','?mode=skirmish']){

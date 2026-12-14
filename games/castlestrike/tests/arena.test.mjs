@@ -66,7 +66,7 @@ async function setup(t) {
     await b('ready',{id});
     return id;
   }
-  return {a,b,other,client,invite,match,fight, wait:ms => {time += ms;}, restart() { arena.close(); arena = start(); }};
+  return {a,b,other,client,invite,match,fight,url, wait:ms => {time += ms;}, restart() { arena.close(); arena = start(); }};
 }
 
 test('profiles bind to a browser and usernames are unique, even across restarts', async t => {
@@ -265,4 +265,77 @@ test('both captains reconcile camp previews without double spending',async t=>{
   assert.equal(own.x,-enemy.x);
   assert.equal(own.z,enemy.z);
   assert.deepEqual(east.state.muster.leaders[0],west.state.muster.leaders[3]);
+});
+
+test('ranked vs AI runs a server-side Hard battle with its own ladder', async t => {
+  const {a,b,wait,restart} = await setup(t);
+  await a('solo',{faction:'fake'},400);
+  const {match} = await a('solo',{faction:'alliance'});
+  assert.equal(match.solo,true);
+  assert.equal(match.opponent,'Hard_AI');
+  await a('challenge',{name:'Bea',teamSize:1,faction:'alliance'},409);
+  const waiting = await a('sync',{id:match.id});
+  assert.equal(waiting.phase,'waiting');
+  assert.deepEqual(waiting.humans,[0]);
+  assert.equal(waiting.difficulty,'hard');
+  assert.notEqual(waiting.opponentFaction,'alliance');
+  await b('sync',{id:match.id},404);
+  assert.equal((await a('ready',{id:match.id})).phase,'playing');
+  await a('order',{id:match.id,cmd:{type:'hire',job:'gold'}});
+  wait(30000);
+  const live = await a('sync',{id:match.id});
+  // The browser's replica must stay in lockstep with the server's AI.
+  const view = replica(live);
+  assert.equal(view.state.muster.tick,live.tick);
+  assert.ok(live.tick >= 300);
+  const resigned = await a('resign',{id:match.id});
+  assert.equal(resigned.phase,'finished');
+  assert.equal(resigned.winner,3);
+  assert.equal(resigned.delta,-16);
+  restart();
+  const lobby = await a('lobby');
+  assert.deepEqual(lobby.me.ai,{rating:984,wins:0,losses:1,best:null});
+  assert.deepEqual(lobby.ai.map(p => p.name),['Atlas']);
+  assert.deepEqual(lobby.boards[1],[]);
+});
+
+test('a lone vs AI disconnect counts as a loss', async t => {
+  const {a,wait} = await setup(t);
+  const {match:{id}} = await a('solo',{faction:'storm'});
+  await a('ready',{id});
+  wait(61000);
+  const result = await a('sync',{id});
+  assert.equal(result.winner,3);
+  assert.equal(result.reason,'Commander disconnected.');
+});
+
+test('the public summary counts visitors and battles without a session', async t => {
+  const {a,url,fight,wait} = await setup(t);
+  const look = async visitor => {
+    const response = await fetch(url + (visitor ? '?visitor=' + visitor : ''), {headers:{origin:'https://example.org'}});
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('access-control-allow-origin'), '*');
+    assert.ok(!response.headers.has('set-cookie'));
+    return response.json();
+  };
+  // Both commanders are in the lobby until their presence lapses.
+  assert.equal((await look()).online, 2);
+  wait(21000);
+  assert.equal((await look()).online, 0);
+  await look('a'.repeat(32));
+  await look('<script>');
+  assert.equal((await look('b'.repeat(32))).online, 2);
+  await fight(1);
+  const {match:{id}} = await a('lobby');
+  const busy = await look();
+  assert.deepEqual(busy.battles,{ranked:1, ai:0});
+  assert.ok(busy.online >= 2);
+  await a('resign',{id});
+  wait(46000);
+  const later = await look();
+  assert.equal(later.online, 0);
+  assert.deepEqual(later.boards[1].map(p => p.name),['Bea','Atlas']);
+  assert.ok(later.boards[1].length <= 10);
+  assert.deepEqual(later.ai,[]);
+  assert.ok(!JSON.stringify(later).includes('hash'));
 });
