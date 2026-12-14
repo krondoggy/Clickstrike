@@ -9,6 +9,12 @@ export function initRadar(jump){
   const bar=document.getElementById('lane'),map=document.getElementById('radar');
   const c=map.getContext('2d');
   let drag=null,last=null;
+  // The HUD has just written new styles. Reading clientWidth every tick
+  // forces synchronous layout, even when the map dimensions haven't changed.
+  let size;
+  if(typeof ResizeObserver!=='undefined'){
+    new ResizeObserver(([entry])=>{size=entry.contentRect;}).observe(map);
+  }
   function scroll(e){
     const r=map.getBoundingClientRect();
     const x=lanePoint((e.clientX-r.left)/r.width);
@@ -30,17 +36,20 @@ export function initRadar(jump){
     b.onclick=()=>jump((b.dataset.nav==='west'?-1:1)*(KEEP_X-5));
   }
   return (state,field,owner)=>{
-    bar.hidden=state.status!=='playing'||field.overview||field.baseOnly||
+    const hidden=state.status!=='playing'||field.overview||field.baseOnly||
       field.editing&&(field.viewHeight<430||field.viewWidth<680);
-    if(bar.hidden)return;
-    const width=map.clientWidth,h=map.clientHeight,k=Math.min(2,window.devicePixelRatio||1);
+    if(bar.hidden!==hidden)bar.hidden=hidden;
+    if(hidden)return;
+    const width=Math.round(size?.width||map.clientWidth),h=Math.round(size?.height||map.clientHeight);
+    const k=Math.min(2,window.devicePixelRatio||1);
     if(!width||!h)return;
     const w=Math.round(width*k),height=Math.round(h*k);
     if(map.width!==w||map.height!==height){map.width=w;map.height=height;}
     c.setTransform(k,0,0,k,0,0);c.clearRect(0,0,width,h);
     const px=x=>(x/KEEP_X+1)*width*.5;
     const cy=h/2,scaleZ=(cy-3)/FIELD.battlefieldZ;
-    map.setAttribute('aria-valuenow',Math.round(clamp(field.center.x)));
+    const position=String(Math.round(clamp(field.center.x)));
+    if(map.getAttribute('aria-valuenow')!==position)map.setAttribute('aria-valuenow',position);
     c.fillStyle='#473729';c.fillRect(0,cy-FIELD.bridgeZ*scaleZ,width,2*FIELD.bridgeZ*scaleZ);
     c.fillStyle='#c59d6255';c.fillRect(0,cy-.5,width,1);
     c.fillStyle=owner>0?'#50bff5':owner<0?'#fc735e':'#cca761';

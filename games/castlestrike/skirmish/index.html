@@ -223,6 +223,14 @@
     <form method="dialog">
       <button class="icon close" aria-label="Close effects">x</button>
       <div class="eyebrow">Settings</div><h2 id="effects-title">Battle effects</h2>
+      <label for="graphics">Graphics
+        <select id="graphics">
+          <option value="auto">Auto</option>
+          <option value="performance">Performance</option>
+          <option value="high">High</option>
+        </select>
+      </label>
+      <p>Auto adjusts detail during battle. Performance limits rendering to 30 FPS to save power.</p>
       <label for="loudness">Sound volume <output for="loudness" id="percent"></output></label>
       <input type="range" min="0" max="100" step="1" id="loudness">
       <button type="button" id="listen">Preview sound</button>

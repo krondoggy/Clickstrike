@@ -46,8 +46,13 @@ try{
     assert.equal(await page.locator('#modes').count(),0);
     assert.equal(await page.textContent('#new'),'New 3v3 Frontier');
   }
+  await page.click('#menu .preferences');
+  assert.equal(await page.inputValue('#graphics'),'auto');
+  await page.selectOption('#graphics','performance');
+  await page.click('#effects-panel .gold');
   await page.click('#new');
   await page.waitForFunction(()=>castleStrike.battlefield?.renderedState);
+  assert.equal(await page.evaluate(()=>castleStrike.battlefield.quality),'low');
   assert.equal(await page.evaluate(()=>castleStrike.state.muster.leaders[0].peasants.length),0);
   await page.click('#keep');
   await page.click('[data-hire=gold]');
@@ -58,10 +63,21 @@ try{
   await page.click('#keep-panel .close');
   await page.click('#home');
   await page.reload();
+  await page.click('#menu .preferences');
+  assert.equal(await page.inputValue('#graphics'),'performance');
+  await page.selectOption('#graphics','high');
+  await page.click('#effects-panel .gold');
   await page.click('#continue');
   await page.waitForFunction(()=>castleStrike.battlefield?.renderedState);
   assert.equal(await page.evaluate(()=>castleStrike.state.muster.leaders[0].peasants.length),1);
   assert.equal(await page.evaluate(()=>castleStrike.state.muster.leaders[0].houses),2);
+  assert.equal(await page.evaluate(()=>castleStrike.battlefield.quality),'high');
+  await page.click('#home');
+  await page.click('#menu .preferences');
+  await page.selectOption('#graphics','auto');
+  await page.click('#effects-panel .gold');
+  await page.click('#continue');
+  assert.equal(await page.evaluate(()=>castleStrike.battlefield.budget.mode),'auto');
   // Reuse the same page and renderer. Compare identical opening views after
   // the assets have warmed up, and check that old match snapshots can die.
   const client=await page.context().newCDPSession(page);

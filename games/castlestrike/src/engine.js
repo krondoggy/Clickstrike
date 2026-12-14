@@ -300,7 +300,9 @@ function makeEngine(state, rules) {
     refreshStatuses(target);
   };
   const refreshStatuses = u => {
-    for (const field of ['poisons', 'slows', 'armorBreaks']) u[field] = u[field].filter(v => v.expiresAt > state.time + EPSILON);
+    for (const field of ['poisons', 'slows', 'armorBreaks']) {
+      if (u[field].length) u[field] = u[field].filter(v => v.expiresAt > state.time + EPSILON);
+    }
     const strongest = field => u[field].reduce((best, v) => !best || v.amount > best.amount ? v : best, null);
     const venom = strongest('poisons'), slow = strongest('slows'), armor = strongest('armorBreaks');
     u.poison = venom?.amount || 0; u.poisonTime = venom ? venom.expiresAt - state.time : 0; u.poisonTeam = venom?.team || null;
@@ -503,10 +505,12 @@ function makeEngine(state, rules) {
     for (const action of after) action();
   };
   const processAttacks = () => {
-    const byId = new Map([...state.units, ...state.structures].map(u => [u.id, u]));
+    if (!state.pendingAttacks.length && !state.projectiles.length) return;
     // Release due attacks together before resolving any impacts at that timestamp.
     // Once released, a projectile remains dangerous even if its caster dies.
     const times = [...new Set([...state.pendingAttacks.map(a => a.releaseAt), ...state.projectiles.map(a => a.impactAt)].filter(t => t <= state.time + EPSILON))].sort((a, b) => a - b);
+    if (!times.length) return;
+    const byId = new Map([...state.units, ...state.structures].map(u => [u.id, u]));
     for (let i = 0; i < times.length; i++) {
       const time = times[i];
       const releasing = state.pendingAttacks.filter(a => a.releaseAt <= time + EPSILON);
@@ -641,10 +645,12 @@ function makeEngine(state, rules) {
       for (const key of ['curseTime', 'hasteTime', 'rallyTime', 'abilityCooldown']) u[key] = Math.max(0, u[key] - dt);
       if (u.rallyTime <= 0 && !(mode && u.escortUntil > state.time)) u.shield = 0;
       if (u.lifespan !== null && u.age >= u.lifespan - EPSILON) { u.hp = 0; interrupt(u); sound('death', u); continue; }
-      const boundaries = [previousTime, ...u.poisons.map(p => p.expiresAt).filter(t => t > previousTime && t < state.time), state.time].sort((a, b) => a - b);
-      for (let i = 1; i < boundaries.length && u.hp > 0; i++) {
-        const active = u.poisons.filter(p => p.expiresAt > boundaries[i - 1] + EPSILON).sort((a, b) => b.amount - a.amount)[0];
-        if (active) hurt(u, active.amount * (boundaries[i] - boundaries[i - 1]), active.team, 'magic', { id: active.sourceId, unitId: active.unitId, team: active.team, range: 0 });
+      if (u.poisons.length) {
+        const boundaries = [previousTime, ...u.poisons.map(p => p.expiresAt).filter(t => t > previousTime && t < state.time), state.time].sort((a, b) => a - b);
+        for (let i = 1; i < boundaries.length && u.hp > 0; i++) {
+          const active = u.poisons.filter(p => p.expiresAt > boundaries[i - 1] + EPSILON).sort((a, b) => b.amount - a.amount)[0];
+          if (active) hurt(u, active.amount * (boundaries[i] - boundaries[i - 1]), active.team, 'magic', { id: active.sourceId, unitId: active.unitId, team: active.team, range: 0 });
+        }
       }
       refreshStatuses(u);
       if (u.hp <= 0) continue;
@@ -654,16 +660,20 @@ function makeEngine(state, rules) {
       if (u.stunTime > EPSILON) interrupt(u);
     }
     processAttacks();
-    const living = state.units.filter(u => u.hp > 0);
     const context = buildTacticalContext(state, rules?.limitX, rules?.field);
-    const teams = { player: living.filter(u => u.team === 'player'), enemy: living.filter(u => u.team === 'enemy') };
+    const living = context.units;
+    const teams = { player: [], enemy: [] };
+    for (const unit of living) teams[unit.team].push(unit);
+    // All choices this tick see the same pre-movement roster. Rechecks still
+    // reject targets killed by a spell via chooseTacticalTarget's legal check.
+    const candidates = { player: teams.player.slice(), enemy: teams.enemy.slice() };
+    for (const structure of context.structures) candidates[structure.team].push(structure);
     const targets = new Map();
     const pendingBySource = new Map(state.pendingAttacks.map(a => [a.sourceId, a]));
     for (const u of living) {
       if (u.hp <= 0 || u.stunTime > EPSILON) { u.action = 'idle'; continue; }
-      const candidates = [...teams[other(u.team)], ...state.structures.filter(s => s.team !== u.team && s.hp > 0)];
       const pending = pendingBySource.get(u.id);
-      const target = pending ? context.byId.get(pending.targetId) : chooseTacticalTarget(u, candidates, context);
+      const target = pending ? context.byId.get(pending.targetId) : chooseTacticalTarget(u, candidates[other(u.team)], context);
       targets.set(u.id, target);
     }
     // Heals must not change a victim's apparent remaining health halfway through
@@ -678,7 +688,7 @@ function makeEngine(state, rules) {
       let target = targets.get(u.id);
       if (!target || target.hp <= 0) { u.action = 'idle'; continue; }
       if (!winding.has(u.id) && (context.reservations.get(target.id) || 0) >= target.hp + (target.shield || 0)) {
-        target = chooseTacticalTarget(u, [...teams[other(u.team)], ...state.structures.filter(s => s.team !== u.team && s.hp > 0)], context) || target;
+        target = chooseTacticalTarget(u, candidates[other(u.team)], context) || target;
       }
       u.targetId = target.id;
       if (winding.has(u.id)) {
@@ -703,7 +713,7 @@ function makeEngine(state, rules) {
       let target = intent.target;
       if (!target || target.hp <= 0) continue;
       if ((context.reservations.get(target.id) || 0) >= target.hp + (target.shield || 0)) {
-        target = chooseTacticalTarget(u, [...teams[other(u.team)], ...state.structures.filter(s => s.team !== u.team && s.hp > 0)], context) || target;
+        target = chooseTacticalTarget(u, candidates[other(u.team)], context) || target;
       }
       u.targetId = target.id;
       const reach = getAttackReach(u, target);
@@ -720,13 +730,20 @@ function makeEngine(state, rules) {
       if (tower.hp <= 0) continue;
       tower.cooldown = Math.max(0, tower.nextAttackAt - state.time);
       if (tower.attackPose && tower.attackPose.recoveryAt <= state.time + EPSILON) tower.attackPose = null;
-      if (state.pendingAttacks.some(a => a.sourceId === tower.id)) continue;
-      const range = tower.kind === 'castle' ? 15 : 13;
-      const target = teams[other(tower.team)].filter(u => u.hp > 0 && distance(u, tower) <= range).sort((a, b) => distance(a, tower) - distance(b, tower) || a.id.localeCompare(b.id))[0];
-      if (target && tower.cooldown <= EPSILON) attack(tower, target, Math.max(previousTime, tower.nextAttackAt));
+      if (tower.cooldown > EPSILON || winding.has(tower.id)) continue;
+      let target = null, nearest = tower.kind === 'castle' ? 15 : 13;
+      for (const u of teams[other(tower.team)]) {
+        if (u.hp <= 0 || Math.abs(u.x - tower.x) > nearest || Math.abs(u.z - tower.z) > nearest) continue;
+        const d = distance(u, tower);
+        if (d < nearest || (d === nearest && (!target || u.id.localeCompare(target.id) < 0))) {
+          nearest = d;
+          target = u;
+        }
+      }
+      if (target) attack(tower, target, Math.max(previousTime, tower.nextAttackAt));
     }
     state.units = state.units.filter(u => u.hp > 0);
-    state.pendingAttacks = state.pendingAttacks.filter(a => state.units.some(u => u.id === a.sourceId && u.hp > 0) || state.structures.some(s => s.id === a.sourceId && s.hp > 0));
+    state.pendingAttacks = state.pendingAttacks.filter(a => context.byId.get(a.sourceId)?.hp > 0);
     updateTelemetry();
 
     let pressure;

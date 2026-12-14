@@ -105,7 +105,7 @@ export function createWorld(scene, reserveGround = () => false, bridgeZ = 9.3, {
   }
   const greens = [['#2b6344', '#3c7a45', '#618a44'], ['#315d3c', '#528242', '#729946'], ['#285950', '#387057', '#5b8855']];
   const foliageMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, map: leafTexture(), roughness: 1, metalness: 0, flatShading: false });
-  const scenery = [];
+  const scenery = [], trees = [];
   for (let i = 0; i < 3; i++) {
     const p = [];
     part(p, 'taper', '#5a4b33', 0, 1.7, 0, .61, 3.4, .6);
@@ -120,14 +120,22 @@ export function createWorld(scene, reserveGround = () => false, bridgeZ = 9.3, {
     // A forest-wide instance batch intersects nearly every camera view. Divide
     // it into six columns and four rows so Three can cull whole groves in
     // either the camera or light pass, while sharing one shape per species.
-    const shape = bake(p), groves = new Map();
+    // Smaller canopies retain the same seeded positions, colors and sizes.
+    // Reuse the existing sphere bounds to keep culling conservative.
+    const canopy = kind => bake(p.map(piece=>piece.kind==='foliage'?{...piece,kind}:piece));
+    const shape = paintTerrain?bake(p):canopy('sphere'), groves = new Map();
+    const distant = !paintTerrain && i!==2 ? canopy('rock') : shape;
     for (const transform of treeTransforms[i]) {
       const [x, , z] = transform;
       const key = Math.floor(x / 33) + ':' + Math.floor(z / 45);
       if (!groves.has(key)) groves.set(key, []);
       groves.get(key).push(transform);
     }
-    for (const grove of groves.values()) scenery.push(instanced(scene, shape, grove, true, foliageMaterial));
+    for (const grove of groves.values()) {
+      const mesh=instanced(scene, shape, grove, true, foliageMaterial);
+      scenery.push(mesh);
+      if(distant!==shape)trees.push({mesh,shape,distant});
+    }
   }
   for (let i = 0; i < 150; i++) {
     const x = r() * 110 - 55, z = r() * 52 - 26;
@@ -200,7 +208,13 @@ export function createWorld(scene, reserveGround = () => false, bridgeZ = 9.3, {
   shrine.position.set(0, 0, -bridgeZ - 3.6); scene.add(shrine);
   const ring = new THREE.Mesh(new THREE.RingGeometry(2.7, 2.82, 48), new THREE.MeshBasicMaterial({ color: '#afd8b3', transparent: true, opacity: .52, side: THREE.DoubleSide }));
   ring.rotation.x = -Math.PI / 2; ring.position.set(0, .31, 0); scene.add(ring);
-  return { ground, water, foam, flames, crystal, crystalMaterial, scenery, ring, animate(time, control = 0) {
+  let far=false;
+  function setDistant(value){
+    if(far===value)return;
+    far=value;
+    for(const {mesh,shape,distant} of trees)mesh.geometry=far?distant:shape;
+  }
+  return { ground, water, foam, flames, crystal, crystalMaterial, scenery, ring, setDistant, animate(time, control = 0) {
     foam.position.z = (time * .16) % 1.2;
     waterMaterial.color.setHSL(.49, .49, .29 + Math.sin(time * .9) * .012);
     flames.forEach((f, i) => { f.scale.y = .7 + Math.sin(time * 10 + i * 3.7) * .13; f.rotation.y = time + i; });

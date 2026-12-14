@@ -77,6 +77,10 @@ During combat, open **Scout** to review an enemy commander's last wave. Select a
 
 Turn off **Combat text** in Battle effects to hide damage, healing and special names. The full map and reduced motion mode omit this text. At the end of the game, the report counts actual deployments by all six commanders and excludes summoned guards.
 
+### Graphics and battery use
+
+Open **Battle effects** from the title screen or pause menu. **Auto** adapts battlefield resolution and detail as the match runs. Choose **Performance** for a lower resolution and a 30 FPS limit, or **High** to favor detail. The setting is saved in this browser. Clock speed, troop behavior and the size of the interface stay the same.
+
 ## Training unit skills
 
 Every recruited troop has a special in addition to its normal attacks and faction traits. It casts automatically after the first attack, then again when its cooldown ends and it has a target in range. Siege specials can hit buildings. Summoned guards cannot cast.

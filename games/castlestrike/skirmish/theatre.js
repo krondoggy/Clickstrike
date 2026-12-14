@@ -1,3 +1,4 @@
+import { TroopBatches } from './troop-batches.js';
 import { warTable } from './war-table.js';
 import { equip } from './regalia.js';
 import { paintRanges } from './ranges.js';
@@ -116,7 +117,7 @@ function weatherBridge(scene){
   wear.rotation.x=-Math.PI/2;wear.position.y=.292;wear.renderOrder=-3;scene.add(wear);
 }
 
-function landscape(world,scene,table,frontier){
+function landscape(world,scene,table,frontier,budget){
   weatherBridge(scene);
   // Group nearby scenery so looking at the bridge skips the distant camps.
   const p=[];
@@ -161,7 +162,7 @@ function landscape(world,scene,table,frontier){
     districts.get(key).push(piece);
   }
   for(const district of districts.values())scene.add(bakedMesh(district));
-  paintRoad(world,frontier);
+  paintRoad(world,frontier,budget);
   return fires;
 }
 
@@ -187,6 +188,7 @@ export class WarField extends Battlefield {
     container.appendChild(this.fx);this.ink=this.fx.getContext('2d');
     this.aftermath=new Aftermath(this.fallback?null:this.scene);
     if(this.fallback)return;
+    this.troopBatches=new TroopBatches(this.scene,this.unitGroup);
     this.scene.fog.color.set('#68717c');
     this.sun.color.set('#ffcf93'); this.sun.intensity=2.42;
     this.sun.position.set(-122,136,76);this.sun.shadow.radius=3;
@@ -201,7 +203,7 @@ export class WarField extends Battlefield {
     this.renderer.toneMappingExposure=1.05;
     this.scene.children.find(x=>x.isHemisphereLight)?.color.set('#a7bfeb');
     const rim = new THREE.DirectionalLight('#8fc8ff',.98);rim.position.set(10,15,-33);this.scene.add(rim);
-    this.fires=landscape(this.world,this.scene,this.table,this.frontier);
+    this.fires=landscape(this.world,this.scene,this.table,this.frontier,this.budget);
     this.seal=crossing(this.scene,this.world);
     this.bases=(this.frontier?estates:CAMPS).map((camp,i)=>settlement(this.scene,camp,COLORS[i],this.sites));
     if(this.frontier){
@@ -397,6 +399,11 @@ export class WarField extends Battlefield {
     // flyers, shadows and swinging weapons to cross either screen edge.
     const dx=this.width/2+7,dz=this.width*this.viewHeight/this.viewWidth*.8+14;
     visible=visible.filter(u=>Math.abs(u.x-this.center.x)<=dx&&Math.abs(u.z-this.center.z)<=dz);
+    // Hysteresis avoids rebuilding distant rigs repeatedly at a zoom boundary.
+    const scale=this.viewWidth/this.width, tier=this.budget?.tier??3;
+    const dense=visible.length>=(this.compactUnits?32:48);
+    const threshold=tier===0?26:tier===1?16:8;
+    this.compactUnits=scale<threshold+(this.compactUnits?1:0)||(tier<3&&dense&&scale<28);
     super._syncUnits(visible);
     const color=new THREE.Color();let index=0;
     for(const u of visible){
@@ -416,12 +423,14 @@ export class WarField extends Battlefield {
         if(type==='flying')root.position.y=.4;
       }else if(this.viewWidth<700)root.scale.multiplyScalar(1.1);
     }
+    this.troopBatches.sync();
   }
   onFrame(frame){
     if(frame.reset)this.dust.length=0;
     // Track interpolated fighters on the same frame as their rings and bars.
     if(this.following)this.track(frame,this.viewDelta);
     this.fly(this.viewDelta);
+    this.world?.setDistant?.(this.viewWidth/this.width<6);
     this.harvest?.(this,this.renderedState);
     const cues=this.contacts.read(frame,frame.time,this.audioEvents);
     this.audioEvents=[];
@@ -443,6 +452,7 @@ export class WarField extends Battlefield {
   }
   ambient(s,dt,owner){
     const c=this.ink,w=this.viewWidth,h=this.viewHeight,t=this.clock,scale=w/this.width;
+    const lean=this.quality==='low';
     if(this.fx.width!==w||this.fx.height!==h){this.fx.width=w;this.fx.height=h;}
     c.clearRect(0,0,w,h);
     // Fade into the shadow of the forest beyond its outermost trees. On a
@@ -460,13 +470,13 @@ export class WarField extends Battlefield {
     for(const f of this.fires||[]){
       if(Math.abs(f.x-this.center.x)>this.width*.55+2)continue;
       this.glow(f.x,f.z,2.43,'#ff801d',scale*1.9,.53+Math.sin(t*10+f.x+f.z)*.11);
-      if(scale<7||this.reducedMotion)continue;
+      if(lean||scale<7||this.reducedMotion)continue;
       for(let j=0;j<5;j++){
         const a=(t*.63+j*.2+noise(f.x*f.z+j))%1;
         this.glow(f.x+Math.cos(f.z+j*5+a*2)*.46+a*.53,f.z,2.65+a*1.96,'#ff9c33',scale*.1,1-a);
       }
     }
-    for(let n=0;n<82;n++){
+    if(!lean&&Math.abs(this.center.x)<this.width/2+6)for(let n=0;n<82;n++){
       const z=(n*3.27+t*.71)%90-45;
       if(Math.abs(z)<bridgeZ+1)continue;
       const p=this.project(noise(n+46)*9.4-4.7,z);
@@ -493,7 +503,7 @@ export class WarField extends Battlefield {
     // A light puff at toe-off, using the articulated foot after rendering.
     // Keep it at the contact point as the formation moves on.
     if(this.reducedMotion)this.dust.length=0;
-    if(dt>0&&scale>7)for(const u of s.units){
+    if(!lean&&dt>0&&scale>7)for(const u of s.units){
       if(this.dust.length>=96)break;
       if(u.hp<=0||Math.abs(u.x-this.center.x)>this.width*.55)continue;
       const data=this.units.get(u.id)?.userData;
@@ -525,6 +535,10 @@ export class WarField extends Battlefield {
     c.moveTo(-8,-11);c.lineTo(0,-8);c.lineTo(8,-11);c.lineTo(0,0);c.closePath();
     c.fillStyle='#ffdf77';c.strokeStyle='#231610';c.lineWidth=2;
     c.stroke();c.fill();c.restore();
+  }
+  applyBudget(){
+    this.quality=this.budget.tier===0?'low':'high';
+    this.resize();
   }
   draw(s,dt,events=[]){
     if(this.lastState!==s){
@@ -574,6 +588,7 @@ export class WarField extends Battlefield {
     return this.cues;
   }
   destroy(){
+    this.troopBatches?.destroy();
     this.fx.remove();
     super.destroy();
   }

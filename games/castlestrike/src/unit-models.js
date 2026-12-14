@@ -274,7 +274,15 @@ function infantry(id,add,c) {
   return {scale,height:mounted?4.19:ghoul?2.48:3.19*scale,type:mounted?'mounted':ghost?'ghost':'humanoid',heavy,caster};
 }
 
-function buildTemplate(model,team) {
+// Preserve every joint, weapon, team color and animation. Small silhouettes
+// don't need the extra bevels, rivets and curved surfaces of the unit guide.
+const simpleShapes={armor:'facet',sphere:'rock',torus:'band',cylinder:'facet',drum:'facet'};
+function compactParts(parts){
+  return parts.filter(({sx,sy,sz},i)=>i===0||Math.max(sx,sy,sz)>=.25)
+    .map(p=>simpleShapes[p.kind]?{...p,kind:simpleShapes[p.kind]}:p);
+}
+
+function buildTemplate(model,team,compact) {
   const recruit=EXPANSION[model];
   const rig=recruit?.rig||model;
   const chunks=[],colors=palette(rig,team);
@@ -296,13 +304,31 @@ function buildTemplate(model,team) {
   if(recruit)sculpt(recruit,chunks,colors,spec);
   dressUnit(model,chunks,colors,spec);
   const finish=finishFor(colors);
-  return {...spec,rig,chunks:chunks.map(({parts,...chunk})=>({...chunk,geometry:bake(parts,finish)}))};
+  return {...spec,rig,chunks:chunks.map(({parts,...chunk})=>({...chunk,geometry:bake(compact?compactParts(parts):parts,finish)}))};
 }
 
-export function createUnitModel(model,team='player'){
-  const key=model+':'+team;
-  if(!templates.has(key))templates.set(key,buildTemplate(model,team));
-  const {chunks,scale,...spec}=templates.get(key),root=new THREE.Group(),limbs={};
+function template(model,team,compact){
+  const key=model+':'+team+(compact?':compact':'');
+  if(!templates.has(key))templates.set(key,buildTemplate(model,team,compact));
+  return templates.get(key);
+}
+
+// Both detail levels use exactly the same joints. Swap only the shared
+// geometry when zooming, preserving gait, pose and raycast identity.
+export function setUnitDetail(root,compact){
+  const d=root.userData;
+  if(d.compact===compact)return;
+  for(const {name,geometry} of template(d.model,d.team,compact).chunks){
+    const limb=d.limbs[name];
+    limb.geometry=geometry;
+    limb.userData.plain=geometry;
+  }
+  d.compact=compact;
+  d.gear=undefined; // refit any promotions to the new base geometry
+}
+
+export function createUnitModel(model,team='player',compact=false){
+  const {chunks,scale,...spec}=template(model,team,compact),root=new THREE.Group(),limbs={};
   for(const {name,parent,geometry,offset} of chunks){
     const mesh=new THREE.Mesh(geometry,figures);
     mesh.name=name;
@@ -314,6 +340,6 @@ export function createUnitModel(model,team='player'){
     limbs[name]=mesh;
   }
   root.scale.setScalar(scale);
-  root.userData={...spec,model,team,baseScale:scale,limbs,joints:Object.values(limbs),phase:Math.random()*Math.PI*2};
+  root.userData={...spec,model,team,compact,baseScale:scale,limbs,joints:Object.values(limbs),phase:Math.random()*Math.PI*2};
   return root;
 }

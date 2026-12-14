@@ -81,7 +81,7 @@ export function miniature(canvas){
 
 // Cache small, quantized frames for the non-WebGL battlefield only. Project
 // the left and right teams with their own cloth, then mirror the screen pose.
-export function canvasFigures(){
+export function canvasFigures(compact=false){
   const poses=new Map(),models=new Map(),limit=360;
   const temp=document.createElement('canvas');
   temp.width=144;temp.height=120;
@@ -94,7 +94,7 @@ export function canvasFigures(){
     let sprite=poses.get(key);
     const flyer=spec.role==='flying',camp=unit.rosterId==='plan';
     if(!sprite){
-      if(!models.has(id+team))models.set(id+team,createUnitModel(id,team));
+      if(!models.has(id+team))models.set(id+team,createUnitModel(id,team,compact));
       const model=models.get(id+team),phase=step*Math.PI/5;
       Object.assign(model.userData,{stridePhase:phase,wheelAngle:phase,phase:0,walkBlend:moving?1:0});
       model.rotation.y=1.045;

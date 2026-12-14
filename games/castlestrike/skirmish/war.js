@@ -1,3 +1,4 @@
+import { RenderBudget } from './render-budget.js';
 import { bindPlacement, bindRecruitDrag, formationHistory, locateMarker } from './placement.js';
 import { serviceSheet, pathChoices, scoreboard, matchHonors } from './reports.js';
 import { veteran } from './veterans.js';
@@ -78,6 +79,16 @@ all('.sound').forEach(b=>b.onclick=()=>{
 });
 updateSound();
 const panel=$('effects-panel'), loudness=$('loudness');
+const graphics=$('graphics');
+const budget=new RenderBudget(read(SAVE_KEY+'-graphics'),
+  matchMedia('(pointer: coarse)').matches||Math.min(innerWidth,innerHeight)<600||
+  navigator.deviceMemory<=4||navigator.hardwareConcurrency<=4);
+graphics.value=budget.mode;
+graphics.onchange=()=>{
+  budget.select(graphics.value);
+  field?.applyBudget();
+  try{localStorage.setItem(SAVE_KEY+'-graphics',budget.mode);}catch{}
+};
 loudness.value=Math.round(audio.settings.masterVolume*100);
 $('blood').checked=blood;
 $('feedback').checked=feedback;
@@ -232,6 +243,11 @@ const glyphs={
 const glyph=k=>'<svg class="'+k+'" viewBox="0 0 24 24" aria-hidden="true"><path d="'+glyphs[k]+'"/></svg>';
 const setHTML=(node,html)=>{if(node._html!==html){node.innerHTML=html;node._html=html;}};
 const changeText=(id,t)=>{if($(id).textContent!==String(t))$(id).textContent=t;};
+// Reflected DOM properties can invalidate styles even when assigned the same
+// value. In particular, the follow camera runs layout on every rendered frame.
+const hide=(node,hidden)=>{if(node.hidden!==hidden)node.hidden=hidden;};
+const disable=(node,disabled)=>{if(node.disabled!==disabled)node.disabled=disabled;};
+const attr=(node,key,value)=>{if(node.getAttribute(key)!==value)node.setAttribute(key,value);};
 const edits=formationHistory();
 let lastBoard;
 function enter(match){
@@ -245,7 +261,7 @@ function enter(match){
   shownWave=s.wave;paid=frontier?s.muster.leaders[0].delivery?.tick:Math.floor(s.muster.tick/100);
   if(!field){
     field=new WarField($('field'),{
-      frontier,
+      frontier,budget,
       onSelect(u){
         if(!u){
           if(inspected!==null)clearSelection();
@@ -274,7 +290,8 @@ function enter(match){
   }
   field.aftermath.setBlood(blood);field.combatText.enabled=feedback;
   field.tokens=$('tokens').getAttribute('aria-pressed')==='true';
-  field.selected=null;field.dust=[];field.resize();
+  budget.reset();
+  field.selected=null;field.dust=[];field.applyBudget();
   const planning=beforeMarch(s);
   field.view(planning,true,!planning&&field.viewWidth>=700,0,frontier&&planning&&!me().some(Boolean));
   if(!planning&&s.status==='playing')field.follow(s);
@@ -286,7 +303,7 @@ function enter(match){
   $('roster').innerHTML=TROOPS[s.faction].map((d,i)=>card(d,i,frontier)).join('');
   updateHud();field.draw(s,0);layout();save();
   // Give the player the full countdown even on a cold WebGL start.
-  previous=0;lastSave=performance.now();
+  previous=nextFrame=0;lastSave=performance.now();
 }
 function fresh(seed = crypto.getRandomValues(new Uint32Array(1))[0],allies=allyInputs.map(el=>el.value)) {
   audio.play('recruit');
@@ -460,10 +477,16 @@ $('roster').onpointermove=e=>{
 $('roster').onpointerleave=()=>{hover=null;details();};
 $('roster').onfocusin=e=>{if(e.target.matches(':focus-visible')){hover=e.target.dataset.unit;details();}};
 $('roster').onfocusout=()=>{hover=null;details();};
+let tooltipKey;
 function details(){
-  const box=$('details');box.hidden=!hover||!$('inspection').hidden||$('roster').classList.contains('carrying');
+  const box=$('details');
+  hide(box,!hover||!$('inspection').hidden||$('roster').classList.contains('carrying'));
   if(box.hidden)return;
-  setHTML(box,'<div class="book-portrait">'+portrait(hover)+'</div>'+description(hover,nextTurnWave(game.state),1,false,game.state.muster.leaders[0].forge,game.state.muster.leaders[0].skills[hover]));
+  const {forge,skills}=game.state.muster.leaders[0],wave=nextTurnWave(game.state);
+  const key=[hover,wave,forge.power,forge.health,forge.haste,skills[hover]].join('/');
+  if(tooltipKey===key)return;
+  tooltipKey=key;
+  setHTML(box,'<div class="book-portrait">'+portrait(hover)+'</div>'+description(hover,wave,1,false,forge,skills[hover]));
 }
 document.addEventListener('keydown',e=>{
   if(e.key==='Tab'&&!e.shiftKey&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&!menuOpen()&&!finished&&
@@ -553,44 +576,49 @@ function layout(){
   field.layoutKey=key;
   const edit=field.editing;
   const board=edit&&!field.baseOnly;
-  $('board').hidden=$('formation-trim').hidden=!board;
+  hide($('board'),!board);
+  hide($('formation-trim'),!board);
   $('field').classList.toggle('editing',edit);
-  $('preview-label').hidden=!field.baseOnly||field.viewHeight<310;
-  $('base-view').hidden=!edit;
+  hide($('preview-label'),!field.baseOnly||field.viewHeight<310);
+  hide($('base-view'),!edit);
   changeText('base-view',field.baseOnly?'Formation':'My base');
-  $('crossing').hidden=edit;
+  hide($('crossing'),edit);
   const scale=field.viewWidth/field.width;
   // The whole 180m road fits across a portrait screen, but the landmarks
   // are too small to tap accurately at this scale.
   const extra=field.viewHeight/2-(frontier?74:47)*scale;
   const summary=$('map-summary');
-  summary.hidden=!field.overview||scale>=5||extra<134||field.center.z!==0||!!field.cameraTarget;
+  hide(summary,!field.overview||scale>=5||extra<134||field.center.z!==0||!!field.cameraTarget);
   if(!summary.hidden)summary.style.setProperty('--gap',Math.round(extra*.5)+'px');
   const project=(x,z)=>field.project(x,z);
   const at=(node,x,y)=>{node.style.left=x+'px';node.style.top=y+'px';};
-  const p=project(CAMPS[0].x,CAMPS[0].z);
-  const depth=project(0,YARD_DEPTH/2).y-project(0,-YARD_DEPTH/2).y;
-  for(const node of [$('board'),$('formation-trim')]){
-    at(node,p.x,p.y);node.style.width=YARD_WIDTH*scale+'px';node.style.height=depth+'px';
+  if(board){
+    const p=project(CAMPS[0].x,CAMPS[0].z);
+    const depth=project(0,YARD_DEPTH/2).y-project(0,-YARD_DEPTH/2).y;
+    for(const node of [$('board'),$('formation-trim')]){
+      at(node,p.x,p.y);node.style.width=YARD_WIDTH*scale+'px';node.style.height=depth+'px';
+    }
+    const headroom=p.y-depth/2-(field.viewWidth<560?74:44);
+    $('formation-trim').style.setProperty('--lift',Math.max(0,Math.min(17,headroom))+'px');
+    $('formation-trim').classList.toggle('compact',YARD_WIDTH*scale<390);
+    $('formation-trim').classList.toggle('slim',YARD_WIDTH*scale<287);
+    $('formation-trim').classList.toggle('tight',field.viewHeight-depth<116);
   }
-  const headroom=p.y-depth/2-(field.viewWidth<560?74:44);
-  $('formation-trim').style.setProperty('--lift',Math.max(0,Math.min(17,headroom))+'px');
-  $('formation-trim').classList.toggle('compact',YARD_WIDTH*scale<390);
-  $('formation-trim').classList.toggle('slim',YARD_WIDTH*scale<287);
-  $('formation-trim').classList.toggle('tight',field.viewHeight-depth<116);
   for(const [i,camp] of CAMPS.entries()){
     const label=$('camps').children[i],q=project(camp.x,camp.z);
+    hide(label,edit||q.y<24||q.y>field.viewHeight||q.x<0||q.x>field.viewWidth);
+    if(label.hidden)continue;
     at(label,q.x,q.y+8);
-    label.hidden=edit||q.y<24||q.y>field.viewHeight||q.x<0||q.x>field.viewWidth;
     label.classList.toggle('compact',scale<5.5);
   }
   for(const b of $('sites').children){
     const site=field.sites[b.dataset.work||'mine'+b.dataset.site],p=project(site.x,site.z);
     const offset=frontier?(b.dataset.work==='village'?7:b.dataset.work==='hall'?6.1:b.dataset.assign==='gold'?5.5:4.5):3.65;
     const y=project(site.x,site.z+offset).y+(frontier?14:0);
+    hide(b,(!edit&&scale<7)||(board&&field.split)||p.x<32||p.x>field.viewWidth-32||y<20||y+18>field.viewHeight);
+    if(b.hidden)continue;
     at(b,p.x,y);
     b.style.setProperty('--model',Math.max(28,scale*(frontier?offset+3.2:4.4))+'px');
-    b.hidden=(!edit&&scale<7)||(board&&field.split)||p.x<32||p.x>field.viewWidth-32||y<20||y+18>field.viewHeight;
   }
 }
 function waveFlash(s){
@@ -624,37 +652,40 @@ function renderMarkers(slots,summary){
   });
 }
 function formation(s){
-  const slots=me(),units=slots.filter(Boolean),edit=field.editing;
+  const slots=me(),edit=field.editing;
   const p=slots[selected],def=UNIT_MAP[p?.id||recruit];
-  const total=units.length,prep=beforeMarch(s);
+  const prep=beforeMarch(s);
   // The same formation appears on the large board and its miniature. A
   // countdown tick, a delivery or a hit in the lane doesn't change either.
   const order=s.muster.log.at(-1);
   if(!lastBoard||lastBoard.order!==order||lastBoard.selected!==selected||lastBoard.recruit!==recruit){
-    lastBoard={order,selected,recruit,count:0,paired:0};
+    lastBoard={order,selected,recruit,count:0,paired:0,units:slots.filter(Boolean)};
     renderMarkers(slots,lastBoard);
   }
-  const {count,paired}=lastBoard;
+  const {count,paired,units}=lastBoard,total=units.length;
   const army=ARMIES[s.faction];
   const focus=selectedUnit(),panel=$('inspection');
   if(!focus&&inspected!==null)inspected=field.selected=null;
-  panel.hidden=$('service-button').hidden=$('close-unit').hidden=!focus;
+  hide(panel,!focus);
+  hide($('service-button'),!focus);
+  hide($('close-unit'),!focus);
   field.rangeFocus=focus?{key:focus.key,circles:ranges(focus.id,focus.stats.range)}:null;
-  $('repeat').disabled=!!focus;
-  $('undo').disabled=!edits.canUndo;
-  $('redo').disabled=!edits.canRedo;
-  $('grid-toggle').hidden=!edit||field.baseOnly;
+  disable($('repeat'),!!focus);
+  disable($('undo'),!edits.canUndo);
+  disable($('redo'),!edits.canRedo);
+  hide($('grid-toggle'),!edit||field.baseOnly);
   const guide=$('line').querySelector('.codex');
-  guide.hidden=!!focus;
+  hide(guide,!!focus);
   const label=recruit?'View stats':'Units';
   if(guide.textContent!==label)guide.textContent=label;
+  let tip;
   if(focus){
     const d=UNIT_MAP[focus.id];
     const side=focus.team==='enemy'?'Enemy':focus.commander?'Ally':'You';
     const owner=focus.commander?side+' · '+NAMES[focus.commander]:side;
     changeText('line-title',veteran(d.id,focus.branch)?.name||d.name);
-    changeText('line-tip',p?'Next march · Tap to move or swap':
-      owner+' · '+name(d.faction)+(focus.live?'':' · Next march'));
+    tip=p?'Next march · Tap to move or swap':
+      owner+' · '+name(d.faction)+(focus.live?'':' · Next march');
     if(panel.dataset.house!==d.faction)panel.dataset.house=d.faction;
     if(panel.dataset.team!==focus.team)panel.dataset.team=focus.team;
     if($('line-title').dataset.house!==d.faction)$('line-title').dataset.house=d.faction;
@@ -664,11 +695,11 @@ function formation(s){
   }else{
     if($('line-title').dataset.house)delete $('line-title').dataset.house;
     changeText('line-title',def?def.name:army.name);
-    changeText('line-tip',!total?'Drag a card here or select it and tap the ground':count?count+' protected · '+total+'/'+CAPACITY+' deployed':paired?paired+' in packs · +15% attack speed':army.tip);
+    tip=!total?'Drag a card here or select it and tap the ground':count?count+' protected · '+total+'/'+CAPACITY+' deployed':paired?paired+' in packs · +15% attack speed':army.tip;
   }
-  $('scout').hidden=prep||field.viewWidth<550&&(edit||!!focus);
-  $('follow').hidden=prep||edit;
-  $('follow').setAttribute('aria-pressed',String(!!field.following));
+  hide($('scout'),prep||field.viewWidth<550&&(edit||!!focus));
+  hide($('follow'),prep||edit);
+  attr($('follow'),'aria-pressed',String(!!field.following));
   changeText('follow',field.following?'Following':'Follow');
   changeText('map-view',edit||!field.overview?'Full map':prep?'My camp':'Bridge view');
   if(field.baseOnly&&!frontier)changeText('preview-label','Your base  ·  Select a building');
@@ -679,41 +710,48 @@ function formation(s){
   const cue=hoverHint==='blocked'?'Overlap':hoverHint==='swap'?'Swap':bonus?bonus.split(' ·')[0].split(' range')[0]:'';
   if(trim.dataset.cue!==hoverHint)trim.dataset.cue=hoverHint;
   changeText('formation-caption',cue||(recruit?def.name+'  ·  '+costLabel(recruit):p?def.name:('Formation  '+total+(frontier?(total===1?' troop':' troops'):'/'+CAPACITY))));
-  if(bonus)changeText('line-tip',bonus);
-  if(recruit){
-    changeText('line-tip',bonus||((repeat?'Repeat · ':'')+'Place '+def.name+' · '+costLabel(recruit)));
-  }
-  if(frontier&&field.baseOnly)changeText('line-tip',prep?'Choose a recruit to open your formation':'Select a troop to edit your next wave');
-  const atLimit=full(s.muster.leaders[0]);
-  for(const card of $('roster').children){
-    const u=UNIT_MAP[card.dataset.unit],lock=unlock(u)>s.muster.leaders[0].keep,max=u.hero&&units.some(p=>p.id===u.id);
-    const stats=profile(u.id,1,nextTurnWave(s),false,s.muster.leaders[0].forge);
-    setHTML(card.querySelector('.stats'),glyph('hp')+fmt(stats.maxHp)+' '+glyph('hit')+fmt(stats.damage));
-    const tier=s.muster.leaders[0].skills[u.id]||0;
-    setHTML(card.querySelector('.skill-pips'),'<i></i>'.repeat(tier));
-    card.classList.toggle('locked',lock||!!max);
-    card.classList.toggle('poor',atLimit||spendableGold(s.muster.leaders[0])<price(u.id)||frontier&&s.muster.leaders[0].lumber<lumberPrice(u.id)||lock||!!max);
-    const pressed=String(recruit===u.id);
-    if(card.getAttribute('aria-pressed')!==pressed)card.setAttribute('aria-pressed',pressed);
-    const copies=units.filter(p=>p.id===u.id).length;
-    const badge=card.querySelector('.copies');
-    if(badge.hidden!==!copies)badge.hidden=!copies;
-    if(badge.textContent!==String(copies))badge.textContent=copies;
-    setHTML(card.querySelector('.purchase'),max?'Recruited':lock?'<i class="lock"></i>'+keepName(unlock(u)):
-      frontier?purchase(u.id,s.muster.leaders[0],price(u.id)):'<i class="coin"></i>'+price(u.id));
-  }
-  $('actions').hidden=!p;$('mini').hidden=!!p;
+  if(frontier&&field.baseOnly)tip=prep?'Choose a recruit to open your formation':'Select a troop to edit your next wave';
+  else if(bonus)tip=bonus;
+  else if(recruit)tip=(repeat?'Repeat · ':'')+'Place '+def.name+' · '+costLabel(recruit);
+  changeText('line-tip',tip);
+  refreshRoster(s.muster.leaders[0],nextTurnWave(s),lastBoard);
+  hide($('actions'),!p);
+  hide($('mini'),!!p);
   if(p){
     const path=veteran(p.id,p.branch),cost=p.rank===3?0:upgrade(p);
     $('rank').title=path?path.name:p.rank>=2?'Choose a permanent veteran path':'Promote for +32% base health and damage';
-    $('rank').disabled=!!path||spendableGold(s.muster.leaders[0])<cost;
+    disable($('rank'),!!path||spendableGold(s.muster.leaders[0])<cost);
     changeText('rank',path?'Veteran':p.rank===3?'Choose path':(p.rank===2?'Evolve':'Promote')+' · '+cost+'g');
     changeText('dismiss','Dismiss · +'+refund(s,p)+'g'+(frontier?' '+lumberRefund(s,p)+'L':''));
   }
-  $('march').disabled=s.status==='preparation'&&!total;
+  disable($('march'),s.status==='preparation'&&!total);
   changeText('march',opening(s)?(edit&&!field.baseOnly?'My base':'Set formation'):
     prep?'Begin battle':edit?'Watch battle':'Edit formation');
   details();
+}
+function refreshRoster(leader,wave,board){
+  // Orders (including training), new matches and changing the selected card
+  // replace the board. Between orders only income and hero growth affect it.
+  const budget=spendableGold(leader);
+  if(board.budget===budget&&board.lumber===leader.lumber&&board.wave===wave)return;
+  board.budget=budget;board.lumber=leader.lumber;board.wave=wave;
+  const atLimit=full(leader);
+  for(const card of $('roster').children){
+    const u=UNIT_MAP[card.dataset.unit],lock=unlock(u)>leader.keep;
+    const copies=board.units.filter(p=>p.id===u.id).length,max=u.hero&&copies>0;
+    const stats=profile(u.id,1,wave,false,leader.forge);
+    setHTML(card.querySelector('.stats'),glyph('hp')+fmt(stats.maxHp)+' '+glyph('hit')+fmt(stats.damage));
+    const tier=leader.skills[u.id]||0;
+    setHTML(card.querySelector('.skill-pips'),'<i></i>'.repeat(tier));
+    card.classList.toggle('locked',lock||!!max);
+    card.classList.toggle('poor',atLimit||budget<price(u.id)||frontier&&leader.lumber<lumberPrice(u.id)||lock||!!max);
+    attr(card,'aria-pressed',String(recruit===u.id));
+    const badge=card.querySelector('.copies');
+    hide(badge,!copies);
+    if(badge.textContent!==String(copies))badge.textContent=copies;
+    setHTML(card.querySelector('.purchase'),max?'Recruited':lock?'<i class="lock"></i>'+keepName(unlock(u)):
+      frontier?purchase(u.id,leader,price(u.id)):'<i class="coin"></i>'+price(u.id));
+  }
 }
 function updateHud(){
   const s=game.state,m=s.muster,prep=s.status==='preparation',leaders=m.leaders;
@@ -739,11 +777,11 @@ function updateHud(){
   $('score-toggle').classList.toggle('urgent',urgent);
   $('keep-wave').classList.toggle('urgent',urgent);
   $('arena').classList.toggle('opening',first);
-  $('break').hidden=!s.paused||field.editing;
-  $('pause').disabled=prep||first||finished;
+  hide($('break'),!s.paused||field.editing);
+  disable($('pause'),prep||first||finished);
   setHTML($('pause'),icon(s.paused?'play':'pause'));
-  $('pause').title=first?'Pause unlocks after the first wave':s.paused?'Resume (Space)':'Pause (Space)';
-  $('pause').setAttribute('aria-label',s.paused?'Resume':'Pause');
+  attr($('pause'),'title',first?'Pause unlocks after the first wave':s.paused?'Resume (Space)':'Pause (Space)');
+  attr($('pause'),'aria-label',s.paused?'Resume':'Pause');
   $('arena').classList.toggle('at-war',!prep&&!first);
   const {owner,pressure,contested}=bridgeState(s);
   if(frontier)workforce.refresh(s,field.baseOnly);
@@ -812,11 +850,14 @@ function updateHud(){
     camp.classList.toggle('next',i===pair);
     setHTML(camp,'<i class="crest '+factionOf(s,i)+'"></i>'+NAMES[i]+' <small>'+(prep?leaders[i].slots.filter(Boolean).length+' / '+CAPACITY:clock(Math.ceil(timeToTurn(s,i))))+'</small>');
   }
-  $('crossing').querySelector('.track').hidden=prep;
+  hide($('crossing').querySelector('.track'),prep);
   const crossing=contested?'Bridge contested':owner>0?'Allies +4 gold':owner<0?'Enemy +4 gold':
     pressure>0?'Allies capturing':pressure<0?'Enemy capturing':'Bridge neutral';
   changeText('owner',first||prep?'3 vs 3  ·  King’s Crossing':crossing);
-  $('influence').style.cssText='background:'+(contested?'#e1bc75':s.control>0?'#6acbfa':'#f48265')+';left:'+(50+Math.min(s.control,0)*50)+'%;width:'+Math.abs(s.control)*50+'%';
+  const influence=$('influence').style;
+  influence.background=contested?'#e1bc75':s.control>0?'#6acbfa':'#f48265';
+  influence.left=(50+Math.min(s.control,0)*50)+'%';
+  influence.width=Math.abs(s.control)*50+'%';
   formation(s);layout();radar(s,field,owner);
   if(scores.open)refreshScores();
 }
@@ -841,16 +882,24 @@ function conclude() {
   $('show-report').onclick=()=>openScores(true);
   audio.play(s.status);show($('result'));
 }
+let nextFrame=0;
 function frame(now) {
   requestAnimationFrame(frame);
-  if(document.hidden)return;
+  if(document.hidden||menuOpen()||activeDialog||finished||!game)return;
+  const s=game.state;
+  // A 120 Hz display needn't pay for 120 copies of a 10 Hz simulation.
+  // Carry the deadline forward so a 90/144 Hz display doesn't round down
+  // to half its refresh rate. Skipped frames still count towards game time.
+  if(now+.8<nextFrame)return;
+  const covered=!!document.querySelector('dialog[open]');
+  const interval=1000/(budget.mode==='performance'||covered?30:60);
+  nextFrame=(nextFrame&&now-nextFrame<interval?nextFrame:now)+interval;
   const elapsed=previous?Math.max(0,(now-previous)/1000):0,dt=Math.min(.25,elapsed);
   previous=previous?Math.max(previous,now):performance.now();
-  if (menuOpen()||activeDialog||finished||!game)return;
-  const s=game.state;
   // Keep paused navigation fluid, but leave the GPU idle between HUD ticks
   // when the camera is at rest. Commands still update the HUD immediately.
   if(s.paused&&!field.cameraTarget&&!field.drag&&!field.touchPointers.size&&now-lastHud<100)return;
+  if(!s.paused&&!covered&&!field.contextLost&&budget.observe(elapsed*1000))field.applyBudget();
   audio.setActivity({paused:s.paused,hidden:false,ended:false});
   game.update((opening(s)?elapsed:dt)*s.speed);
   if (s.wave!==shownWave||now-lastHud>=100) { updateHud();lastHud=now; }
@@ -874,6 +923,7 @@ document.addEventListener('visibilitychange',()=>{
     game.update(Math.min(timeToWave(s),(performance.now()-previous)*s.speed/1000));
     updateHud();save();
   }
+  budget.reset();nextFrame=0;
   audio.setActivity({hidden:document.hidden});previous=performance.now();
 });
 window.addEventListener('pagehide',save);

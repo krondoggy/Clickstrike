@@ -12,10 +12,11 @@ function seed(){
 
 // Bake all tracks, paths, patches of scrub and fort foundations once. Texture
 // coordinates here are world metres so changing the keep spacing moves the art.
-export function paintRoad(world,frontier=false){
+export function paintRoad(world,frontier=false,budget){
   const r=seed(),map=world.ground.material.map,c=map.image.getContext('2d');
   const w=frontier?500:356,h=frontier?216:148;
-  c.canvas.width=4096;c.canvas.height=frontier?2048:1536;
+  const size=budget&&budget.tier<2?2048:4096;
+  c.canvas.width=size;c.canvas.height=frontier?size/2:1536;
   c.scale(c.canvas.width/w,c.canvas.height/h);c.translate(w/2,h/2);
   const band=c.createLinearGradient(0,-h/2,0,h/2);
   for(const [stop,color] of [[0,'#1b3730'],[.21,'#365337'],[.36,'#707740'],[.48,'#8a733e'],[.62,'#717d40'],[.8,'#3f603c'],[1,'#1c382e']])band.addColorStop(stop,color);
@@ -135,7 +136,7 @@ export function paintRoad(world,frontier=false){
   }
   for(let j=0;j<27000;j++)mark((r()-.5)*w,(r()-.5)*68,.03+r()*.24,.02+r()*.081,j%4?'#301c1633':'#fdd9a239',r()*.85);
   world.ground.material.color.set('#dedbda');
-  map.anisotropy=4;
+  map.anisotropy=size===2048?1:4;
   world.ground.scale.set(frontier?2.6:1.7,2,1);
   map.wrapS=map.wrapT=THREE.ClampToEdgeWrapping;
   map.repeat.set(240*world.ground.scale.x/w,480/h);map.offset.set((1-map.repeat.x)*.5,(1-map.repeat.y)*.5);

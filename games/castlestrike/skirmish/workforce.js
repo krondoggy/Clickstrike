@@ -10,6 +10,8 @@ const jobs=['gold','lumber'];
 const names=['Gold mine','Sawmill'];
 const roles=['miner','woodcutter'];
 const change=(el,value)=>{if(el.textContent!==String(value))el.textContent=value;};
+const hide=(el,hidden)=>{if(el.hidden!==hidden)el.hidden=hidden;};
+const disable=(el,disabled)=>{if(el.disabled!==disabled)el.disabled=disabled;};
 
 export function price(gold,lumber=0){
   return '<span class="price"><span title="'+gold+' gold">'+coin+gold+'</span>'+
@@ -121,16 +123,17 @@ export function initWorkforce({order,match,visit,confirmAction}){
     change($('used-places'),used+' / '+limit);
     change($('residents'),size+(size===1?' peasant':' peasants')+' · '+troops+(troops===1?' troop':' troops'));
     $('housing').classList.toggle('full',full);
-    build.disabled=max||budget<HOUSE_COST.gold||l.lumber<HOUSE_COST.lumber;
-    build.querySelector('.price').hidden=max;
+    disable(build,max||budget<HOUSE_COST.gold||l.lumber<HOUSE_COST.lumber);
+    hide(build.querySelector('.price'),max);
     change(build.firstElementChild.firstChild,max?'All houses built':'Build house ');
-    build.querySelector('b').hidden=max;
+    hide(build.querySelector('b'),max);
     const costs=build.querySelectorAll('.price span');
     costs[0].classList.toggle('short',budget<HOUSE_COST.gold);
     costs[1].classList.toggle('short',l.lumber<HOUSE_COST.lumber);
-    build.title=max?'All houses built':'Add '+HOUSE_SIZE+' places for peasants and troops. Costs '+HOUSE_COST.gold+' gold and '+HOUSE_COST.lumber+' lumber.';
-    $('dismiss-worker').hidden=!canDismissPeasant(l,opening(s));
-    $('refund-worker').hidden=!opening(s)||!refundableHire(l);
+    const title=max?'All houses built':'Add '+HOUSE_SIZE+' places for peasants and troops. Costs '+HOUSE_COST.gold+' gold and '+HOUSE_COST.lumber+' lumber.';
+    if(build.title!==title)build.title=title;
+    hide($('dismiss-worker'),!canDismissPeasant(l,opening(s)));
+    hide($('refund-worker'),!opening(s)||!refundableHire(l));
     let note=!size?'The keep reserves '+PEASANT_COST+' gold for your first hire.':
       transfers?transfers+(transfers===1?' peasant will switch':' peasants will switch')+' after delivery.':
       'Move peasants between jobs with − and +.';
@@ -145,16 +148,17 @@ export function initWorkforce({order,match,visit,confirmAction}){
       change(row.querySelector('.role'),roles[i]+(n===1?'':'s'));
       change(row.querySelector('.load'),amount+' '+job+' per trip');
       const shifts=row.querySelectorAll('[data-shift]');
-      shifts[0].disabled=!n;shifts[1].disabled=n===size;
+      disable(shifts[0],!n);
+      disable(shifts[1],n===size);
       const hire=row.querySelector('[data-hire]'),up=row.querySelector('[data-industry]');
-      hire.disabled=full||l.gold<PEASANT_COST;
+      disable(hire,full||l.gold<PEASANT_COST);
       hire.querySelector('.price span').classList.toggle('short',l.gold<PEASANT_COST);
       if(hire.matches(':hover,:focus-visible')){
         note=full?populationMessage(l):hire.disabled?'Need '+(PEASANT_COST-l.gold)+' more gold to hire.':
           'New '+roles[i]+' · +'+Math.round(amount*600/tripTicks(job,size))+' '+job+'/min · First load in '+Math.ceil(tripTicks(job,size)/10)+'s';
       }
       const cost=industryCost(l,job),locked=level>=l.keep;
-      up.disabled=!cost||locked||budget<cost.gold||l.lumber<cost.lumber;
+      disable(up,!cost||locked||budget<cost.gold||l.lumber<cost.lumber);
       const key=level+'/'+locked;
       if(up.dataset.state!==key){
         up.dataset.state=key;
@@ -184,12 +188,12 @@ export function initWorkforce({order,match,visit,confirmAction}){
     const l=s.muster.leaders[0],size=l.peasants.length;
     // A queued change affects the next job only. Show the ETA and amount
     // from workers on the road, even if all of them have new orders.
-    let gold=0,lumber=0;
-    for(const p of l.peasants)if(loaded(p)){
-      if(p.site==='gold')gold+=loadSize(l,p.site);
-      else lumber+=loadSize(l,p.site);
-    }
     if(atBase){
+      let gold=0,lumber=0;
+      for(const p of l.peasants)if(loaded(p)){
+        if(p.site==='gold')gold+=loadSize(l,p.site);
+        else lumber+=loadSize(l,p.site);
+      }
       const drop=l.delivery;
       const amounts=(g,w)=>[g&&g+' gold',w&&w+' lumber'].filter(Boolean).join(' · ');
       const caption=drop&&s.muster.tick-drop.tick<12?'Delivered  +'+amounts(drop.gold,drop.lumber):
@@ -218,7 +222,9 @@ export function initWorkforce({order,match,visit,confirmAction}){
     if(key===previous)return;
     previous=key;
     controls.atBase=atBase;
-    $('keep-wood').textContent=$('forge-wood').textContent=l.lumber.toLocaleString('en-US');
+    const stock=l.lumber.toLocaleString('en-US');
+    change($('keep-wood'),stock);
+    change($('forge-wood'),stock);
     $('homeland').title=atBase?'Hire peasants and build houses (K)':'Visit your base (B)';
     change($('homeland').querySelector('span'),atBase?'Peasants':'My base');
     change($('population'),'Pop. '+used+'/'+limit);
@@ -230,16 +236,17 @@ export function initWorkforce({order,match,visit,confirmAction}){
     village.classList.toggle('full',used===limit);
     for(const [i,job] of jobs.entries()){
       const button=rows.children[i],site=$('sites').children[i],n=workers(l,job);
-      $(job).textContent=l[job];
+      change($(job),l[job]);
       const label=n+' '+(i?'cutter':'miner')+(n===1?'':'s');
-      button.querySelector('.production b').textContent=label;
+      change(button.querySelector('.production b'),label);
       button.classList.toggle('unstaffed',n===0);
       site.title=button.title=size?'Send one peasant to the '+names[i].toLowerCase()+' on their next trip':
         'Open the keep to hire a '+roles[i]+' for '+PEASANT_COST+' gold';
       button.setAttribute('aria-label',l[job]+' '+job+', '+label+', +'+loadSize(l,job)+' per delivery. '+button.title);
-      site.querySelector('b').textContent=names[i]+['',' I',' II',' III'][l.industry[job]];
-      site.querySelector('small').textContent=size?label+(n<size?'  +':''):'Hire '+roles[i];
-      site.disabled=button.disabled=size>0&&n===size;
+      change(site.querySelector('b'),names[i]+['',' I',' II',' III'][l.industry[job]]);
+      change(site.querySelector('small'),size?label+(n<size?'  +':''):'Hire '+roles[i]);
+      disable(site,size>0&&n===size);
+      disable(button,size>0&&n===size);
     }
   }
   return controls;

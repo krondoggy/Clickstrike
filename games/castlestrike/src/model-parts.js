@@ -26,6 +26,8 @@ export function geometry(kind = 'box') {
     else if (kind === 'taper') g = new THREE.CylinderGeometry(.35, .5, 1, 7);
     else if (kind === 'torus') g = new THREE.TorusGeometry(.5, .075, 4, 12);
 
+    else if (kind === 'facet') g = new THREE.CylinderGeometry(.5, .5, 1, 6, 1, false, Math.PI/6);
+    else if (kind === 'band') g = new THREE.TorusGeometry(.5, .075, 3, 7);
     else if (kind === 'armor') {
       // Broad planes and a narrow bevel catch the light at map scale.
       g = new THREE.LatheGeometry([[0,-.5],[.36,-.5],[.5,-.3],[.5,.26],[.35,.5],[0,.5]]
@@ -49,10 +51,18 @@ export function part(parts, kind, color, x = 0, y = 0, z = 0, sx = 1, sy = 1, sz
 }
 
 export function bake(parts, finish) {
-  const vertices = [], normals = [], colors = [], uvs = [];
-  const surfaces = [];
+  // Write straight into the final attributes. Growing JS arrays and copying
+  // them to floats duplicates the largest scenery batches during startup.
+  let count = 0;
+  for (const p of parts) count += geometry(p.kind).attributes.position.count;
+  const vertices = new THREE.Float32BufferAttribute(count * 3, 3);
+  const normals = new THREE.Float32BufferAttribute(count * 3, 3);
+  const colors = new THREE.Float32BufferAttribute(count * 3, 3);
+  const uvs = new THREE.Float32BufferAttribute(count * 2, 2);
+  const surfaces = finish ? new THREE.Float32BufferAttribute(count * 2, 2) : null;
   const normalMatrix = new THREE.Matrix3();
   const v = new THREE.Vector3(), n = new THREE.Vector3(), c = new THREE.Color();
+  let vertex = 0;
   for (const p of parts) {
     position.set(p.x, p.y, p.z); scaling.set(p.sx, p.sy, p.sz);
     quaternion.setFromEuler(euler.set(p.rx, p.ry, p.rz));
@@ -60,26 +70,27 @@ export function bake(parts, finish) {
     const g = geometry(p.kind), a = g.attributes.position, b = g.attributes.normal, uv = g.attributes.uv;
     c.set(p.color);
     const surface=finish?.(p);
-    for (let i = 0; i < a.count; i++) {
+    if (uv) uvs.array.set(uv.array, vertex * 2);
+    for (let i = 0; i < a.count; i++, vertex++) {
       v.fromBufferAttribute(a, i).applyMatrix4(matrix);
       n.fromBufferAttribute(b, i).applyNormalMatrix(normalMatrix);
-      vertices.push(v.x, v.y, v.z); normals.push(n.x, n.y, n.z);
+      vertices.setXYZ(vertex, v.x, v.y, v.z);
+      normals.setXYZ(vertex, n.x, n.y, n.z);
       if(surface){
         // Darken the underside of each painted piece and pick out its bevel.
         const height=Math.min(.5,Math.max(-.5,(v.y-p.y)/Math.max(.01,p.sy)));
         const value=surface.light ? 1 : .87+.52*height+.15*n.y;
-        colors.push(c.r*value,c.g*value,c.b*(.15+.85*value));
-        surfaces.push(surface.metal,surface.light);
-      }else colors.push(c.r,c.g,c.b);
-      uvs.push(uv ? uv.getX(i) : 0, uv ? uv.getY(i) : 0);
+        colors.setXYZ(vertex,c.r*value,c.g*value,c.b*(.15+.85*value));
+        surfaces.setXY(vertex,surface.metal,surface.light);
+      }else colors.setXYZ(vertex,c.r,c.g,c.b);
     }
   }
   const result = new THREE.BufferGeometry();
-  result.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
-  result.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
-  result.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-  result.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-  if(finish)result.setAttribute('finish',new THREE.Float32BufferAttribute(surfaces,2));
+  result.setAttribute('position', vertices);
+  result.setAttribute('normal', normals);
+  result.setAttribute('color', colors);
+  result.setAttribute('uv', uvs);
+  if(surfaces)result.setAttribute('finish',surfaces);
   result.computeBoundingSphere();
   return result;
 }

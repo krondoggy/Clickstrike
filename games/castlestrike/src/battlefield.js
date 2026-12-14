@@ -1,7 +1,7 @@
 import { canvasFigures, miniature } from './figure-view.js';
 import * as THREE from '../vendor/three.module.js';
 import { UNIT_MAP, SPELLS } from './data.js';
-import { createUnitModel, animateUnit, geometry } from './unit-models.js';
+import { createUnitModel, setUnitDetail, animateUnit, geometry } from './unit-models.js';
 import { createWorld, makeCastle, animateFlags } from './world-model.js';
 import { BattleMotion, ease, bridgeHeight, isPreview } from './render-motion.js';
 import { createCombatEffect, updateCombatEffect, disposeCombatEffect, StatusMarkers, drawFallbackStatuses, effectKind } from './combat-effects.js';
@@ -14,7 +14,8 @@ const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
 /** A read-only view of the simulation. Its camera, selection and animations are
  * entirely local; no gameplay state is ever changed by the renderer. */
 export class Battlefield {
-  constructor(container, { onSelect = () => {}, onGround = () => {}, onHover = () => {}, reserveGround, bridgeZ = 9.3, paintTerrain = true } = {}) {
+  constructor(container, { onSelect = () => {}, onGround = () => {}, onHover, reserveGround, bridgeZ = 9.3, paintTerrain = true, budget = null } = {}) {
+    this.budget = budget;
     this.bridgeZ = bridgeZ;
     this.groundHeight = (x, z) => bridgeHeight(x, z, bridgeZ);
     this.container = container; this.onSelect = onSelect; this.onGround = onGround; this.onHover = onHover;
@@ -39,8 +40,10 @@ export class Battlefield {
     canvas.setAttribute('aria-label', 'Castle Strike battlefield. Hover over units for stats. Mouse wheel zooms, right-drag pans, click selects a unit.');
     canvas.tabIndex = 0;
     try {
-      this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance' });
-      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.6));
+      // Multisampling multiplies color and depth storage on dense displays.
+      const antialias = !budget || budget.mode === 'high' || (budget.tier >= 2 && window.devicePixelRatio <= 1);
+      this.renderer = new THREE.WebGLRenderer({ canvas, antialias, alpha: false, powerPreference: 'high-performance' });
+      if (!budget) this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.6));
       this.renderer.outputColorSpace = THREE.SRGBColorSpace;
       this.renderer.toneMapping = THREE.ACESFilmicToneMapping; this.renderer.toneMappingExposure = .94;
       this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -50,7 +53,8 @@ export class Battlefield {
       this.scene.add(new THREE.HemisphereLight('#dce8de', '#344d3b', 1.5));
       const sun = new THREE.DirectionalLight('#fff0cc', 2.3);
       sun.position.set(-25, 55, 30); sun.castShadow = true;
-      sun.shadow.mapSize.set(2048, 2048);
+      const shadowSize = budget && budget.tier < 2 ? 1024 : 2048;
+      sun.shadow.mapSize.set(shadowSize, shadowSize);
       Object.assign(sun.shadow.camera, { left: -65, right: 65, top: 43, bottom: -43, near: 1, far: 140 });
       sun.shadow.bias = -.00018; sun.shadow.normalBias = .055; sun.shadow.radius = 2;
       this.scene.add(sun); this.sun = sun;
@@ -67,7 +71,7 @@ export class Battlefield {
       this.renderer?.dispose(); this.renderer = null; this.fallback = true;
       this.canvas = document.createElement('canvas'); this.canvas.className = 'battlefield-canvas';
       this.canvas.style.cssText = canvas.style.cssText; this.canvas.setAttribute('aria-label', 'Castle Strike illustrated battlefield');
-      this.paintFigure = canvasFigures();
+      this.paintFigure = canvasFigures(!!this.budget);
       this.fortSprites = new Map();
       this.ctx = this.canvas.getContext('2d'); container.appendChild(this.canvas); this._bind(); this.resize();
     }
@@ -233,6 +237,7 @@ export class Battlefield {
   }
 
   _trackHover(event) {
+    if (!this.onHover) return;
     if (event.pointerType === 'touch' || event.buttons || this.drag || this.pinch || this.touchPointers.size || this.targeting) { this._clearHover(); return; }
     this.hoverPointer = { clientX: event.clientX, clientY: event.clientY, pointerType: event.pointerType || 'mouse' };
     this._refreshHover();
@@ -266,14 +271,20 @@ export class Battlefield {
     const width = Math.max(1, this.container.clientWidth), height = Math.max(1, this.container.clientHeight);
     this.viewWidth = width; this.viewHeight = height;
     if (this.fallback) {
-      const ratio = Math.min(devicePixelRatio || 1, 2), pixelsWide = Math.round(width * ratio), pixelsHigh = Math.round(height * ratio);
+      const ratio = this.budget?.ratio(width,height,devicePixelRatio) ?? Math.min(devicePixelRatio || 1, 2), pixelsWide = Math.round(width * ratio), pixelsHigh = Math.round(height * ratio);
       if (this.canvas.width !== pixelsWide) this.canvas.width = pixelsWide;
       if (this.canvas.height !== pixelsHigh) this.canvas.height = pixelsHigh;
       this.ctx?.setTransform(this.canvas.width / width, 0, 0, this.canvas.height / height, 0, 0);
       if (this.renderedState) this._renderFallback(this.renderedState);
       return;
     }
-    this.renderer.setSize(width, height, false);
+    // Zoom changes only the projection. Reallocating the canvas on every
+    // wheel or pinch event can stall both the compositor and the GPU.
+    const ratio = this.budget?.ratio(width,height,devicePixelRatio) ?? this.renderer.getPixelRatio();
+    if (this.canvas.width !== Math.floor(width*ratio) || this.canvas.height !== Math.floor(height*ratio) ||
+        this.renderer.getPixelRatio() !== ratio) {
+      this.renderer.setDrawingBufferSize(width,height,ratio);
+    }
     const aspect = width / height, frustum = this.width / aspect;
     this.camera.left = -this.width / 2; this.camera.right = this.width / 2; this.camera.top = frustum / 2; this.camera.bottom = -frustum / 2;
     this.camera.updateProjectionMatrix(); this._updateCamera();
@@ -384,10 +395,10 @@ export class Battlefield {
       seen.add(unit.id); let object = this.units.get(unit.id);
       if (object && (object.userData.model !== spec.model || object.userData.team !== unit.team)) { this.unitGroup.remove(object); this.units.delete(unit.id); object = null; }
       if (!object) {
-        object = createUnitModel(spec.model || 'footman', unit.team);
+        object = createUnitModel(spec.model || 'footman', unit.team, !!this.compactUnits);
         if (!this.sun.shadow.autoUpdate) for (const mesh of object.userData.joints) mesh.castShadow = false;
         this.units.set(unit.id, object); this.unitGroup.add(object);
-      }
+      } else setUnitDetail(object, !!this.compactUnits);
       object.userData.unit = unit;
       object.position.x = unit.x; object.position.z = unit.z;
       object.rotation.y = Number.isFinite(unit.heading) ? unit.heading : unit.team === 'player' ? Math.PI / 2 : -Math.PI / 2;
@@ -506,6 +517,9 @@ export class Battlefield {
     }
     for (const structure of state.structures || []) {
       const p = this._fallbackProject(structure.x, structure.z), castle = structure.kind === 'castle', size = castle ? 3.4 : 1.35;
+      // Don't rasterize and cache forts that haven't entered the 2D view.
+      const margin = (castle ? 20 : 10)*s + 8;
+      if (p.x < -margin || p.x > w+margin || p.y < -margin || p.y > h+margin) continue;
       if (structure.hp <= 0) {
         c.fillStyle='#66685c';
         for(let i=0;i<5;i++)c.fillRect(p.x+(i-2)*size*s*.5,p.y-(i%2+.3)*s,size*s*.6,(i%2+.7)*s);
@@ -518,6 +532,8 @@ export class Battlefield {
     this.fallbackUnits = state.units;
     for (const unit of [...this.fallbackUnits].sort((a, b) => a.z - b.z)) {
       const p = this._fallbackProject(unit.x, unit.z), spec = UNIT.get(unit.unitId), size = Math.max(3, s * .56);
+      const margin = Math.max(6,s)*8 + 12;
+      if (p.x < -margin || p.x > w+margin || p.y < -margin || p.y > h+margin) continue;
       const death = unit.motion?.death || 0;
       c.save(); c.globalAlpha = 1 - death;
       if (death) { c.translate(p.x, p.y); c.rotate(-death * Math.PI / 2); c.translate(-p.x, -p.y); }

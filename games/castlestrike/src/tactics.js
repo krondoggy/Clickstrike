@@ -41,12 +41,13 @@ function estimateDamage(attack, target) {
  * independent of which team's mutable unit array the engine processes first. */
 export function buildTacticalContext(state, limitX = 49, field = TACTICAL_LIMITS) {
   const units = state.units.filter(living), structures = (state.structures || []).filter(living);
-  const positions = new Map([...units, ...structures].map(unit => [unit.id, { x: unit.x, z: unit.z }]));
-  const intents = new Map(units.map(unit => [unit.id, { targetId: unit.targetId, committed: (unit.targetCommitUntil || 0) > state.time }]));
-  const byId = new Map([...units, ...structures].map(unit => [unit.id, unit]));
+  const positions = new Map(), intents = new Map(), byId = new Map();
   const reservations = new Map(), engagementRanks = new Map(), enemyNear = new Map(), clusterSizes = new Map(), buckets = new Map();
   const meleeTeams = { player: [], enemy: [] }, engagementCounts = new Map();
   for (const unit of [...units, ...structures]) {
+    positions.set(unit.id, { x: unit.x, z: unit.z });
+    byId.set(unit.id, unit);
+    if (!unit.kind) intents.set(unit.id, { targetId: unit.targetId, committed: (unit.targetCommitUntil || 0) > state.time });
     const key = bucketKey(Math.floor(unit.x / 4), Math.floor(unit.z / 4));
     if (!buckets.has(key)) buckets.set(key, []); buckets.get(key).push(unit);
     if (melee(unit)) {
@@ -161,24 +162,42 @@ export function chooseTacticalTarget(unit, candidates, context) {
   const here = context.positions.get(unit.id) || unit;
   const committed = context.byId.get(unit.targetId);
   if ((unit.targetCommitUntil || 0) > context.time && legal(unit, committed) && (committed.kind || dist(here, context.positions.get(committed.id)) <= TACTICAL_LIMITS.vision + 2) && (context.reservations.get(committed.id) || 0) < committed.hp + (committed.shield || 0)) return committed;
-  // Opposing wings can be more than a whole sight radius apart. Once
-  // level with each other they must still turn to engage across the road.
-  let choices = candidates.filter(target => legal(unit, target) && (target.kind ||
-    dist(here, context.positions.get(target.id) || target) <= TACTICAL_LIMITS.vision ||
-    (context.field.rowSpacing && Math.abs(here.x - context.positions.get(target.id).x) <= 6)));
-  // A cleared lane still advances. Beyond local vision, simply march toward
-  // the closest known opposition; do not apply distant counter priorities.
-  if (!choices.length) choices = candidates.filter(target => legal(unit, target)).sort((a, b) => dist(here, context.positions.get(a.id) || a) - dist(here, context.positions.get(b.id) || b)).slice(0, 1);
-  if (!choices.length) { unit.targetId = null; return null; }
-  const scored = choices.map(target => ({ target, score: scoreTarget(unit, target, context) })).sort((a, b) => a.score - b.score || context.positions.get(a.target.id).z - context.positions.get(b.target.id).z || (context.positions.get(a.target.id).x - context.positions.get(b.target.id).x) * forward(unit) || compareIds(a.target, b.target));
-  let best = scored[0], current = scored.find(candidate => candidate.target.id === unit.targetId);
-  const alreadyLethal = current && (context.reservations.get(current.target.id) || 0) >= current.target.hp + (current.target.shield || 0);
-  if (current && current.score <= best.score + (alreadyLethal ? .3 : (unit.targetCommitUntil || 0) > context.time ? 5 : 1.4)) best = current;
-  if (unit.targetId !== best.target.id) {
-    unit.targetId = best.target.id; unit.targetCommitUntil = context.time + commitmentDuration(unit);
-    unit.flankSide = Math.sign(unit.z) || Math.sign(best.target.z) || 1;
+  // Keep only the best and current choices. Preserve the z, forward x, id
+  // tie-breaks without allocating and sorting scores for every fighter.
+  let best, bestPoint, current, bestScore = Infinity, currentScore;
+  for (const target of candidates) {
+    if (!legal(unit, target)) continue;
+    const point = context.positions.get(target.id) || target;
+    if (!target.kind) {
+      const dx = Math.abs(here.x - point.x);
+      // Opposing wings can be more than a sight radius apart laterally.
+      if (dx > TACTICAL_LIMITS.vision ||
+        (!(context.field.rowSpacing && dx <= 6) && dist(here, point) > TACTICAL_LIMITS.vision)) continue;
+    }
+    const score = scoreTarget(unit, target, context);
+    if (target.id === unit.targetId) { current = target; currentScore = score; }
+    if (!best || (score - bestScore || point.z - bestPoint.z ||
+        (point.x - bestPoint.x) * forward(unit) || compareIds(target, best)) < 0) {
+      best = target; bestPoint = point; bestScore = score;
+    }
+  }
+  if (!best) {
+    // A cleared lane marches toward the nearest legal opponent. Distance
+    // ties retain roster order, as in the original stable sort.
+    let nearest = Infinity;
+    for (const target of candidates) if (legal(unit, target)) {
+      const d = dist(here, context.positions.get(target.id) || target);
+      if (d < nearest) { nearest = d; best = target; }
+    }
+    if (!best) { unit.targetId = null; return null; }
+  }
+  const alreadyLethal = current && (context.reservations.get(current.id) || 0) >= current.hp + (current.shield || 0);
+  if (current && currentScore <= bestScore + (alreadyLethal ? .3 : (unit.targetCommitUntil || 0) > context.time ? 5 : 1.4)) best = current;
+  if (unit.targetId !== best.id) {
+    unit.targetId = best.id; unit.targetCommitUntil = context.time + commitmentDuration(unit);
+    unit.flankSide = Math.sign(unit.z) || Math.sign(best.z) || 1;
   } else if ((unit.targetCommitUntil || 0) <= context.time) unit.targetCommitUntil = context.time + commitmentDuration(unit);
-  return best.target;
+  return best;
 }
 
 function bridgeWaypoint(unit, destination, field) {
@@ -213,10 +232,10 @@ function meleeDestination(unit, target, context) {
 }
 
 function sweepClear(unit, end, context, neighbors) {
-  const start = context.positions.get(unit.id) || unit, radius = bodyRadius(unit);
+  const start = context.positions.get(unit.id) || unit, radius = bodyRadius(unit), air = airborne(unit);
   for (const other of neighbors) {
-    if (other.id === unit.id || !living(other) || airborne(other) !== airborne(unit)) continue;
-    const p = context.positions.get(other.id) || other, separation = radius + bodyRadius(other), startDistance = dist(start, p);
+    if (other.id === unit.id || !living(other) || airborne(other) !== air) continue;
+    const p = context.positions.get(other.id) || other, separation = radius + bodyRadius(other);
     if (p.x < Math.min(start.x, end.x) - separation || p.x > Math.max(start.x, end.x) + separation || p.z < Math.min(start.z, end.z) - separation || p.z > Math.max(start.z, end.z) + separation) continue;
     // A tight column advances simultaneously. Only ignore the previous
     // location of a marching neighbor translating by the same vector.
@@ -227,6 +246,7 @@ function sweepClear(unit, end, context, neighbors) {
     const nearest = segmentDistance(p, start, end);
     if (nearest.distance < separation - .015) {
       // Spawn overlaps can escape but cannot move deeper through another body.
+      const startDistance = dist(start, p);
       if (startDistance < separation && dist(end, p) > startDistance + 1e-5) continue;
       return false;
     }
