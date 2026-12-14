@@ -88,9 +88,9 @@ test('unplayable tracks are skipped and exhausting the folder stops retrying', a
 });
 
 test('track URLs and now-playing names preserve spaces, punctuation and Unicode', async t => {
-  const audio = setup(t, ['05. Blight (Undead) #1 — thème.mp3']);
+  const audio = setup(t, ['05. Dawn (Frontier) #1 — thème.mp3']);
   await audio.unlock();
   assert.equal(new URL(audio.musicElement.src).hash, '');
-  assert.equal(audio.musicTitle, 'Blight (Undead) #1 — thème');
+  assert.equal(audio.musicTitle, 'Dawn (Frontier) #1 — thème');
   assert.ok(new URL(audio.musicElement.src).pathname.startsWith('/Clickstrike/assets/audio/music/'));
 });

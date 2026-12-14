@@ -2,5 +2,6 @@
 **/.DS_Store
 node_modules/
 /dist/
-test-results/*.png
-test-results/*.json
+/test-results/
+# Local screenshots saved at the repository root
+/.*.png

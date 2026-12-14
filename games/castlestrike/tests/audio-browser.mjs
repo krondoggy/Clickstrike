@@ -6,13 +6,34 @@ import { readdir } from 'node:fs/promises';
 const modulePath = process.env.PLAYWRIGHT_MODULE;
 const { chromium } = await import(modulePath ? pathToFileURL(modulePath).href : 'playwright');
 const browser = await chromium.launch({ headless: true, ...(process.env.BROWSER_EXECUTABLE ? { executablePath: process.env.BROWSER_EXECUTABLE } : { channel: 'chrome' }), args: ['--enable-webgl', '--ignore-gpu-blocklist', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+// The repository ships no music. When the folder is empty, exercise the music
+// pipeline with generated tones so playback, shuffling and ducking stay tested.
+const bundledTracks = (await readdir(new URL('../../../assets/audio/music/', import.meta.url), { withFileTypes: true }))
+  .filter(entry => entry.isFile() && /\.(mp3|ogg|wav|m4a|aac|flac|opus|webm)$/i.test(entry.name)).map(entry => entry.name).sort();
+const fixtureTracks = bundledTracks.length ? [] : ['fixture-a.wav', 'fixture-b.wav'];
+const fixtureWav = (() => {
+  const rate = 8000, seconds = 105, samples = rate * seconds, buffer = Buffer.alloc(44 + samples * 2);
+  buffer.write('RIFF', 0); buffer.writeUInt32LE(36 + samples * 2, 4); buffer.write('WAVEfmt ', 8);
+  buffer.writeUInt32LE(16, 16); buffer.writeUInt16LE(1, 20); buffer.writeUInt16LE(1, 22);
+  buffer.writeUInt32LE(rate, 24); buffer.writeUInt32LE(rate * 2, 28); buffer.writeUInt16LE(2, 32); buffer.writeUInt16LE(16, 34);
+  buffer.write('data', 36); buffer.writeUInt32LE(samples * 2, 40);
+  for (let i = 0; i < samples; i++) buffer.writeInt16LE(Math.round(Math.sin(2 * Math.PI * 220 * i / rate) * 9000), 44 + i * 2);
+  return buffer;
+})();
 const base = process.env.BASE_URL || 'http://127.0.0.1:4173';
 const context = await browser.newContext();
 const page = await context.newPage();
 const errors = [];
 page.on('pageerror', error => errors.push(error.message));
 page.on('response', response => { if (response.status() >= 400 && response.url().startsWith(base)) errors.push(`${response.status()} ${response.url()}`); });
-await page.route('**/audio-test-fixture', route => route.fulfill({ contentType: 'text/html', body: '<button id="unlock">Unlock audio</button><script type="module">import {BattleAudio} from "/games/castlestrike/src/audio.js"; window.BattleAudio=BattleAudio; window.sound=new BattleAudio(); document.querySelector("button").addEventListener("click",()=>sound.unlock());</script>' }));
+await page.route('**/fixture-music/*', route => {
+  // Media seeking needs byte ranges, as a static file server would provide.
+  const match = /bytes=(\d+)-(\d*)/.exec(route.request().headers().range || '');
+  if (!match) return route.fulfill({ contentType: 'audio/wav', headers: { 'Accept-Ranges': 'bytes' }, body: fixtureWav });
+  const start = Number(match[1]), end = match[2] ? Math.min(Number(match[2]), fixtureWav.length - 1) : fixtureWav.length - 1;
+  return route.fulfill({ status: 206, contentType: 'audio/wav', headers: { 'Accept-Ranges': 'bytes', 'Content-Range': `bytes ${start}-${end}/${fixtureWav.length}` }, body: fixtureWav.subarray(start, end + 1) });
+});
+await page.route('**/audio-test-fixture', route => route.fulfill({ contentType: 'text/html', body: `<button id="unlock">Unlock audio</button><script type="module">import {BattleAudio as Base} from "/games/castlestrike/src/audio.js"; const fixtureTracks=${JSON.stringify(fixtureTracks)}; class BattleAudio extends Base { constructor(...args) { super(...args); if (!this.musicTracks.length) this.musicTracks = fixtureTracks.map(name => new URL("/fixture-music/" + name, location.href).href); } } window.BattleAudio=BattleAudio; window.sound=new BattleAudio(); document.querySelector("button").addEventListener("click",()=>sound.unlock());</script>` }));
 await page.route('**/audio-loading-fixture', route => route.fulfill({ contentType: 'text/html', body: `<button id="unlock">Unlock audio</button><script type="module">
   import {BattleAudio} from "/games/castlestrike/src/audio.js";
   const fetch = window.fetch.bind(window), pending = new Promise(resolve => window.releaseEffects = resolve);
@@ -46,8 +67,7 @@ try {
   assert.equal(await page.evaluate(() => sound.musicElement.playbackRate), 1, 'Music uses real time');
   assert.equal(await page.evaluate(() => !!sound.musicSource && sound.musicElement.volume === 1), true, 'Music is routed through its Web Audio bus');
 
-  const expectedTracks = (await readdir(new URL('../../../assets/audio/music/', import.meta.url), { withFileTypes: true }))
-    .filter(entry => entry.isFile() && /\.(mp3|ogg|wav|m4a|aac|flac|opus|webm)$/i.test(entry.name)).map(entry => entry.name).sort();
+  const expectedTracks = bundledTracks.length ? bundledTracks : fixtureTracks;
   assert.deepEqual(await page.evaluate(() => sound.musicTracks.map(url => decodeURIComponent(new URL(url).pathname.split('/').pop())).sort()), expectedTracks, 'Every music file in the folder joins the playlist');
 
   // Decode all real assets and measure the mixed output; play() alone does not

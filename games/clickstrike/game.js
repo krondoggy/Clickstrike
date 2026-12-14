@@ -75,10 +75,8 @@
   const HERO_REZ_COST_MULT = 0.4;
   const MUSIC_VOLUME_KEY = "clickstrike-music-volume";
   const MUSIC_MUTED_KEY = "clickstrike-music-muted";
-  const MUSIC_TRACKS = [
-    "../../assets/audio/music/07-human-1.mp3",
-    "../../assets/audio/music/13-arrival-at-kalimdor.mp3",
-  ];
+  /** No music ships with the repository; add licensed tracks here to enable it. */
+  const MUSIC_TRACKS = [];
   const FOOD_UPGRADE_IDS = {
     baskets: true,
     foragers: true,

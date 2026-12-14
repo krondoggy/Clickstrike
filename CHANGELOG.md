@@ -1,8 +1,40 @@
 # Changelog
 
-All notable changes to Clickstrike are documented here.
+All notable changes to this repository are documented here. The public game is Castle Strike Frontier; Clickstrike and earlier Castle Strike modes remain in source only.
 
 ## [Unreleased]
+
+### Added
+
+- Unit tests (`npm test`) run on every pull request and before every GitHub Pages deploy; a failing test blocks the deploy
+- `npm run test:audio` exercises music playback with generated test tones when no music is bundled
+
+### Removed
+
+- Legacy music tracks; the repository now ships no music (add your own licensed files to `assets/audio/music/` and run `npm run music:refresh`)
+- Committed `.DS_Store` files, root screenshots and `test-results/` reports, which are now ignored
+
+### Changed
+
+- README, `REWORK.md` and this changelog describe Frontier as the public game; `REWORK.md` is marked as the archived Castle Strike 2.0 reference
+
+## [2.0.0] - 2026-12-14 — Castle Strike Frontier
+
+### Added
+
+- **Frontier** becomes the sole public mode on GitHub Pages: 1v1, 2v2 and 3v3 against AI, with six armies and 60 units, each with a distinct model, trainable special and Academy moves
+- Shared castle, forward and inner towers, personal keeps, housing, peasants, gold and lumber economy, mine and sawmill upgrades, commander forges and 48-slot formations
+- Waves march every 35 seconds, one commander per side; a pre-match briefing opens each new match
+- **Invite a friend**: unranked matches by private link over PeerJS/WebRTC, with an encrypted Mosquitto relay fallback
+- **Ranked play**: a Node arena server (`npm run start:arena`) with server-validated orders and Elo ratings by format; Pages links to it when `ARENA_URL` is set
+- Spatial combat audio, Graphics Auto/Performance/High setting, and rendering and simulation optimizations for high-DPI screens and phones
+
+### Changed
+
+- Older Castle Strike and skirmish links forward to Frontier; earlier saves are left untouched
+- The Pages workflow finishes the build before deployment and reuses the matching artifact on retry
+
+## Castle Strike prototypes (2026-09 to 2026-12)
 
 ### Added
 
