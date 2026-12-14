@@ -65,13 +65,16 @@ export class BattleAudio {
   }
 
   async unlock() {
+    // A gesture permits an attempt. Safari can still reject or interrupt it.
     this.unlocked = true;
     this.enabled = this.settings.sound;
     this._ensureAudio();
     this._ensureMusic();
-    void this.preloadEffects();
     this._updateGains();
-    await this._syncPlayback();
+    // Request playback while still in the gesture, before baking the effects.
+    const playback = this._syncPlayback();
+    void this.preloadEffects();
+    await playback;
     return this.enabled;
   }
 
@@ -213,12 +216,32 @@ export class BattleAudio {
     }
   }
 
+  _syncAudioSession(audible) {
+    // On iOS, Web Audio alone may follow the ringer instead of media volume.
+    // Release our playback session on mute/background and leave custom types alone.
+    try {
+      const session = globalThis.navigator?.audioSession;
+      if (!session) return;
+      if (audible && this.settings.masterVolume > 0) {
+        if (session.type === 'auto') {
+          session.type = 'playback';
+          this.ownsPlaybackSession = true;
+        }
+      } else if (this.ownsPlaybackSession) {
+        if (session.type === 'playback') session.type = 'auto';
+        this.ownsPlaybackSession = false;
+      }
+    } catch { /* Audio Session is optional. Keep Web Audio available. */ }
+  }
+
   async _syncPlayback() {
     if (!this.unlocked) return;
     const audible = () => this.settings.sound && !this.activity.hidden;
     if (this.context) {
+      this._syncAudioSession(audible());
       try {
-        if (audible() && this.context.state === 'suspended') await this.context.resume();
+        const state = this.context.state;
+        if (audible() && (state === 'suspended' || state === 'interrupted')) await this.context.resume();
         else if (!audible() && this.context.state === 'running') await this.context.suspend();
       } catch { /* Native music remains available if Web Audio is unavailable. */ }
     }
@@ -449,8 +472,8 @@ export class BattleAudio {
       for (const voice of victim.voices) { try { voice.source.stop(); } catch { /* Finished. */ } this._releaseVoice(voice); }
     }
     if (!preview) this.lastCombat.set(key, now);
-    const output = this.context.createStereoPanner();
-    output.pan.value = pan;
+    const output = this.context.createStereoPanner?.() ?? this.context.createGain();
+    if (output.pan) output.pan.value = pan;
     output.connect(this.effectsGain);
     const event = { output, level: clampVolume(details.level, 1), voices: new Set(), priority, finale: !!details.finale, kind, delay: preview ? details.previewDelay || 0 : 0 };
     this.combatEvents.add(event);
@@ -464,6 +487,8 @@ export class BattleAudio {
 
   async previewBattle() {
     const generation = ++this.previewGeneration;
+    if (!this.settings.sound || this.activity.hidden) return;
+    if (this.context?.state !== 'running') await this.unlock();
     await this.preloadEffects();
     if (generation !== this.previewGeneration) return;
     if (!this.enabled || this.activity.hidden || !this.context || this.context.state !== 'running') return;

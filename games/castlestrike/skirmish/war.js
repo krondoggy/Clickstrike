@@ -73,9 +73,13 @@ const updateSound = () => all('.sound').forEach(b => {
   b.innerHTML = icon(sound?'sound':'mute'); b.title = sound?'Mute sound':'Enable sound';
   b.setAttribute('aria-label',b.title);
 });
-all('.sound').forEach(b=>b.onclick=()=>{
-  sound = !sound; audio.enable(sound); updateSound(); audio.play('select');
+all('.sound').forEach(b=>b.onclick=async()=>{
+  sound = !sound; audio.configure({sound}); updateSound();
   try { localStorage.setItem(SAVE_KEY+'-sound',sound?'on':'off'); } catch {}
+  if(sound){
+    await audio.unlock();
+    audio.play('select');
+  }
 });
 updateSound();
 const panel=$('effects-panel'), loudness=$('loudness');
@@ -114,11 +118,21 @@ $('blood').onchange=()=>{
   try{localStorage.setItem(SAVE_KEY+'-blood',blood?'on':'off');}catch{}
 };
 $('listen').onclick=()=>{
-  if(!audio.unlocked)void audio.unlock();
   audio.stopPreview();void audio.previewBattle();
 };
 panel.onclose=()=>audio.stopPreview();
-document.addEventListener('pointerdown',()=>{ if (sound && !audio.unlocked) void audio.unlock(); });
+// Touch activation happens on release. Retry after a blocked gesture or an
+// interruption even if we already created a context on an earlier tap.
+function wakeAudio(event){
+  if(!sound||document.hidden||audio.context?.state==='running'||event.target.closest?.('.sound'))return;
+  if(event.type==='pointerdown'&&event.pointerType!=='mouse')return;
+  if(event.type==='pointerup'&&event.pointerType==='mouse')return;
+  if(event.type==='keydown'&&event.repeat)return;
+  void audio.unlock();
+}
+for(const type of ['pointerdown','pointerup','touchend','click','keydown']){
+  document.addEventListener(type,wakeAudio,{capture:true,passive:true});
+}
 function notify(message) {
   clearTimeout(messageTimer);
   $('message').textContent = message; $('message').hidden = false;

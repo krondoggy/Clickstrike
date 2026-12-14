@@ -21,7 +21,7 @@ try{
   const page=await browser.newPage({viewport:{width:1280,height:800},reducedMotion:'reduce'});
   const errors=[];
   page.on('pageerror',e=>errors.push(e.message));
-  await page.route('**/*',async route=>{
+  const serve=async route=>{
     const url=route.request().url();
     if(url.startsWith(base)){
       const name=decodeURIComponent(new URL(url).pathname.slice(new URL(base).pathname.length));
@@ -30,7 +30,13 @@ try{
     }
     errors.push(url);
     return route.abort();
-  });
+  };
+  await page.route('**/*',serve);
+  const phone=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:3});
+  phone.on('pageerror',e=>errors.push(e.message));
+  await phone.route('**/*',serve);
+  await checkTouchAudio(phone);
+  await phone.close();
 
   for(const alias of ['','games/clickstrike/','games/castlestrike/',game+'duel.html']){
     await page.goto(base+alias+'?mode=frontier#play',{waitUntil:'commit'});
@@ -110,4 +116,74 @@ try{
   console.log('Pages redirects, Frontier-only menu, assets, hire, houses and resume passed.');
 }finally{
   await browser.close();
+}
+
+async function checkTouchAudio(page){
+  // Keep Chrome's real mixer and recording decoders. Model a rejected first
+  // gesture and WebKit's interrupted state, which Chrome doesn't expose.
+  await page.addInitScript(()=>{
+    Object.defineProperty(navigator,'audioSession',{value:{type:'auto'}});
+    window.gate={state:'suspended',allow:false,attempts:[],contexts:0};
+    window.AudioContext=class extends AudioContext {
+      constructor(...args){super(...args);gate.contexts++;}
+      get state(){return gate.state||super.state;}
+      async resume(){
+        const event=window.event?.type;
+        gate.attempts.push(event);
+        if(!gate.allow||!['touchend','pointerup','click'].includes(event))throw new DOMException('Tap required','NotAllowedError');
+        await super.resume();
+        gate.state=null;
+      }
+    };
+  });
+  await page.goto(base+game);
+  await page.waitForFunction(()=>!!window.castleStrike);
+  assert.equal(await page.evaluate(()=>gate.contexts),0);
+  await page.tap('#menu .preferences');
+  assert.equal(await page.evaluate(()=>castleStrike.audio.context.state),'suspended');
+  assert.ok(await page.evaluate(()=>gate.attempts.includes('touchend')),'touch release must request audio');
+  assert.ok(await page.evaluate(()=>!gate.attempts.includes('pointerdown')),'touch contact is too early');
+  await page.evaluate(async()=>{
+    const audio=castleStrike.audio;
+    await audio.effectsReady;
+    window.meter=audio.context.createAnalyser();
+    audio.limiter.connect(meter);
+    gate.allow=true;
+  });
+  const hearPreview=async()=>{
+    await page.tap('#listen');
+    await page.waitForFunction(()=>{
+      const samples=new Float32Array(meter.fftSize);
+      meter.getFloatTimeDomainData(samples);
+      const audio=castleStrike.audio;
+      return audio.context.state==='running'&&audio.voices.size>0&&samples.some(x=>Math.abs(x)>.005);
+    },null,{timeout:4000});
+  };
+  await hearPreview();
+  assert.equal(await page.evaluate(()=>navigator.audioSession.type),'playback');
+  await page.evaluate(async()=>{
+    const audio=castleStrike.audio;
+    audio.stopPreview();
+    gate.state='interrupted';
+    await audio.context.suspend();
+    audio.setActivity({hidden:true});
+  });
+  assert.equal(await page.evaluate(()=>navigator.audioSession.type),'auto');
+  await page.evaluate(()=>castleStrike.audio.setActivity({hidden:false}));
+  // This button has no audio handler. Recovery must work outside Preview too.
+  await page.tap('#effects-panel .gold');
+  await page.waitForFunction(()=>castleStrike.audio.context.state==='running',null,{timeout:4000});
+  await page.tap('#menu .preferences');
+  await hearPreview();
+  await page.tap('#effects-panel .gold');
+  await page.tap('#menu .sound');
+  await page.waitForFunction(()=>castleStrike.audio.context.state==='suspended');
+  await page.tap('#menu .preferences');
+  assert.ok(await page.isDisabled('#listen'));
+  assert.equal(await page.evaluate(()=>navigator.audioSession.type),'auto');
+  await page.tap('#effects-panel .gold');
+  await page.tap('#menu .sound');
+  await page.waitForFunction(()=>castleStrike.audio.context.state==='running');
+  assert.equal(await page.evaluate(()=>gate.contexts),1);
+  console.log('Touch sound, rejected gesture retry, interrupted playback and mute passed.');
 }
