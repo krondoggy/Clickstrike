@@ -16,6 +16,8 @@ const errors=[];
 const url=new URL('../../../dist/Castle-Strike-Frontier.html',import.meta.url).href;
 async function check(width,height,touch){
   const page=await browser.newPage({viewport:{width,height},hasTouch:touch,isMobile:touch,offline:true,reducedMotion:touch?'reduce':'no-preference'});
+  // These checks drive solo battles, which live on the menu's vs AI tab.
+  await page.addInitScript(()=>{try{localStorage.setItem('frontier-menu-mode','ai');}catch{}});
   page.on('pageerror',e=>errors.push(e.message));
   page.on('request',r=>{if(/^https?:/.test(r.url()))errors.push('Network request '+r.url());});
   const click=selector=>touch?page.tap(selector):page.click(selector);
@@ -383,7 +385,7 @@ async function check(width,height,touch){
   await page.goto(url+'?mode=skirmish');
   await page.waitForFunction(()=>window.castleStrike);
   assert.equal(await page.locator('#modes').count(),0);
-  assert.match(await page.textContent('#new'),/Frontier/);
+  assert.match(await page.textContent('#new'),/battle/);
   await click('#menu .help');
   assert.equal(await page.locator('#guide details[open]').count(),0);
   await click('#guide details:first-of-type summary');

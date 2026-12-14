@@ -87,6 +87,7 @@ try{
   assert.match(await a.textContent('#reason'),/1016 Elo/);
   assert.match(await b.textContent('#reason'),/984 Elo/);
   await b.click('#back');
+  await b.click('#mode-ai');
   await b.click('#continue');
   assert.deepEqual(await b.evaluate(()=>[castleStrike.state.muster.seed,castleStrike.state.muster.teamSize]),[369,1]);
   await b.close();
@@ -97,6 +98,15 @@ try{
   assert.deepEqual(await a.locator('#standings b').allTextContents(),['Amber','Briar']);
   await a.click('#formats [data-format="1"]');
   assert.equal(await a.locator('#standings b').count(),0);
+  await a.click('#formats [data-format="ai"]');
+  assert.match(await a.innerText('#standings'),/No ranked vs AI battles yet/);
+  // The landing page's leaderboard reads the public summary.
+  await a.click('#lobby .close');
+  await a.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
+  await a.click('#hall [data-board-size="2"]');
+  await a.waitForFunction(()=>document.querySelectorAll('#hall-list b').length===2);
+  assert.deepEqual(await a.locator('#hall-list b').allTextContents(),['Amber','Briar']);
+  assert.match(await a.innerText('#hall-live'),/online/);
   assert.deepEqual(errors,[]);
   console.log('Resignation, ratings and separate leaderboards passed.');
 }finally{

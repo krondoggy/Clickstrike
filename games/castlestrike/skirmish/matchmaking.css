@@ -1,11 +1,83 @@
 /* Battle setup and pre-match dialogs use the gatehouse art. */
-#menu :is(#online,#invite){
-  display:flex;align-items:center;justify-content:center;gap:8px;width:auto;
-  padding:0 24px;font:800 14px var(--serif);text-shadow:var(--chisel);color:#ffedbd;
+/* Opponent tabs: Online leads, vs AI sits beside it. */
+#opponents{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:0 0 4px}
+#menu #opponents button{
+  display:flex;align-items:center;justify-content:center;gap:8px;min-height:clamp(38px,4.8vh,46px);
+  padding:0 10px;font:800 clamp(14px,1.12vw,17px) var(--serif);letter-spacing:.03em;color:#e8dcc3;
+  border:2px solid;border-color:#7b6b55 #4a3d30 #33281f #6a5a46;border-radius:2px;text-shadow:var(--chisel);
+  background:linear-gradient(#3b383670,#0c0a0ce0),var(--slate);box-shadow:0 2px 2px #0009,inset 0 0 0 1px #141414
+}
+#menu #opponents button[aria-selected=true]{
+  color:#fff3c4;border-color:#ffde84 #cf8c32 #925224 #efba55;
+  background:linear-gradient(#2f5c99bb,#122449d4),var(--slate);box-shadow:0 0 0 1px #2f1c09,inset 0 0 8px #154497,0 0 10px #4f8fff33
+}
+#menu #opponents button:hover{filter:brightness(1.15)}
+#menu #opponents svg{width:18px;height:18px;flex:none;fill:none;stroke:var(--gilt);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#online-count{
+  white-space:nowrap;
+  font:700 11px Inter,sans-serif;letter-spacing:0;color:#b9f3c4;padding:2px 7px 2px 15px;border-radius:9px;
+  background:#06140bb8 radial-gradient(circle at 7px 50%,#5ef08a 0 3px,transparent 4px);box-shadow:inset 0 0 0 1px #3c8a5288
+}
+#online-mode,#ai-mode{text-align:left}
+#online-note{margin:12px 2px 0;font:500 clamp(12px,.95vw,15px)/1.5 Inter,sans-serif;color:#efe3c8;text-align:center;text-wrap:balance}
+#menu #online-mode .commission{flex-direction:column;align-items:center;gap:9px}
+#menu #online .gold,#menu #online{display:flex;align-items:center;justify-content:center;gap:.5em}
+#menu #online[hidden],#menu #invite[hidden],#menu #ranked-ai[hidden]{display:none}
+#menu #online svg,#menu :is(#invite,#ranked-ai) svg{width:1.1em;height:1.1em;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#menu :is(#invite,#ranked-ai){
+  display:flex;align-items:center;justify-content:center;gap:9px;width:80%;min-height:44px;margin:0 auto;
+  padding:4px 24px;font:800 clamp(13px,1.05vw,16px) var(--serif);text-shadow:var(--chisel);color:#ffedbd;
   border:0;border-radius:0;border-image:var(--lapis);box-shadow:none;filter:drop-shadow(0 3px 3px #0008)
 }
-#menu :is(#online,#invite):hover{filter:brightness(1.2)}
-#menu :is(#online,#invite) svg{width:18px;height:18px;color:var(--gilt);flex:none}
+#menu :is(#invite,#ranked-ai):hover{filter:brightness(1.2)}
+#menu :is(#invite,#ranked-ai) svg{color:var(--gilt)}
+#menu #ranked-ai{margin-top:9px}
+#menu #ranked-ai{min-height:38px}
+#menu #ranked-ai small{font:600 11.5px Inter,sans-serif;color:#e7dcc6;letter-spacing:0;margin-left:4px}
+#menu #online-mode .commission .gold{width:80%}
+
+/* The leaderboard hall beside the war table. Two tabs add a row, so the
+   crest gives up some height to keep both setups above the fold. */
+@media(min-width:851px) and (min-aspect-ratio:1/1){#menu h1{width:min(99%,46vh)}}
+@media(max-width:490px){#menu #opponents button{gap:6px;font-size:13px}#online-count{padding-left:13px;font-size:10px}}
+#menu.with-hall #vow{display:none}
+#hall{
+  --frame:url(../assets/ui/gate-frame.webp) 110 / var(--frame-width,30px) / 0 stretch;
+  position:fixed;right:clamp(24px,4.5vw,90px);top:50%;transform:translateY(-46%);z-index:1;
+  width:clamp(300px,27vw,410px);max-height:calc(100dvh - 120px);display:flex;flex-direction:column;
+  padding:20px 22px 16px;border:1px solid #14110f;border-image:var(--frame);--frame-width:30px;
+  background:linear-gradient(160deg,#0b1022e8,#100d16ee),var(--slate);
+  box-shadow:inset 0 0 22px 10px #02030a,0 5px 24px 3px #02030b82;color:#f7e9c7;text-shadow:var(--chisel)
+}
+#hall[hidden]{display:none}
+#hall header{display:flex;flex-direction:column;gap:4px;margin-bottom:12px}
+#hall h2{margin:0;font:800 clamp(18px,1.45vw,23px) var(--serif);color:var(--gilt);letter-spacing:.04em}
+#hall-live{margin:0;font:600 13px Inter,sans-serif;color:#d8f5dd;font-variant-numeric:tabular-nums}
+#hall-live i{display:inline-block;width:8px;height:8px;margin-right:7px;border-radius:50%;background:#5ef08a;box-shadow:0 0 8px #5ef08a;vertical-align:0}
+#hall-live.quiet{color:#cfc6b4}
+#hall-live.quiet i{background:#8b8577;box-shadow:none}
+#hall-live b,#hall-live span{font-weight:800}
+#hall-boards{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+#hall-formats{display:flex;gap:5px;margin-top:6px}
+#hall-formats[hidden]{display:none}
+#hall button{
+  flex:1;min-height:32px;padding:0 8px;border-radius:2px;color:#e8dcc3;font:750 13px var(--serif);
+  border:1px solid #6d5b43;background:linear-gradient(#36333170,#0c0a0ce0);box-shadow:inset 0 0 0 1px #141414;text-shadow:var(--chisel)
+}
+#hall #hall-formats button{font:700 12px Inter,sans-serif;min-height:28px}
+#hall button:is([aria-selected=true],[aria-pressed=true]){color:#fff3c4;border-color:#e7b65c;background:linear-gradient(#2f5c99bb,#122449d4)}
+#hall button:hover{filter:brightness(1.15)}
+#hall-list{list-style:none;margin:10px 0 0;padding:0;overflow:auto;scrollbar-width:thin;min-height:0}
+#hall-list li{display:flex;align-items:center;gap:10px;padding:7px 4px;border-bottom:1px solid #97734250;font-variant-numeric:tabular-nums}
+#hall-list li:nth-child(-n+3) .place{color:#ffd56e}
+#hall-list .place{width:20px;text-align:center;font:800 15px var(--serif);color:#cdbb98;flex:none}
+#hall-list .art{display:block;width:34px;aspect-ratio:1;flex:none;border:2px ridge #c8954e}
+#hall-list .handle{flex:1;min-width:0}
+#hall-list .handle b{display:block;font:700 14px Inter,sans-serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#hall-list .handle small{display:block;margin-top:2px;font:500 11.5px Inter,sans-serif;color:#cdbfa6}
+#hall-list strong{font:800 15px Inter,sans-serif;color:#ffdc8b}
+#hall-note{margin:10px 2px 0;font:500 12.5px/1.45 Inter,sans-serif;color:#d8ccb4;text-wrap:balance}
+#hall-note:empty{display:none}
 #menu #sizes button{font:750 14px Inter,sans-serif;font-variant-numeric:tabular-nums}
 #menu #allies:has(label[hidden]) select{max-width:100%}
 #menu #allies:has(label[hidden]) label{justify-content:start}
@@ -16,15 +88,11 @@
 }
 @media(max-width:850px),(max-aspect-ratio:1/1){
   #menu .council{padding-top:clamp(62px,12vh,240px)}
-  #menu :is(#online,#invite){font-size:12px;gap:6px;padding-inline:19px}
+  #hall{position:relative;inset:auto;transform:none;width:min(515px,97%);max-height:none;margin:4px auto max(16px,env(safe-area-inset-bottom));flex:none}
 }
-@media(max-width:490px),(min-width:851px) and (max-width:1040px){
-  #menu #invite:not([hidden])+#online{font-size:0;gap:0;padding-inline:14px}
-}
-@media(max-width:365px){
-  #menu .corner{gap:4px;right:7px}
-  #menu #invite{padding-inline:15px}
-  #menu #invite:not([hidden])+#online{padding-inline:11px}
+@media(min-width:851px) and (max-width:1120px) and (min-aspect-ratio:1/1){
+  #hall{width:clamp(280px,30vw,330px);padding:16px 16px 12px}
+  #hall-list .handle small{font-size:10.5px}
 }
 @media(max-width:490px){
   #menu .council{padding-top:clamp(58px,9vh,110px)}
@@ -170,3 +238,15 @@
   #menu .starting-facts{display:none!important}
   #menu #tip:not(:empty){margin:0}
 }
+#lobby #solo label{display:flex;align-items:center;gap:8px;margin:14px 0}
+#lobby #solo select{flex:1}
+#lobby #solo .gold{width:100%;min-height:46px;font-size:16px}
+/* A friend invite picks its own size. Show sizes only for ranked play. */
+#menu[data-opponents=online]:not(:has(#online:not([hidden]))) #sizes{display:none}
+#opponents[hidden]{display:none}
+#lobby #tiers{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;list-style:none;padding:0;margin:12px 0}
+#lobby #tiers li{display:flex;flex-direction:column;align-items:center;padding:7px 4px;border:1px solid #6d5b43;background:#0c0b10;color:#cdbfa6;font-size:12px}
+#lobby #tiers li b{font:800 14px var(--serif);color:#e8dcc3}
+#lobby #tiers li[aria-current]{border-color:#e7b65c;background:linear-gradient(#2f5c99bb,#122449d4);color:#fff3c4}
+#lobby #tiers li[aria-current] b{color:var(--gilt)}
+#menu .council h1{margin-bottom:var(--space)}

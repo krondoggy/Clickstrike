@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#10161d">
-  <title>Castle Strike • Frontier</title>
+  <title>Castle Strike</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="teams.css">
 </head>
@@ -113,14 +113,8 @@
       </aside>
     </section>
   </main>
-  <section id="menu" aria-label="Frontier setup">
+  <section id="menu" aria-label="Battle setup">
     <div class="corner">
-      <button id="invite" aria-haspopup="dialog" hidden>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="4"/><path d="M2 21v-2c0-6 14-6 14 0v2M19 6v8m-4-4h8"/></svg>Invite a friend
-      </button>
-      <button id="online" aria-haspopup="dialog" aria-label="Online play" title="Online play" hidden>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12v5a6 6 0 0 1-12 0zM6 6H2q0 7 5.5 7M18 6h4q0 7-5.5 7M12 15v5M7 21h10"/></svg>Online play
-      </button>
       <button class="icon preferences" data-icon="settings" title="Battle effects" aria-label="Battle effects"></button>
       <button class="icon help" aria-label="How to play" title="How to play">?</button>
       <button class="icon sound" aria-label="Sound" title="Toggle sound"></button>
@@ -128,7 +122,6 @@
     <div class="embers" aria-hidden="true"></div>
     <div class="council">
       <h1>Castle Strike</h1>
-      <div class="crossing-title">Frontier</div>
       <div class="war-table">
         <h2 id="faction-title">Choose your faction</h2>
         <div class="standards" role="group" aria-labelledby="faction-title"></div>
@@ -140,12 +133,24 @@
           </div>
         </div>
         <div class="divider" aria-hidden="true"></div>
+        <div id="opponents" role="tablist" aria-label="Opponents">
+          <button role="tab" id="mode-online" aria-controls="online-mode" aria-selected="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12v5a6 6 0 0 1-12 0zM6 6H2q0 7 5.5 7M18 6h4q0 7-5.5 7M12 15v5M7 21h10"/></svg><span>Online</span><small id="online-count" hidden></small></button>
+          <button role="tab" id="mode-ai" aria-controls="ai-mode" aria-selected="false" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9V5h14v4M3 9h18v8H3zM8 17v3m8-3v3M8 13h.01M16 13h.01"/></svg><span>vs AI</span></button>
+        </div>
         <div class="council-row" role="group" aria-label="Battle size" id="sizes" hidden>
           <h3>Battle</h3>
           <button data-size="1">1v1</button>
           <button data-size="2">2v2</button>
           <button data-size="3">3v3</button>
         </div>
+        <div id="online-mode" role="tabpanel" aria-labelledby="mode-online">
+          <p id="online-note"></p>
+          <div class="commission">
+            <button id="online" class="gold" aria-haspopup="dialog" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12v5a6 6 0 0 1-12 0zM6 6H2q0 7 5.5 7M18 6h4q0 7-5.5 7M12 15v5M7 21h10"/></svg><span>Play ranked</span></button>
+            <button id="invite" aria-haspopup="dialog" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="4"/><path d="M2 21v-2c0-6 14-6 14 0v2M19 6v8m-4-4h8"/></svg><span>Invite a friend</span></button>
+          </div>
+        </div>
+        <div id="ai-mode" role="tabpanel" aria-labelledby="mode-ai" hidden>
         <div class="council-row" id="allies">
           <h3>Allies</h3>
           <label>Rowan<select id="ally1" aria-label="Rowan's faction"></select></label>
@@ -159,11 +164,28 @@
         </div>
         <div class="commission">
           <button id="continue" class="gold" hidden>Continue</button>
-          <button class="gold" id="new"><span data-icon="battle" aria-hidden="true"></span>New 3v3 Frontier</button>
+          <button class="gold" id="new"><span data-icon="battle" aria-hidden="true"></span>New 3v3 battle</button>
+        </div>
+        <button id="ranked-ai" aria-haspopup="dialog" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12v5a6 6 0 0 1-12 0zM6 6H2q0 7 5.5 7M18 6h4q0 7-5.5 7M12 15v5M7 21h10"/></svg><span>Ranked vs AI<small>· gets harder as you climb</small></span></button>
         </div>
         <p id="tip" role="status"></p>
       </div>
     </div>
+    <aside id="hall" aria-labelledby="hall-title" hidden>
+      <header>
+        <h2 id="hall-title">Leaderboards</h2>
+        <p id="hall-live" aria-live="polite"><i aria-hidden="true"></i><span id="hall-online">–</span> online · <span id="hall-battles">0</span> in battle</p>
+      </header>
+      <div id="hall-boards" role="tablist" aria-label="Leaderboard">
+        <button role="tab" data-board="ranked" aria-selected="true">Multiplayer</button>
+        <button role="tab" data-board="ai" aria-selected="false" tabindex="-1">vs AI</button>
+      </div>
+      <div id="hall-formats" role="group" aria-label="Battle size">
+        <button data-board-size="1" aria-pressed="true">1v1</button><button data-board-size="2" aria-pressed="false">2v2</button><button data-board-size="3" aria-pressed="false">3v3</button>
+      </div>
+      <ol id="hall-list" role="tabpanel" aria-label="Top commanders"></ol>
+      <p id="hall-note"></p>
+    </aside>
     <figure id="vow">
       <blockquote></blockquote>
       <figcaption></figcaption>
@@ -186,11 +208,11 @@
   <dialog id="lobby" aria-labelledby="lobby-title">
     <header>
       <button class="icon close" aria-label="Close online play">×</button>
-      <div class="eyebrow">Ranked Frontier</div><h2 id="lobby-title">Online play</h2>
+      <div class="eyebrow">Ranked</div><h2 id="lobby-title">Online play</h2>
     </header>
     <div id="lobby-status" role="status"></div>
     <div id="lobby-content" hidden>
-      <nav aria-label="Online play"><button data-panel="rivals">Challenges</button><button data-panel="ladder">Leaderboard</button></nav>
+      <nav aria-label="Online play"><button data-panel="rivals">Challenges</button><button data-panel="solo">vs AI</button><button data-panel="ladder">Leaderboard</button></nav>
       <form id="signup" hidden>
         <label for="username">Username</label>
         <input id="username" name="username" required minlength="2" maxlength="16" pattern="[A-Za-z0-9_]{2,16}" autocomplete="nickname" autocapitalize="off" spellcheck="false" placeholder="2–16 letters, numbers or _">
@@ -200,7 +222,7 @@
       </form>
       <div id="ranked">
         <div id="formats" role="group" aria-label="Ranked battle size">
-          <button data-format="1">1v1</button><button data-format="2">2v2</button><button data-format="3">3v3</button>
+          <button data-format="1">1v1</button><button data-format="2">2v2</button><button data-format="3">3v3</button><button data-format="ai">vs AI</button>
         </div>
         <div id="identity"></div>
         <section id="rivals">
@@ -216,9 +238,15 @@
           <h3>Available commanders</h3>
           <div id="presence"></div>
         </section>
+        <section id="solo" hidden>
+          <p>Fight the AI in a ranked 1v1. It gets tougher as your rating climbs, and stronger tiers pay more for a win. Your fastest win is kept. Leaving a battle counts as a loss.</p>
+          <ol id="tiers" aria-label="AI tiers"></ol>
+          <label>Faction <select id="solo-faction"></select></label>
+          <button class="gold" id="solo-start">Battle the AI</button>
+        </section>
         <section id="ladder" hidden>
           <div id="standings"></div>
-          <p>Each format starts at 1,000 Elo. Finish a ranked battle to join its leaderboard.</p>
+          <p id="ladder-rule">Each format starts at 1,000 Elo. Finish a ranked battle to join its leaderboard.</p>
         </section>
       </div>
     </div>

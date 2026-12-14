@@ -1,6 +1,7 @@
 import { RenderBudget } from './render-budget.js';
 import { initOnline } from './lobby.js';
 import { initFriends } from './friend-lobby.js';
+import { initHall, initModes, describeOnline } from './hall.js';
 import { initHints } from './hints.js';
 import { bindPlacement, bindRecruitDrag, formationHistory, locateMarker } from './placement.js';
 import { serviceSheet, pathChoices, scoreboard, matchHonors } from './reports.js';
@@ -232,7 +233,7 @@ function chooseSize(n){
   all('[data-size]').forEach(b=>b.setAttribute('aria-pressed',Number(b.dataset.size)===size));
   $('allies').hidden=size===1;
   allyInputs.forEach((input,i)=>input.parentElement.hidden=i+1>=size);
-  $('new').lastChild.textContent='New '+size+'v'+size+' Frontier';
+  $('new').lastChild.textContent='New '+size+'v'+size+' battle';
 }
 all('[data-size]').forEach(b=>b.onclick=()=>{chooseSize(Number(b.dataset.size));audio.play('select');});
 chooseSize(size);
@@ -302,7 +303,7 @@ function enter(match){
   lastBoard=null;
   game=match;finished=false;returnToLive=true;repeat=false;
   $('speed').hidden=$('pause').hidden=!!game.online;
-  const leave=game.friendly?'Leave friendly battle':'Leave ranked battle';
+  const leave=game.friendly?'Leave friendly battle':game.solo?'Leave ranked vs AI battle':'Leave ranked battle';
   $('home').dataset.hint=game.online?leave:'Save and return to the main menu.';
   $('home').setAttribute('aria-label',game.online?leave:'Main menu');
   $('rematch').hidden=!!game.online;
@@ -364,16 +365,17 @@ function prepareField(s){
   field.view(planning,true,!planning&&field.viewWidth>=700,0,frontier&&planning&&!s.muster.leaders[0].slots.some(Boolean));
   if(!planning&&s.status==='playing')field.follow(s);
 }
-function briefing({army,format,opponent,begin,cancel}){
+function briefing({army,format,opponent,solo,begin,cancel}){
   const d=$('briefing');
   d.dataset.house=army;
   d.querySelector('.crest').className='crest '+army;
   $('brief-format').textContent=format+'v'+format+' · '+name(army)+(opponent?' vs '+opponent:'');
   $('brief-unit').innerHTML=portrait(TROOPS[army][0].id);
   $('brief-timing').textContent='First wave in '+WAVE/10+'s · Your army marches every '+format*WAVE/10+'s';
-  $('brief-status').textContent=opponent?'The clock starts when both commanders are ready.':'';
+  $('brief-status').textContent=solo?'Ranked vs AI. Leaving the battle counts as a loss.':
+    opponent?'The clock starts when both commanders are ready.':'';
   $('begin').disabled=$('brief-back').disabled=false;
-  $('begin').textContent=opponent?'Ready':'Begin battle';
+  $('begin').textContent=opponent&&!solo?'Ready':'Begin battle';
   $('brief-back').textContent=opponent?'Cancel':'Back';
   $('begin').onclick=begin;
   $('brief-back').onclick=cancel;
@@ -414,15 +416,16 @@ const multiplayer={
     clearSelection();
   },
 };
-if(frontier&&document.documentElement.hasAttribute('data-arena'))initOnline(multiplayer);
+const arenaPage=frontier&&document.documentElement.hasAttribute('data-arena');
+if(arenaPage)initOnline(multiplayer);
 $('new').onclick=()=>{
-  if (game && !finished) confirmAction('Start over?', 'Your current match will be replaced.', frontier?'New Frontier':'New skirmish',()=>fresh());
+  if (game && !finished) confirmAction('Start over?', 'Your current match will be replaced.', frontier?'New battle':'New skirmish',()=>fresh());
   else fresh();
 };
 $('continue').onclick=()=>{if(game.state.paused)game.togglePause();enter(game);};
 $('home').onclick=()=>{
   if(!game.online)return menu();
-  confirmAction('Resign battle?',game.friendly?'Your friend will win this battle.':'Your opponent will win this ranked match.', 'Resign',()=>game.resign());
+  confirmAction('Resign battle?',game.friendly?'Your friend will win this battle.':game.solo?'This counts as a ranked loss against the AI.':'Your opponent will win this ranked match.', 'Resign',()=>game.resign());
 };
 $('rematch').onclick=()=>{
   $('result').close(); faction=game.state.faction;difficulty=game.state.difficulty;
@@ -1001,7 +1004,8 @@ function conclude() {
   if(game.online){
     const {reason,delta,rating,winner}=game.result;
     if(winner===null)$('outcome').textContent='Battle ended';
-    $('reason').textContent=reason+' '+(game.friendly?'Friendly battle · Unranked':winner===null?'Unrated.':rating+' Elo ('+(delta>0?'+':'')+delta+')');
+    $('reason').textContent=reason+' '+(game.friendly?'Friendly battle · Unranked':winner===null?'Unrated.':
+      rating+(game.solo?' vs AI rating':' Elo')+' ('+(delta>0?'+':'')+delta+')');
   }
   $('result').dataset.victory=String(victory);
   $('numbers').innerHTML=[['Waves',s.wave],['Team kills',s.stats.kills],['Team losses',s.stats.losses]].map(([k,n])=>'<span><b>'+fmt(n)+'</b>'+k+'</span>').join('');
@@ -1082,15 +1086,29 @@ if(FACTION.includes(params.get('faction'))){
   preferences();
 }
 if(frontier&&params.has('size')&&['1','2','3'].includes(params.get('size')))chooseSize(Number(params.get('size')));
-if(frontier&&!document.documentElement.hasAttribute('data-arena')&&$('online').dataset.host){
-  $('online').hidden=false;
-  $('online').onclick=()=>{
-    const url=new URL('/games/castlestrike/skirmish/',$('online').dataset.host);
+const arenaHost=$('online').dataset.host;
+if(frontier&&!arenaPage&&arenaHost){
+  // The static site sends ranked players to the arena, which serves the
+  // lobby and game together so sessions never need third-party cookies.
+  const visit=hash=>{
+    const url=new URL('/games/castlestrike/skirmish/',arenaHost);
     url.search=new URLSearchParams({faction,size});
-    url.hash='online';
+    url.hash=hash;
     location.assign(url);
   };
+  $('online').hidden=$('ranked-ai').hidden=false;
+  $('online').onclick=()=>visit('online');
+  $('ranked-ai').onclick=()=>visit('online-ai');
 }
 if(frontier&&location.protocol!=='file:'&&window.isSecureContext)initFriends(multiplayer);
+if(frontier){
+  initModes();
+  describeOnline();
+  initHall(arenaPage?'':arenaHost||null);
+}else{
+  // The legacy ruleset is offline practice only.
+  $('opponents').hidden=$('online-mode').hidden=true;
+  $('ai-mode').hidden=false;
+}
 requestAnimationFrame(frame);
 window.castleStrike={get game(){return game;},get battlefield(){return field;},get state(){return game?.state;},get audio(){return audio;}};

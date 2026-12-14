@@ -1,6 +1,23 @@
 import { teams } from './lineup.js';
 import { perspective, perspectiveAudio } from './perspective.js';
 
+// Public headline numbers. The static site reads them from the arena's origin.
+export async function summary(host='') {
+  const response=await fetch(host+'/api/arena?visitor='+visitorId(),{signal:AbortSignal.timeout(5000)});
+  if(!response.ok)throw Object.assign(new Error('Arena unavailable.'),{status:response.status});
+  return response.json();
+}
+let visitor;
+function visitorId(){
+  if(visitor)return visitor;
+  try{visitor=sessionStorage.getItem('frontier-visitor');}catch{}
+  if(!/^[a-f0-9]{32}$/.test(visitor||'')){
+    visitor=[...crypto.getRandomValues(new Uint8Array(16))].map(b=>b.toString(16).padStart(2,'0')).join('');
+    try{sessionStorage.setItem('frontier-visitor',visitor);}catch{}
+  }
+  return visitor;
+}
+
 export async function request(action, payload={}) {
   const response=await fetch('/api/arena',{
     method:'POST',headers:{'Content-Type':'application/json'},
@@ -14,8 +31,9 @@ export async function request(action, payload={}) {
 // Only the referee (host tab or ranked server) controls time and accepts
 // orders. Replaying inputs keeps traffic independent of the unit count.
 export function replica(initial){
-  const {teamSize,faction,opponentFaction,seed,seat}=initial;
-  const simulation=teams({frontier:true,teamSize,faction,opponentFaction,seed,humans:[0,3]});
+  // Ranked vs AI reports one human seat and the AI tier's difficulty and edge.
+  const {teamSize,faction,opponentFaction,seed,seat,humans=[0,3],difficulty,edge=0}=initial;
+  const simulation=teams({frontier:true,teamSize,faction,opponentFaction,seed,humans,difficulty,edge});
   const source=simulation.state;
   const state=perspective(source,seat,true);
   let offset=0;
@@ -65,7 +83,7 @@ export function liveMatch(initial,{fault,connection,done,send=request}){
   const pending=[];
   let running=false,timer,offline=false,leaving=false;
   const match={
-    online:true,friendly:!!initial.friendly,seat,opponent,state:game.state,update(){},
+    online:true,friendly:!!initial.friendly,solo:!!initial.solo,seat,opponent,state:game.state,update(){},
     drainAudioEvents:game.drainAudioEvents,
     command(cmd){
       if(offline||leaving||match.result||pending.length>=12)return {ok:false,message:'Waiting for the battle to sync.'};

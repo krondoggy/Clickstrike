@@ -1,6 +1,7 @@
 import { ARMIES, FACTION, TROOPS } from './armies.js';
 import { portrait } from './cards.js';
 import { request, liveMatch } from './online.js';
+import { AI_TIERS, tierFor } from './ai-tiers.js';
 
 const $=id=>document.getElementById(id);
 const format=n=>n+'v'+n;
@@ -13,12 +14,18 @@ function remember(id){
     else sessionStorage.removeItem(onlineKey);
   }catch{}
 }
-function player(p,n){
-  const stats=p.stats[n];
+// A numeric format reads that ranked ladder. 'ai' reads the vs AI ladder.
+export const statsFor=(p,board)=>board==='ai'?p.ai:p.stats[board];
+const minutes=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
+export function record(stats){
+  return standing(stats)+(stats.best!=null?' · best '+minutes(stats.best):'');
+}
+function player(p,board){
+  const stats=statsFor(p,board);
   // Commander names are restricted to letters, digits and underscores
   // server-side. Escape in case the storage format changes.
   const name=p.name.replace(/[^a-zA-Z0-9_]/g,'');
-  return icon(p.avatar)+'<div class="handle"><b>'+name+'</b><small>'+standing(stats)+'</small></div>'+
+  return icon(p.avatar)+'<div class="handle"><b>'+name+'</b><small>'+record(stats)+'</small></div>'+
     '<strong>'+stats.rating+' <small>Elo</small></strong>';
 }
 function render(id,html){
@@ -34,9 +41,10 @@ function issue(e){
 
 export function initOnline({show,briefing,options,start,fault}){
   const lobby=$('lobby'),status=$('lobby-status'),brief=$('briefing');
-  let size,avatar,panel,data,timer,busy=false,sequence=0,unreachable=false;
-  $('online').hidden=false;
-  $('ranked-faction').innerHTML=FACTION.map(f=>'<option value="'+f+'">'+ARMIES[f].name+'</option>').join('');
+  let size,board,avatar,panel,data,timer,busy=false,sequence=0,unreachable=false;
+  $('online').hidden=$('ranked-ai').hidden=false;
+  const factions=FACTION.map(f=>'<option value="'+f+'">'+ARMIES[f].name+'</option>').join('');
+  $('ranked-faction').innerHTML=$('solo-faction').innerHTML=factions;
   $('avatars').innerHTML=FACTION.map(f=>'<button type="button" data-avatar="'+f+'" aria-label="'+
     TROOPS[f].find(u=>u.hero).name+'">'+icon(f)+'</button>').join('');
   function chooseAvatar(f){
@@ -47,27 +55,40 @@ export function initOnline({show,briefing,options,start,fault}){
 
   function refresh(){
     const {me,boards,challenges,online}=data;
-    const signup=!me&&panel==='rivals';
+    const signup=!me&&panel!=='ladder';
     $('signup').hidden=!signup;
     $('ranked').hidden=signup;
-    $('ladder').hidden=panel!=='ladder';
-    $('rivals').hidden=panel!=='rivals';
+    for(const id of ['ladder','rivals','solo'])$(id).hidden=panel!==id;
     const incoming=challenges.filter(c=>c.to===me?.name).length;
     for(const b of lobby.querySelectorAll('[data-panel]')){
       b.setAttribute('aria-pressed',panel===b.dataset.panel);
       if(b.dataset.panel==='rivals')b.textContent='Challenges'+(incoming?' ('+incoming+')':'');
     }
     if(signup)return;
-    for(const b of $('formats').children)b.setAttribute('aria-pressed',Number(b.dataset.format)===size);
-    const board=boards[size];
-    const rank=board.findIndex(p=>p.name===me?.name);
+    // Challenges pick a battle size. The leaderboard can also show vs AI.
+    const shown=panel==='solo'?'ai':panel==='ladder'?board:size;
+    $('formats').hidden=panel==='solo';
+    for(const b of $('formats').children){
+      b.hidden=b.dataset.format==='ai'&&panel!=='ladder';
+      b.setAttribute('aria-pressed',b.dataset.format===String(shown));
+    }
+    const list=shown==='ai'?data.ai:boards[shown];
+    const rank=list.findIndex(p=>p.name===me?.name);
     $('identity').hidden=!me;
     if(me){
-      const played=me.stats[size].wins+me.stats[size].losses;
-      render('identity',player(me,size)+'<span>'+(rank>=0?'#'+(rank+1):played?'100+':'Unranked')+'</span>');
+      const stats=statsFor(me,shown),played=stats.wins+stats.losses;
+      render('identity',player(me,shown)+'<span>'+(rank>=0?'#'+(rank+1):played?'100+':'Unranked')+'</span>');
     }
-    render('standings',board.map((p,i)=>'<div class="commander"><span>#'+(i+1)+'</span>'+player(p,size)+'</div>').join('')||
-      '<p>No '+format(size)+' battles yet.</p>');
+    render('standings',list.map((p,i)=>'<div class="commander"><span>#'+(i+1)+'</span>'+player(p,shown)+'</div>').join('')||
+      '<p>No '+(shown==='ai'?'ranked vs AI':format(shown))+' battles yet.</p>');
+    $('ladder-rule').textContent=shown==='ai'?
+      'Everyone starts at 1,000. You face the AI tier nearest your rating, and each tier counts as a rival of its own rating.':
+      'Each format starts at 1,000 Elo. Finish a ranked battle to join its leaderboard.';
+    if(panel==='solo'&&me){
+      const next=tierFor(me.ai.rating);
+      render('tiers',AI_TIERS.map((t,i)=>'<li'+(i===next?' aria-current="true"':'')+'><b>'+t.name+'</b><span>'+t.rating+'</span></li>').join(''));
+      $('solo-start').textContent='Battle the '+AI_TIERS[next].name+' AI';
+    }
     if(panel!=='rivals')return;
     $('team-rule').textContent=size===1?'Two human captains':'Each captain has '+(size-1)+' AI '+(size===2?'ally':'allies');
     const sent=challenges.some(c=>c.from===me.name);
@@ -82,7 +103,11 @@ export function initOnline({show,briefing,options,start,fault}){
       (sent?'':'<button data-challenge="'+p.name+'">Challenge</button>')+'</div>').join('')||
       '<p>No other commanders here yet. Have a friend open Online play on the same server.</p>');
   }
-  for(const b of $('formats').children)b.onclick=()=>{size=Number(b.dataset.format);refresh();};
+  for(const b of $('formats').children)b.onclick=()=>{
+    board=b.dataset.format==='ai'?'ai':Number(b.dataset.format);
+    if(board!=='ai')size=board;
+    refresh();
+  };
   for(const b of lobby.querySelectorAll('[data-panel]'))b.onclick=()=>{panel=b.dataset.panel;refresh();};
 
   async function update(action='lobby',payload={}){
@@ -125,11 +150,11 @@ export function initOnline({show,briefing,options,start,fault}){
     }
   }
 
-  function openLobby(message=''){
+  function openLobby(message='',start='rivals'){
     const settings=options();
-    size=settings.size;
-    panel='rivals';
-    $('ranked-faction').value=settings.faction;
+    size=board=settings.size;
+    panel=start;
+    $('ranked-faction').value=$('solo-faction').value=settings.faction;
     chooseAvatar(settings.faction);
     busy=false;
     data=null;
@@ -139,6 +164,8 @@ export function initOnline({show,briefing,options,start,fault}){
     update().then(()=>{if(message&&lobby.open&&data)status.textContent=message;});
   }
   $('online').onclick=()=>openLobby();
+  $('ranked-ai').onclick=()=>openLobby('','solo');
+  $('solo-start').onclick=()=>void update('solo',{faction:$('solo-faction').value});
   $('retry').onclick=()=>update();
   lobby.querySelector('.close').onclick=()=>lobby.close();
   lobby.onclose=()=>{if(!lobby.open){clearTimeout(timer);sequence++;}};
@@ -191,7 +218,7 @@ export function initOnline({show,briefing,options,start,fault}){
       const {seat,opponent,phase,ready}=reply;
       if(phase==='waiting'){
         if(!waiting){
-          briefing({format:reply.teamSize,army:seat===3?reply.opponentFaction:reply.faction,opponent,
+          briefing({format:reply.teamSize,army:seat===3?reply.opponentFaction:reply.faction,opponent,solo:reply.solo,
             begin:()=>choose('ready'),cancel:()=>choose('cancel')});
           waiting=true;
         }
@@ -217,6 +244,8 @@ export function initOnline({show,briefing,options,start,fault}){
   // No presence polling for solo players. Only reconnect automatically
   // when this tab previously joined a battle.
   try{
-    if(location.hash==='#online'||(!/^#(invite|join)/.test(location.hash)&&sessionStorage.getItem(onlineKey)))queueMicrotask(()=>openLobby());
+    if(location.hash==='#online-ai')queueMicrotask(()=>openLobby('','solo'));
+    else if(location.hash==='#online'||(!/^#(invite|join)/.test(location.hash)&&sessionStorage.getItem(onlineKey)))queueMicrotask(()=>openLobby());
   }catch{}
+  return {open:openLobby};
 }

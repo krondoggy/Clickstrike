@@ -21,6 +21,8 @@ const url=fixture.href;
 const errors=[];
 async function launch(width,height,touch=false){
   const page=await browser.newPage({viewport:{width,height},offline:true,hasTouch:touch,isMobile:touch});
+  // These checks drive solo battles, which live on the menu's vs AI tab.
+  await page.addInitScript(()=>{try{localStorage.setItem('frontier-menu-mode','ai');}catch{}});
   page.setDefaultTimeout(25000);
   page.on('pageerror',e=>errors.push(e.message));
   page.on('request',r=>{if(/^https?:/.test(r.url()))errors.push('External request '+r.url());});

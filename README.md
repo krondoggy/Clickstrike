@@ -1,6 +1,6 @@
-# Castle Strike Frontier
+# Castle Strike
 
-[Play Frontier](https://krondoggy.github.io/castle-strike/) · [Player guide](games/castlestrike/skirmish/README.md)
+[Play Castle Strike](https://krondoggy.github.io/castle-strike/) · [Player guide](games/castlestrike/skirmish/README.md)
 
 Choose 1v1, 2v2 or 3v3. Defend four towers and a shared castle. One commander per side marches every 35 seconds, so your army deploys every 35, 70 or 105 seconds. Each new match opens with a short briefing before the clock starts.
 
@@ -16,7 +16,7 @@ The host simulates and validates the match. Friend battles leave your solo save 
 
 ## Ranked play
 
-Use Node 22 or newer and run `npm install` followed by `npm run start:arena`. Open [Frontier](http://127.0.0.1:4173/games/castlestrike/skirmish/) in two independent browser profiles, such as a regular window and a private window. Select **Online play**, choose a username and avatar in each window, and challenge the other player. Both captains select **Ready** after the briefing. AI commanders fill the remaining team slots. Solo games never affect ratings.
+Use Node 22 or newer and run `npm install` followed by `npm run start:arena`. Open [the game](http://127.0.0.1:4173/games/castlestrike/skirmish/) in two independent browser profiles, such as a regular window and a private window. Select **Online play**, choose a username and avatar in each window, and challenge the other player. Both captains select **Ready** after the briefing. AI commanders fill the remaining team slots. Solo games never affect ratings.
 
 The Node server runs both the built game and its same-origin `/api/arena` endpoint. It validates orders, advances the simulation in 100 ms ticks and awards Elo by format. Browsers replay accepted orders and show the local captain on the left. The server stores commander profiles, session hashes and ranked records in `~/.castle-strike/arena.json`. Set `ARENA_FILE` to a private, persistent file outside the served directory. Never serve that directory as public content.
 

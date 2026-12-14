@@ -3,15 +3,22 @@ import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync 
 import { homedir } from 'node:os';
 import path from 'node:path';
 import { FACTION, teams } from '../games/castlestrike/skirmish/lineup.js';
+import { AI_TIERS, tierFor } from '../games/castlestrike/skirmish/ai-tiers.js';
 
 const FORMATS = [1, 2, 3];
 const PRESENCE_MS = 20_000, INVITE_MS = 90_000, READY_MS = 90_000;
 const DISCONNECT_MS = 60_000, RETAIN_MS = 300_000, GAME_MS = 60 * 60_000;
 const COOKIE = 'frontier_session';
+// Ranked vs AI: one human captain against an AI tier matched to their
+// rating, in a 1v1 the server simulates. Each tier scores as a rival of its
+// own rating, so beating a stronger tier is worth more.
+const START_RATING = 1000, MAX_SOLO = 24;
+const VISITOR_MS = 45_000, MAX_VISITORS = 5000, BOARD_SIZE = 10;
 const randomId = () => randomBytes(16).toString('hex');
 const digest = token => createHash('sha256').update(token).digest('hex');
 const formats = fn => Object.fromEntries(FORMATS.map(n => [n, fn(n)]));
-const publicProfile = ({name, avatar, stats}) => ({name, avatar, stats});
+const publicProfile = ({name, avatar, stats, ai}) => ({name, avatar, stats, ai});
+const freshAi = () => ({rating:START_RATING, wins:0, losses:0, best:null});
 const active = m => m.phase === 'waiting' || m.phase === 'playing';
 const username = value => typeof value === 'string' ? value.trim() : '';
 
@@ -74,7 +81,8 @@ export function createArena({
 } = {}) {
   const profiles = new Map(), sessions = new Map(), presence = new Map();
   const invites = new Map(), matches = new Map(), playing = new Map();
-  const recent = new Map();
+  const recent = new Map(), visitors = new Map();
+  let boardCache = null;
   function limit(key, maximum, time, message) {
     const times = (recent.get(key) || []).filter(t => time - t < 60_000);
     check(times.length < maximum, message, 429);
@@ -88,7 +96,8 @@ export function createArena({
   if (existsSync(file)) {
     const store = JSON.parse(readFileSync(file, 'utf8'));
     if (store.version !== 1) throw Error('Unsupported Castle Strike leaderboard file');
-    store.profiles.forEach(register);
+    // Profiles saved before ranked vs AI start on its ladder at the AI rating.
+    store.profiles.forEach(p => register({...p, ai:p.ai || freshAi()}));
   }
   function persist() {
     mkdirSync(path.dirname(file), {recursive:true, mode:0o700});
@@ -96,6 +105,7 @@ export function createArena({
     try {
       writeFileSync(tmp, JSON.stringify({version:1, profiles:[...profiles.values()]}), {mode:0o600, flag:'wx', flush:true});
       renameSync(tmp, file);
+      boardCache = null;
     } catch (error) {
       rmSync(tmp, {force:true});
       throw error;
@@ -110,7 +120,7 @@ export function createArena({
     // Use the connected address, never a client-supplied forwarding header.
     limit(req.socket.remoteAddress, 10, time, 'Too many signups. Try again in a minute.');
     const token = randomBytes(32).toString('hex');
-    const p = {name, avatar, hash:digest(token), stats:formats(() => ({rating:1000, wins:0, losses:0}))};
+    const p = {name, avatar, hash:digest(token), stats:formats(() => ({rating:1000, wins:0, losses:0})), ai:freshAi()};
     register(p);
     try { persist(); }
     catch (error) {
@@ -123,43 +133,78 @@ export function createArena({
     return p;
   }
 
+  const ranked = (stats, size) => [...profiles.values()]
+    .filter(v => stats(v).wins + stats(v).losses)
+    .sort((a,b) => stats(b).rating - stats(a).rating || stats(b).wins - stats(a).wins ||
+      (stats(a).best ?? Infinity) - (stats(b).best ?? Infinity) || a.name.localeCompare(b.name))
+    .slice(0, size).map(publicProfile);
+  function standings(size) {
+    return {boards:formats(n => ranked(v => v.stats[n], size)), ai:ranked(v => v.ai, size)};
+  }
+  const opponentName = (m, p) => m.solo ? AI_TIERS[m.tier].name + '_AI' : m.players.find(v => v !== p).name;
+
   function lobby(p, time) {
     const m = playing.get(p);
     if (p && !m) presence.set(p, time);
-    const boards = formats(n => [...profiles.values()]
-      .filter(v => v.stats[n].wins + v.stats[n].losses)
-      .sort((a,b) => b.stats[n].rating - a.stats[n].rating || b.stats[n].wins - a.stats[n].wins || a.name.localeCompare(b.name))
-      .slice(0,100).map(publicProfile));
     return {
       me:p ? publicProfile(p) : null,
       online:[...presence.keys()].filter(v => v !== p && !playing.has(v)).map(publicProfile),
-      boards,
+      ...standings(100),
       challenges:[...invites.values()].filter(c => c.from === p || c.to === p)
         .map(({id,from,to,teamSize}) => ({id,from:from.name,to:to.name,teamSize})),
-      match:m ? {id:m.id,teamSize:m.teamSize,opponent:m.players.find(v => v !== p).name} : null,
+      match:m ? {id:m.id,teamSize:m.teamSize,solo:!!m.solo,opponent:opponentName(m, p)} : null,
+      tiers:AI_TIERS.map(({name, rating}) => ({name, rating})),
     };
   }
 
   function accept(c, opponentFaction, time) {
     const {from,to,teamSize,faction} = c;
+    open({teamSize, faction, opponentFaction, players:[from,to], humans:[0,3], difficulty:'normal', edge:0}, time);
+  }
+
+  function open(setup, time) {
+    const seats = setup.players.map(() => 0);
     const m = {
-      id:randomId(), teamSize, faction, opponentFaction, seed:randomBytes(4).readUInt32LE(),
-      players:[from,to], ready:[false,false], seen:[time,time], created:time,
-      phase:'waiting', winner:null, reason:'', orders:[], counts:[0,0], tick:0, delta:[0,0],
+      id:randomId(), seed:randomBytes(4).readUInt32LE(), ...setup,
+      ready:seats.map(() => false), seen:seats.map(() => time), created:time,
+      phase:'waiting', winner:null, reason:'', orders:[], counts:[...seats], tick:0, delta:[...seats],
     };
     matches.set(m.id, m);
     for (const p of m.players) {
       playing.set(p, m);
       presence.delete(p);
+      for (const [id, c] of invites) if (c.from === p || c.to === p) invites.delete(id);
     }
-    for (const [id, other] of invites) {
-      if (playing.has(other.from) || playing.has(other.to)) invites.delete(id);
+    return m;
+  }
+
+  // A win against the AI scores like a win against a fixed-rated rival.
+  function scoreSolo(m, winner, time) {
+    const [p] = m.players, before = p.ai, won = winner === 0;
+    const change = Math.round(32 * ((won ? 1 : 0) - 1 / (1 + 10 ** ((AI_TIERS[m.tier].rating - before.rating) / 400))));
+    const seconds = Math.round(m.tick / 10);
+    p.ai = {...before, rating:before.rating + change,
+      wins:before.wins + won, losses:before.losses + !won,
+      best:won && (before.best === null || seconds < before.best) ? seconds : before.best};
+    try {
+      persist();
+      m.delta[0] = change;
+      return true;
+    } catch (error) {
+      p.ai = before;
+      console.error('Could not save Castle Strike rankings', error);
+      return false;
     }
   }
 
   function finish(m, winner, reason, time) {
     if (!active(m)) return;
-    if (winner !== null) {
+    if (winner !== null && m.solo) {
+      if (!scoreSolo(m, winner, time)) {
+        winner = null;
+        reason = 'Rankings unavailable. No rating change.';
+      }
+    } else if (winner !== null) {
       const index = winner / 3, n = m.teamSize;
       const won = m.players[index].stats[n], lost = m.players[1-index].stats[n];
       const change = Math.round(32 / (1 + 10 ** ((won.rating - lost.rating) / 400)));
@@ -178,7 +223,7 @@ export function createArena({
       }
     }
     m.winner = winner;
-    m.rating = m.players.map(p => p.stats[m.teamSize].rating);
+    m.rating = m.players.map(p => m.solo ? p.ai.rating : p.stats[m.teamSize].rating);
     m.phase = winner === null ? 'cancelled' : 'finished';
     m.reason = reason;
     m.finished = time;
@@ -212,6 +257,7 @@ export function createArena({
       if (status !== 'playing') return finish(m, status === 'victory' ? 0 : 3, 'Castle destroyed.', time);
     }
     if (time >= end) return finish(m, null, 'One-hour time limit reached.', time);
+    if (time >= drop && m.solo) return finish(m, 3, 'Commander disconnected.', time);
     if (time >= drop) {
       // A server/network outage shared by both players must not award a win.
       if (time - Math.max(...m.seen) >= DISCONNECT_MS - 5000) {
@@ -222,6 +268,7 @@ export function createArena({
   }
 
   function sweep(time) {
+    for (const [id, last] of visitors) if (time - last >= VISITOR_MS) visitors.delete(id);
     for (const [key,times] of recent) if (time - times.at(-1) >= 60_000) recent.delete(key);
     for (const [p, last] of presence) if (time - last >= PRESENCE_MS) presence.delete(p);
     for (const [id,c] of invites) if (time - c.created >= INVITE_MS) invites.delete(id);
@@ -237,8 +284,8 @@ export function createArena({
     if (action === 'ready' && m.phase === 'waiting') {
       m.ready[index] = true;
       if (m.ready.every(Boolean)) {
-        const {teamSize,faction,opponentFaction,seed} = m;
-        m.game = teams({frontier:true, humans:[0,3], teamSize, faction, opponentFaction, seed});
+        const {teamSize,faction,opponentFaction,seed,humans,difficulty,edge} = m;
+        m.game = teams({frontier:true, humans, difficulty, edge, teamSize, faction, opponentFaction, seed});
         m.phase = 'playing';
         m.started = time;
         m.seen.fill(time);
@@ -259,11 +306,12 @@ export function createArena({
       m.counts[index]++;
       m.orders.push({tick:m.tick, seat, cmd});
     }
-    const {id,teamSize,faction,opponentFaction,seed,tick,phase,winner,reason} = m;
+    const {id,teamSize,faction,opponentFaction,seed,humans,difficulty,edge,tier,tick,phase,winner,reason} = m;
     return {
-      id, teamSize, seat, opponent:m.players[1-index].name, faction, opponentFaction, seed, tick,
+      id, teamSize, seat, opponent:opponentName(m, p), solo:!!m.solo, humans, difficulty, edge, tier,
+      faction, opponentFaction, seed, tick,
       phase, ready:m.ready[index], after, orders:m.orders.slice(after), winner, reason,
-      delta:m.delta[index], rating:m.rating?.[index] ?? p.stats[teamSize].rating,
+      delta:m.delta[index], rating:m.rating?.[index] ?? (m.solo ? p.ai.rating : p.stats[teamSize].rating),
     };
   }
 
@@ -286,7 +334,17 @@ export function createArena({
     }
     check(p, 'Create a commander first.', 401);
     check(!playing.has(p), 'You already have a battle.', 409);
-    if (action === 'challenge') {
+    if (action === 'solo') {
+      check(FACTION.includes(faction), 'Choose a faction.');
+      let running = 0;
+      for (const m of matches.values()) if (m.solo && active(m)) running++;
+      check(running < MAX_SOLO, 'The arena is full. Try ranked vs AI again in a few minutes.', 503);
+      limit(p, 6, time, 'Too many battles. Try again in a minute.');
+      const others = FACTION.filter(f => f !== faction);
+      const tier = tierFor(p.ai.rating), {difficulty, edge} = AI_TIERS[tier];
+      open({solo:true, tier, teamSize:1, faction, opponentFaction:others[randomBytes(1)[0] % others.length],
+        players:[p], humans:[0], difficulty, edge}, time);
+    } else if (action === 'challenge') {
       const to = profiles.get(username(name).toLowerCase());
       check(to && presence.has(to), 'Commander unavailable.', 409);
       check(to !== p, 'Choose another commander.');
@@ -310,10 +368,38 @@ export function createArena({
     return lobby(p, time);
   }
 
+  // Anyone may read the headline numbers, including the static site on
+  // another origin. It never reads cookies, so it can't reveal who is asking.
+  function summary(url) {
+    const time = now();
+    sweep(time);
+    const visitor = url.searchParams.get('visitor');
+    if (/^[a-f0-9]{32}$/.test(visitor || '') && (visitors.has(visitor) || visitors.size < MAX_VISITORS)) {
+      visitors.set(visitor, time);
+    }
+    if (!boardCache || time - boardCache.time > 2000) boardCache = {time, ...standings(BOARD_SIZE)};
+    let ranked = 0, solo = 0;
+    for (const m of matches.values()) if (m.phase === 'playing') m.solo ? solo++ : ranked++;
+    return {
+      online:Math.max(visitors.size, presence.size + playing.size),
+      battles:{ranked, ai:solo}, boards:boardCache.boards, ai:boardCache.ai,
+    };
+  }
+
   const timer = setInterval(() => sweep(now()), 1000).unref();
   async function handler(req, res) {
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
     res.setHeader('Cache-Control', 'no-store');
+    if (req.method === 'GET') {
+      res.setHeader('Access-Control-Allow-Origin', '*');
+      try { res.end(JSON.stringify(summary(new URL(req.url, 'http://arena')))); }
+      catch (error) {
+        console.error('Castle Strike arena unavailable', error);
+        res.statusCode = 503;
+        res.end(JSON.stringify({error:'Arena temporarily unavailable.'}));
+      }
+      return;
+    }
     try {
       const result = dispatch(await readAction(req), req, res);
       res.end(JSON.stringify(result));

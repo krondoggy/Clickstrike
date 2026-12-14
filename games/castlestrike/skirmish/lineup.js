@@ -1,3 +1,4 @@
+import { EDGE_THINK, EDGE_INCOME } from './ai-tiers.js';
 import { veteran, validPath, veteranStats, modifyHits } from './veterans.js';
 import { foundKeep, migrateCrew, validKeep, lumberPrice, lumberRefund, manageCrew, gather, output, crewOrder, beforeMarch, opening, KEEP_WOOD, industryCost, spendableGold, PEASANT_COST } from './frontier.js';
 import { HOUSE_COST, MAX_HOUSES, population, populationLimit, populationMessage } from './frontier.js';
@@ -93,9 +94,10 @@ export function factionsFor(faction,seed,allies=[],opponentFaction){
   const friendly=[0,1].map(i=>FACTION.includes(allies[i])?allies[i]:pick());
   return [faction,...friendly,opponentFaction??pick(),pick(),pick()];
 }
-function setup(s,allies,frontier,size,humans,opponentFaction) {
+function setup(s,allies,frontier,size,humans,opponentFaction,edge=0) {
   if(!validSeats(size,humans))throw Error('Choose valid teams and human seats.');
   if(opponentFaction!==undefined&&!FACTION.includes(opponentFaction))throw Error('Choose an opposing faction.');
+  if(!EDGE_THINK[edge])throw Error('Choose a valid AI tier.');
   const picks=[0,1].map(i=>i+1<size&&FACTION.includes(allies[i])?allies[i]:'');
   const factions=factionsFor(s.faction,s.seed,picks,opponentFaction);
   s.enemyFaction=factions[3];
@@ -103,6 +105,7 @@ function setup(s,allies,frontier,size,humans,opponentFaction) {
   s.gold=s.enemy.gold=300;
   s.muster={version:8,teamSize:size,humans:[...humans],picks,seed:s.seed,tick:0,log:[],
     leaders:factions.map(faction=>({faction,gold:300,keep:1,mines:[0,0],forge:newForge(),skills:{},slots:Array(CAPACITY).fill(null),sent:0,plan:0,aiAt:0}))};
+  if(edge)s.muster.edge=edge;
   if(frontier){
     s.muster.frontier=true;
     // The first 35 seconds are a live gathering and formation phase.
@@ -212,6 +215,7 @@ function validate(s) {
   if(m.teamSize===undefined)m.teamSize=3;
   if(m.humans===undefined)m.humans=[0];
   check(validSeats(m.teamSize,m.humans));
+  check(m.edge===undefined||Number.isInteger(m.edge)&&m.edge>0&&m.edge<EDGE_THINK.length);
   check(m.frontier===undefined||m.frontier===true);
   check(m.timedStart===undefined||m.frontier&&m.timedStart===true);
   // Old saves waiting for a manual start enter the new opening. Matches
@@ -531,7 +535,7 @@ function attach({state:s,spawn,teamLimit}) {
     if(!cmd||typeof cmd.type!=='string')return no('Choose an order.');
     let result;
     if(cmd.type==='start'){
-      if(m.frontier)return no('Frontier waves march automatically.');
+      if(m.frontier)return no('Waves march automatically.');
       if(s.status!=='preparation'||!leaders[0].slots.some(Boolean))return no('Place a troop before starting.');
       s.status='playing'; deploy();result=success('The battle begins');
     }else result=act(commander,cmd);
@@ -559,7 +563,9 @@ function attach({state:s,spawn,teamLimit}) {
     if(m.frontier||payday){
       const owner=payday?bridgeState(s).owner:0;
       for(const i of active){
-        const income=m.frontier?gather(leaders[i],m.tick)+(owner===direction(i)?4:0):earnings(s,i,owner);
+        let income=m.frontier?gather(leaders[i],m.tick)+(owner===direction(i)?4:0):earnings(s,i,owner);
+        // Higher ranked vs AI tiers give the opposing bots a gold edge.
+        if(m.edge&&i>=3&&!m.humans.includes(i))income=Math.round(income*(1+EDGE_INCOME[m.edge]));
         const gain=Math.min(99999-leaders[i].gold,income);leaders[i].gold+=gain;
         ledger.rows[i].earned+=gain;
         if(i===0)s.stats.goldEarned+=gain;
@@ -569,7 +575,8 @@ function attach({state:s,spawn,teamLimit}) {
     }
     for(const i of bots)if(m.tick>=leaders[i].aiAt){
       think(i);
-      leaders[i].aiAt=m.tick+({easy:64,normal:20,hard:8})[botDifficulty(i)];
+      const level=botDifficulty(i);
+      leaders[i].aiAt=m.tick+(level==='hard'&&i>=3?EDGE_THINK[m.edge||0]:{easy:64,normal:20,hard:8}[level]);
     }
     if(m.tick%WAVE===0)deploy();
   }
@@ -627,7 +634,7 @@ function wrap(game){
   return {state,command,update,serialize,togglePause,setSpeed,drainAudioEvents};
 }
 export function teams({faction='alliance',difficulty='normal',seed=42,allies=[],frontier=false,
-  teamSize=3,humans=[0],opponentFaction}={}){
-  return wrap(createGame({faction,difficulty,seed},{...rules,setup:s=>setup(s,allies,frontier,teamSize,humans,opponentFaction)}));
+  teamSize=3,humans=[0],opponentFaction,edge=0}={}){
+  return wrap(createGame({faction,difficulty,seed},{...rules,setup:s=>setup(s,allies,frontier,teamSize,humans,opponentFaction,edge)}));
 }
 export function resume(json){return wrap(restoreGame(json,rules));}
