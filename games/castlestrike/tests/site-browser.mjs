@@ -58,7 +58,7 @@ try{
     await page.goto(base+game+suffix);
     await page.waitForFunction(()=>!!window.castleStrike);
     assert.equal(await page.locator('#modes').count(),0);
-    assert.equal(await page.textContent('#new'),'New 3v3 Frontier');
+    assert.equal(await page.textContent('#new'),'New 3v3 battle');
   }
   await page.click('#menu .preferences');
   assert.equal(await page.inputValue('#graphics'),'auto');

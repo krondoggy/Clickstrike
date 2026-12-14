@@ -1,10 +1,10 @@
-# Castle Strike | Frontier
+# Castle Strike
 
-[Play Frontier on GitHub Pages](https://krondoggy.github.io/castle-strike/games/castlestrike/skirmish/). Defend two forward towers, two inner towers and one castle. Each commander has their own formation and treasury. **Full map** shows the friendly camps. Enemy formations stay hidden until their troops march.
+[Play Castle Strike on GitHub Pages](https://krondoggy.github.io/castle-strike/games/castlestrike/skirmish/). Defend two forward towers, two inner towers and one castle. Each commander has their own formation and treasury. **Full map** shows the friendly camps. Enemy formations stay hidden until their troops march.
 
 ## Starting a match
 
-Choose your faction, battle size and AI difficulty. Select **New Frontier**, read the briefing and choose **Begin battle**. **Back** leaves your existing save intact. **Continue** resumes immediately in the same browser. Older saves use 3v3.
+Choose your faction, battle size and AI difficulty. Select **New battle**, read the briefing and choose **Begin battle**. **Back** leaves your existing save intact. **Continue** resumes immediately in the same browser. Older saves use 3v3.
 
 The first wave marches automatically after **35 seconds** of game time, even if your formation is empty. Choose a troop card to open the formation and place it before the countdown ends. One commander per side marches each wave.
 

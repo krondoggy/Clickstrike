@@ -65,4 +65,4 @@ for (const file of ['games/clickstrike/index.html','games/castlestrike/index.htm
   await mkdir(path.join(output,path.dirname(file)),{recursive:true});
   await writeFile(path.join(output,file),redirect.replace('href="'+game+'/"','href="'+relative+'/"'));
 }
-console.log('Built Castle Strike Frontier in dist/site');
+console.log('Built Castle Strike in dist/site');

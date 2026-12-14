@@ -385,7 +385,7 @@ async function check(width,height,touch){
   await page.goto(url+'?mode=skirmish');
   await page.waitForFunction(()=>window.castleStrike);
   assert.equal(await page.locator('#modes').count(),0);
-  assert.match(await page.textContent('#new'),/Frontier/);
+  assert.match(await page.textContent('#new'),/battle/);
   await click('#menu .help');
   assert.equal(await page.locator('#guide details[open]').count(),0);
   await click('#guide details:first-of-type summary');

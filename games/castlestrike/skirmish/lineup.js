@@ -535,7 +535,7 @@ function attach({state:s,spawn,teamLimit}) {
     if(!cmd||typeof cmd.type!=='string')return no('Choose an order.');
     let result;
     if(cmd.type==='start'){
-      if(m.frontier)return no('Frontier waves march automatically.');
+      if(m.frontier)return no('Waves march automatically.');
       if(s.status!=='preparation'||!leaders[0].slots.some(Boolean))return no('Place a troop before starting.');
       s.status='playing'; deploy();result=success('The battle begins');
     }else result=act(commander,cmd);

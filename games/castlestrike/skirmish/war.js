@@ -233,7 +233,7 @@ function chooseSize(n){
   all('[data-size]').forEach(b=>b.setAttribute('aria-pressed',Number(b.dataset.size)===size));
   $('allies').hidden=size===1;
   allyInputs.forEach((input,i)=>input.parentElement.hidden=i+1>=size);
-  $('new').lastChild.textContent='New '+size+'v'+size+' Frontier';
+  $('new').lastChild.textContent='New '+size+'v'+size+' battle';
 }
 all('[data-size]').forEach(b=>b.onclick=()=>{chooseSize(Number(b.dataset.size));audio.play('select');});
 chooseSize(size);
@@ -419,7 +419,7 @@ const multiplayer={
 const arenaPage=frontier&&document.documentElement.hasAttribute('data-arena');
 if(arenaPage)initOnline(multiplayer);
 $('new').onclick=()=>{
-  if (game && !finished) confirmAction('Start over?', 'Your current match will be replaced.', frontier?'New Frontier':'New skirmish',()=>fresh());
+  if (game && !finished) confirmAction('Start over?', 'Your current match will be replaced.', frontier?'New battle':'New skirmish',()=>fresh());
   else fresh();
 };
 $('continue').onclick=()=>{if(game.state.paused)game.togglePause();enter(game);};

@@ -249,3 +249,4 @@
 #lobby #tiers li b{font:800 14px var(--serif);color:#e8dcc3}
 #lobby #tiers li[aria-current]{border-color:#e7b65c;background:linear-gradient(#2f5c99bb,#122449d4);color:#fff3c4}
 #lobby #tiers li[aria-current] b{color:var(--gilt)}
+#menu .council h1{margin-bottom:var(--space)}
