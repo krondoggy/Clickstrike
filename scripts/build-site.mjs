@@ -54,7 +54,7 @@ html = html.replace('<!-- licenses -->', () =>
   text.replaceAll('&','&amp;').replaceAll('<','&lt;')+'</pre>');
 await writeFile(path.join(output, game, 'index.html'),html);
 
-for (const file of ['index.html','404.html','favicon.svg','.nojekyll','LICENSE']) await copy(file);
+for (const file of ['index.html','404.html','favicon.svg','.nojekyll','LICENSE','assets/social-card.jpg']) await copy(file);
 const audio = 'assets/audio/sfx';
 for (const file of await readdir(path.join(root,audio),{recursive:true})) {
   if (/\.(wav|ogg)$/.test(file) || file==='credits.html') await copy(path.join(audio,file));
