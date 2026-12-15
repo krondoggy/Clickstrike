@@ -27,9 +27,11 @@ jobs:
         with:
           node-version: 22
 
-      - name: Build Castle Strike Frontier
+      - name: Build Castle Strike
         env:
-          ARENA_URL: ${{ vars.ARENA_URL }}
+          # The ranked arena deployed by fly-deploy.yml. Set the ARENA_URL
+          # repository variable to point the site somewhere else.
+          ARENA_URL: ${{ vars.ARENA_URL || 'https://castle-strike-arena.fly.dev' }}
         run: |
           npm install --ignore-scripts --no-audit --no-fund
           npm run build:site
