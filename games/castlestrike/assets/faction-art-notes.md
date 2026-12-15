@@ -1,8 +1,14 @@
 # Castle Strike faction portrait atlases
 
-## War Forge edition
+## Frontier unit portraits — Bold ink
 
-The skirmish uses three original full-bleed 1254 × 1254 WebP sheets named `war-alliance.webp`, `war-horde.webp`, and `war-undead.webp`. Each contains nine battle-worn portraits in the order below. The Duel cards share the first two sheets. The earlier PNGs remain available to Classic.
+The seven `war-*.webp` sheets hold 60 unit portraits. Each 1254 × 1254 sheet has nine 418 × 418 cells with no gutters. Read left to right, then top to bottom. Each faction's first nine units follow the order in `TROOPS` in `skirmish/armies.js`. The tenth unit uses the faction's slot on `war-extras.webp`. The bottom row of that sheet retains the three expansion crests.
+
+Use Sun Guard, Ashfang, Skylark and Siren as the style references. Keep one dominant face, mount or machine in close-up, with thick tapered black outlines, flat shadows and a vivid accent against a dark background. Keep defining features near the center. The recruitment bar crops the sides on desktop and the top and bottom on phones. The UI adds the frame, hotkey and role badge separately.
+
+## Earlier War Forge edition
+
+The first three faction sheets are `war-alliance.webp`, `war-horde.webp`, and `war-undead.webp`. The Duel cards share the first two sheets. The earlier PNGs remain available to Classic.
 
 ## Original sheets
 
@@ -62,7 +68,7 @@ Use case: stylized-concept. Asset type: production-ready unit portrait atlas tex
 
 ## Six-army skirmish expansion
 
-Four original painted WebP sheets use the same three-by-three grid as the existing war portraits. Read each row from the left. The first nine portraits on each faction sheet follow the recruitment bar order, ending with the hero.
+Four additional WebP sheets use the same three-by-three grid. The first nine portraits on each faction sheet follow the recruitment bar order, ending with the hero.
 
 | Sheet | Top row | Middle row | Bottom row |
 | --- | --- | --- | --- |
