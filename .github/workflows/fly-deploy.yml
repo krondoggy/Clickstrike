@@ -1,0 +1,72 @@
+# Deploy the ranked arena (scripts/serve.mjs --site) to Fly.io.
+# Needs the repository secret FLY_API_TOKEN. Until it exists, this job skips.
+# Each deploy restarts the server, which ends battles in progress. Profiles
+# and ratings stay on the arena_data volume.
+name: Deploy arena to Fly.io
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - Dockerfile
+      - fly.toml
+      - package.json
+      - scripts/**
+      - games/castlestrike/src/**
+      - games/castlestrike/skirmish/**
+      - games/castlestrike/assets/**
+      - games/castlestrike/vendor/**
+      - assets/**
+      - .github/workflows/fly-deploy.yml
+
+concurrency:
+  group: fly-deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run tests
+        run: |
+          npm install --no-audit --no-fund
+          npm test
+      - uses: superfly/flyctl-actions/setup-flyctl@master
+      - name: Deploy
+        run: |
+          if [ -z "$FLY_API_TOKEN" ]; then
+            echo "::notice::FLY_API_TOKEN is not set, so the arena was not deployed."
+            exit 0
+          fi
+          app=$(sed -n 's/^app = "\(.*\)"/\1/p' fly.toml)
+          region=$(sed -n 's/^primary_region = "\(.*\)"/\1/p' fly.toml)
+          if ! flyctl apps list --json | jq -e --arg app "$app" '.[] | select(.Name == $app)' >/dev/null; then
+            flyctl apps create "$app" --org personal
+          fi
+          if ! flyctl volumes list --app "$app" --json | jq -e '.[] | select(.name == "arena_data")' >/dev/null; then
+            flyctl volumes create arena_data --app "$app" --size 1 --region "$region" --yes
+          fi
+          flyctl deploy --remote-only --ha=false
+          flyctl scale count 1 --app "$app" --yes
+          echo "::notice::Arena deployed to https://$app.fly.dev"
+      - name: Check the arena responds
+        if: env.FLY_API_TOKEN != ''
+        run: |
+          app=$(sed -n 's/^app = "\(.*\)"/\1/p' fly.toml)
+          for i in $(seq 1 12); do
+            if curl -fsS "https://$app.fly.dev/api/arena" | jq -e '.boards' >/dev/null; then
+              echo "Arena is up."; exit 0
+            fi
+            sleep 10
+          done
+          echo "::error::https://$app.fly.dev/api/arena did not respond"; exit 1
