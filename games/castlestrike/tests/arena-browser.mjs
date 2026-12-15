@@ -48,6 +48,16 @@ try{
     return p;
   }
   const [a,b]=await Promise.all([join('Amber','alliance',false),join('Briar','grove',true)]);
+  // Friend invites reuse the commander instead of asking for a name again.
+  await a.click('#lobby .close');
+  await a.click('#invite');
+  await a.waitForSelector('#friendly[open] #friend-as:not([hidden])');
+  assert.match(await a.innerText('#friend-as'),/Amber/);
+  assert.ok(await a.isHidden('#friend-name'));
+  assert.ok(await a.isHidden('#friend-avatars'));
+  await a.click('#friendly .close');
+  await a.click('#online');
+  await a.waitForSelector('#lobby[open] #identity');
   const saved=teams({frontier:true,teamSize:1,seed:369}).serialize();
   await b.evaluate(([key,save])=>localStorage.setItem(key,save),[FRONTIER_KEY,saved]);
   await b.reload();
@@ -107,9 +117,10 @@ try{
   await a.click('#formats [data-format="2"]');
   assert.deepEqual(await a.locator('#standings b').allTextContents(),['Amber','Briar']);
   await a.click('#formats [data-format="1"]');
-  assert.equal(await a.locator('#standings b').count(),0);
+  // Every commander is listed from the start, even before a 1v1 battle.
+  assert.deepEqual(await a.locator('#standings b').allTextContents(),['Amber','Briar']);
   await a.click('#formats [data-format="ai"]');
-  assert.match(await a.innerText('#standings'),/No ranked vs AI battles yet/);
+  assert.match(await a.innerText('#standings'),/No wins yet/);
   // The landing page's leaderboard reads the public summary.
   await a.click('#lobby .close');
   await a.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));

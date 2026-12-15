@@ -263,10 +263,12 @@ export function initOnline({show,briefing,options,start,fault}){
     $('online-note').textContent='Ranked battles draw a random faction for each side. Climb the ladder in 1v1, 2v2 or 3v3.';
     document.dispatchEvent(new CustomEvent('ai-progress',{detail:{top:me.ai.top??-1,rating:me.ai.rating}}));
   }
-  function needCommander(panel){
+  // pending is a lobby panel, or a function to run once the commander
+  // exists (a friend invite, for example).
+  function needCommander(panel,message){
     pending=panel;
     $('mode-online').click();
-    $('commander-status').textContent=panel==='solo'?'Create your commander first, then battle the AI.':'';
+    $('commander-status').textContent=message??(panel==='solo'?'Create your commander first, then battle the AI.':'');
     $('commander-name').focus();
   }
   const enter=panel=>commander?openLobby('',panel):needCommander(panel);
@@ -281,8 +283,10 @@ export function initOnline({show,briefing,options,start,fault}){
       const result=await request('signup',{name:$('commander-name').value,avatar:options().faction});
       $('commander-status').textContent='';
       showCommander(result.me);
-      openLobby('Welcome, '+result.me.name+'.',pending||'rivals');
+      const next=pending;
       pending=null;
+      if(typeof next==='function')next();
+      else openLobby('Welcome, '+result.me.name+'.',next||'rivals');
     }catch(error){
       $('commander-status').textContent=issue(error);
     }finally{button.disabled=false;}
@@ -293,7 +297,7 @@ export function initOnline({show,briefing,options,start,fault}){
   const asked=location.hash==='#online-ai'?'solo':location.hash==='#online'?'rivals':null;
   let rejoin=false;
   try{rejoin=!/^#(invite|join)/.test(location.hash)&&!!sessionStorage.getItem(onlineKey);}catch{}
-  request('me').then(({me})=>{
+  const ready=request('me').then(({me})=>{
     showCommander(me);
     if(!me&&asked)needCommander(asked);
     else if(asked||rejoin)openLobby('',asked||'rivals');
@@ -301,5 +305,11 @@ export function initOnline({show,briefing,options,start,fault}){
     // Keep the lobby button: it reports the connection problem itself.
     if(asked||rejoin)openLobby('',asked||'rivals');
   });
-  return {open:openLobby};
+  // Friend invites reuse the same commander instead of asking for a name.
+  const identity={
+    ready,
+    get commander(){return commander;},
+    need(then,message){needCommander(then,message);},
+  };
+  return {open:openLobby,identity};
 }

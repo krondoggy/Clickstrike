@@ -87,7 +87,9 @@ test('profiles bind to a browser and usernames are unique, even across restarts'
   const lobby = await a('lobby');
   assert.equal(lobby.me.name,'Atlas');
   assert.deepEqual(lobby.online.map(p => p.name),['Bea']);
-  assert.deepEqual(lobby.boards,{1:[],2:[],3:[]});
+  // New commanders join every board at once, at the starting rating.
+  for (const n of [1,2,3]) assert.deepEqual(lobby.boards[n].map(p => [p.name,p.stats[n].rating]),[['Atlas',1000],['Bea',1000]]);
+  assert.deepEqual(lobby.ai.map(p => [p.name,p.ai.rating]),[['Atlas',1000],['Bea',1000]]);
 });
 
 test('only the challenged opponent can accept, invitations and lobby presence expire', async t => {
@@ -189,7 +191,7 @@ test('unready battles and shared outages cancel while a lone disconnect forfeits
   const both = await fight();
   wait(61000);
   assert.equal((await a('sync',{id:both})).phase,'cancelled');
-  assert.deepEqual((await a('lobby')).boards[1],[]);
+  assert.deepEqual((await a('lobby')).boards[1].map(p => p.stats[1].rating),[1000,1000]);
   const id = await fight(2);
   wait(45000);
   await b('sync',{id});
@@ -237,8 +239,8 @@ test('a real castle fall matches the replay and commits exactly one ranked resul
   assert.deepEqual(boards[1].map(p => p.name),['Atlas','Bea']);
   assert.deepEqual(me.stats[1],{rating:1016,wins:1,losses:0});
   assert.deepEqual(boards[1][1].stats[1],{rating:984,wins:0,losses:1});
-  assert.deepEqual(boards[2],[]);
-  assert.deepEqual(boards[3],[]);
+  assert.deepEqual(boards[2].map(p => p.stats[2].rating),[1000,1000]);
+  assert.deepEqual(boards[3].map(p => p.stats[3].rating),[1000,1000]);
 });
 
 test('both captains reconcile camp previews without double spending',async t=>{
@@ -305,8 +307,8 @@ test('ranked vs AI runs a server-side battle against the Squire with its own lad
   restart();
   const lobby = await a('lobby');
   assert.deepEqual(lobby.me.ai,{rating:977,wins:0,losses:1,best:null,top:-1});
-  assert.deepEqual(lobby.ai.map(p => p.name),['Atlas']);
-  assert.deepEqual(lobby.boards[1],[]);
+  assert.deepEqual(lobby.ai.map(p => [p.name,p.ai.rating]),[['Bea',1000],['Atlas',977]]);
+  assert.deepEqual(lobby.boards[1].map(p => p.stats[1].rating),[1000,1000]);
 });
 
 test('a lone vs AI disconnect counts as a loss', async t => {
@@ -346,7 +348,7 @@ test('the public summary counts visitors and battles without a session', async t
   assert.equal(later.online, 0);
   assert.deepEqual(later.boards[1].map(p => p.name),['Bea','Atlas']);
   assert.ok(later.boards[1].length <= 10);
-  assert.deepEqual(later.ai,[]);
+  assert.deepEqual(later.ai.map(p => [p.name,p.ai.rating]),[['Atlas',1000],['Bea',1000]]);
   assert.ok(!JSON.stringify(later).includes('hash'));
 });
 
