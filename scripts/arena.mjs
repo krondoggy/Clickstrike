@@ -78,7 +78,12 @@ function validateOrder(cmd) {
 export function createArena({
   file = process.env.ARENA_FILE || path.join(homedir(), '.castle-strike', 'arena.json'),
   now = Date.now,
+  // Behind a proxy every request arrives from the proxy's address. Name the
+  // one header that proxy always overwrites (Fly-Client-IP on Fly.io), never
+  // a client-supplied list such as X-Forwarded-For.
+  clientIpHeader = process.env.ARENA_CLIENT_IP_HEADER,
 } = {}) {
+  const ipHeader = clientIpHeader?.toLowerCase();
   const profiles = new Map(), sessions = new Map(), presence = new Map();
   const invites = new Map(), matches = new Map(), playing = new Map();
   const recent = new Map(), visitors = new Map();
@@ -117,8 +122,9 @@ export function createArena({
     check(/^[A-Za-z0-9_]{2,16}$/.test(name), 'Use 2–16 letters, numbers or underscores.');
     check(FACTION.includes(avatar), 'Choose an avatar.');
     check(!profiles.has(name.toLowerCase()), 'That username is taken.', 409);
-    // Use the connected address, never a client-supplied forwarding header.
-    limit(req.socket.remoteAddress, 10, time, 'Too many signups. Try again in a minute.');
+    // Use the connected address, or the trusted proxy's header when configured.
+    const address = (ipHeader && req.headers[ipHeader]) || req.socket.remoteAddress;
+    limit(address, 10, time, 'Too many signups. Try again in a minute.');
     const token = randomBytes(32).toString('hex');
     const p = {name, avatar, hash:digest(token), stats:formats(() => ({rating:1000, wins:0, losses:0})), ai:freshAi()};
     register(p);
