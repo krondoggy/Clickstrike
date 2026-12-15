@@ -32,6 +32,8 @@ jobs:
     runs-on: ubuntu-latest
     env:
       FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+      # Optional: the password for the arena's /admin page.
+      ARENA_ADMIN_TOKEN: ${{ secrets.ARENA_ADMIN_TOKEN }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -55,6 +57,9 @@ jobs:
           fi
           if ! flyctl volumes list --app "$app" --json | jq -e '.[] | select(.name == "arena_data")' >/dev/null; then
             flyctl volumes create arena_data --app "$app" --size 1 --region "$region" --yes
+          fi
+          if [ -n "$ARENA_ADMIN_TOKEN" ]; then
+            echo "ARENA_ADMIN_TOKEN=$ARENA_ADMIN_TOKEN" | flyctl secrets import --stage --app "$app"
           fi
           flyctl deploy --remote-only --ha=false
           flyctl scale count 1 --app "$app" --yes

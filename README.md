@@ -53,7 +53,9 @@ The arena is one Node process that serves its own copy of the site plus `/api/ar
 4. Open `https://<name>.fly.dev/games/castlestrike/skirmish/` to check the lobby works.
 5. Set the repository variable `ARENA_URL` to `https://<name>.fly.dev` (Settings → Secrets and variables → Actions → Variables) and re-run the Pages workflow.
 
-Each deploy restarts the server, which ends battles in progress. Profiles and ratings stay on the volume. `ARENA_CLIENT_IP_HEADER` names the header the proxy uses for the player's address (`Fly-Client-IP` on Fly) so signup limits apply per player; leave it unset when nothing sits in front of the server. **Online play** will take players to that server with their chosen faction and format. Solo play and **Invite a friend** work independently of the ranked server.
+Each deploy restarts the server, which ends battles in progress. Profiles and ratings stay on the volume.
+
+**Admin page.** Add a repository secret `ARENA_ADMIN_TOKEN` (a long random password, 16 characters or more) and the next arena deploy passes it to Fly. Then open `https://<name>.fly.dev/admin` and sign in with it to list every commander and rename, reset or delete them, or reset a whole leaderboard. Without the secret the page and its API are off. Outside the workflow, `fly secrets set ARENA_ADMIN_TOKEN=...` does the same. `ARENA_CLIENT_IP_HEADER` names the header the proxy uses for the player's address (`Fly-Client-IP` on Fly) so signup limits apply per player; leave it unset when nothing sits in front of the server. **Online play** will take players to that server with their chosen faction and format. Solo play and **Invite a friend** work independently of the ranked server.
 
 Clickstrike, the original campaign and the legacy duel remain in source for offline comparisons and regression tests. Their playable pages and the legacy soundtrack are excluded from the public build.
 

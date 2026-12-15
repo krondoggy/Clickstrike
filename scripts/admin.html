@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Castle Strike arena admin</title>
+<style>
+  :root { color-scheme: dark; --bg:#14110d; --panel:#211c15; --line:#3a3127; --text:#f1e6d2; --dim:#a89a83; --gold:#e0b45a; --red:#d9604c; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.4 system-ui, sans-serif; background:var(--bg); color:var(--text); }
+  main { max-width:1100px; margin:0 auto; padding:24px 16px 64px; }
+  h1 { font-size:22px; margin:0 0 4px; color:var(--gold); }
+  p.dim, .dim { color:var(--dim); }
+  form, .bar { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin:16px 0; }
+  input { background:var(--panel); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:8px 10px; font:inherit; }
+  button { background:#3a2f20; color:var(--text); border:1px solid #5a4a33; border-radius:6px; padding:6px 10px; font:inherit; cursor:pointer; }
+  button:hover { border-color:var(--gold); }
+  button.danger { background:#4a1f18; border-color:#7a3226; }
+  button.danger:hover { border-color:var(--red); }
+  table { width:100%; border-collapse:collapse; background:var(--panel); border-radius:8px; overflow:hidden; }
+  th, td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--line); vertical-align:middle; }
+  th { color:var(--dim); font-weight:600; font-size:13px; }
+  td.actions { white-space:nowrap; }
+  td.actions button { margin:2px; font-size:13px; padding:4px 8px; }
+  .tag { font-size:12px; color:var(--gold); }
+  #status { min-height:1.4em; margin:8px 0; }
+  #status.error { color:var(--red); }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Castle Strike arena admin</h1>
+  <p class="dim">Rename, reset or delete commanders. Changes are saved immediately. Resetting or deleting a commander cancels their current battle with no rating change.</p>
+
+  <form id="login">
+    <input id="password" type="password" placeholder="Admin password" autocomplete="current-password" required>
+    <button>Sign in</button>
+  </form>
+
+  <section id="panel" hidden>
+    <div class="bar">
+      <input id="filter" type="search" placeholder="Search commanders">
+      <button id="refresh" type="button">Refresh</button>
+      <span class="dim" id="count"></span>
+      <span style="flex:1"></span>
+      <button class="danger" type="button" data-board="ranked">Reset online board</button>
+      <button class="danger" type="button" data-board="ai">Reset vs AI board</button>
+      <button class="danger" type="button" id="deleteAll">Delete every commander</button>
+      <button type="button" id="logout">Sign out</button>
+    </div>
+    <div id="status"></div>
+    <table>
+      <thead><tr>
+        <th>Commander</th><th>Online 1v1</th><th>2v2</th><th>3v3</th><th>vs AI</th><th></th>
+      </tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </section>
+</main>
+<script type="module">
+const $ = id => document.getElementById(id);
+let password = sessionStorage.getItem('arenaAdmin') || '';
+let data = null;
+
+function say(message, error = false) {
+  $('status').textContent = message;
+  $('status').className = error ? 'error' : '';
+}
+
+async function call(action, extra = {}) {
+  const response = await fetch('/api/arena/admin', {
+    method:'POST',
+    headers:{'Content-Type':'application/json', Authorization:'Bearer ' + password},
+    body:JSON.stringify({action, ...extra}),
+  });
+  const result = await response.json().catch(() => ({error:'Arena unavailable.'}));
+  if (response.status === 401) signOut(result.error);
+  if (!response.ok) throw Error(result.error || 'Request failed.');
+  return result;
+}
+
+const record = s => `${s.rating} <span class="dim">(${s.wins}–${s.losses})</span>`;
+const escape = text => String(text).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+
+function render() {
+  const query = $('filter').value.trim().toLowerCase();
+  const list = data.commanders.filter(c => c.name.toLowerCase().includes(query));
+  $('count').textContent = `${data.commanders.length} commanders`;
+  $('rows').innerHTML = list.map(c => `
+    <tr data-name="${escape(c.name)}">
+      <td><strong>${escape(c.name)}</strong> <span class="dim">${escape(c.avatar)}</span>
+        ${c.status ? `<div class="tag">${escape(c.status)}</div>` : ''}</td>
+      <td>${record(c.stats[1])}</td><td>${record(c.stats[2])}</td><td>${record(c.stats[3])}</td>
+      <td>${c.ai.top >= 0 ? 'Beat ' + escape(data.tiers[c.ai.top]) : '<span class="dim">No tier beaten</span>'}<br>${record(c.ai)}</td>
+      <td class="actions">
+        <button data-act="rename">Rename</button>
+        <button data-act="reset" data-board="ranked">Reset online</button>
+        <button data-act="reset" data-board="ai">Reset vs AI</button>
+        <button data-act="delete" class="danger">Delete</button>
+      </td>
+    </tr>`).join('') || '<tr><td colspan="6" class="dim">No commanders.</td></tr>';
+}
+
+async function run(action, extra, done) {
+  try {
+    data = await call(action, extra);
+    render();
+    say(done);
+  } catch (error) { say(error.message, true); }
+}
+
+function signOut(message = '') {
+  password = '';
+  sessionStorage.removeItem('arenaAdmin');
+  $('panel').hidden = true;
+  $('login').hidden = false;
+  if (message) alert(message);
+}
+
+$('login').addEventListener('submit', async event => {
+  event.preventDefault();
+  password = $('password').value;
+  try {
+    data = await call('list');
+    sessionStorage.setItem('arenaAdmin', password);
+    $('login').hidden = true;
+    $('panel').hidden = false;
+    render();
+    say('');
+  } catch (error) { if (password) alert(error.message); }
+});
+
+$('rows').addEventListener('click', event => {
+  const button = event.target.closest('button');
+  if (!button) return;
+  const name = button.closest('tr').dataset.name, act = button.dataset.act;
+  if (act === 'rename') {
+    const to = prompt(`New name for ${name} (2–16 letters, numbers or underscores):`, name);
+    if (to && to !== name) run('rename', {name, to}, `Renamed ${name} to ${to}.`);
+  } else if (act === 'reset') {
+    const label = button.dataset.board === 'ai' ? 'vs AI' : 'online';
+    if (confirm(`Reset ${name}'s ${label} rating and record?`)) {
+      run('reset', {name, board:button.dataset.board}, `Reset ${name}'s ${label} stats.`);
+    }
+  } else if (act === 'delete') {
+    if (confirm(`Delete ${name}? Their browser loses the commander and the name becomes free.`)) {
+      run('delete', {name}, `Deleted ${name}.`);
+    }
+  }
+});
+
+document.querySelectorAll('.bar [data-board]').forEach(button => button.addEventListener('click', () => {
+  const label = button.dataset.board === 'ai' ? 'vs AI' : 'online';
+  if (confirm(`Reset every commander's ${label} rating and record? Names are kept.`)) {
+    run('resetBoard', {board:button.dataset.board}, `Reset the ${label} leaderboard.`);
+  }
+}));
+$('deleteAll').addEventListener('click', () => {
+  const confirmText = prompt('This deletes every commander. Type DELETE ALL to confirm.');
+  if (confirmText) run('deleteAll', {confirm:confirmText}, 'Deleted every commander.');
+});
+$('filter').addEventListener('input', () => data && render());
+$('refresh').addEventListener('click', () => run('list', {}, 'Refreshed.'));
+$('logout').addEventListener('click', () => signOut());
+
+if (password) {
+  call('list').then(result => {
+    data = result;
+    $('login').hidden = true;
+    $('panel').hidden = false;
+    render();
+  }).catch(error => say(error.message, true));
+}
+</script>
+</body>
+</html>
