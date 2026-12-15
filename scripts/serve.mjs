@@ -14,7 +14,12 @@ mime['.webp']='image/webp';
 export const server = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url, 'http://localhost');
-    if (url.pathname === '/api/arena') return await arena(req, res);
+    if (url.pathname === '/api/arena' || url.pathname === '/api/arena/admin') return await arena(req, res);
+    if (url.pathname === '/admin' && process.env.ARENA_ADMIN_TOKEN) {
+      const page = await readFile(new URL('./admin.html', import.meta.url));
+      res.writeHead(200, {'Content-Type':'text/html; charset=utf-8', 'Cache-Control':'no-store', 'X-Frame-Options':'DENY', 'Referrer-Policy':'no-referrer'});
+      res.end(page); return;
+    }
     if (!['GET','HEAD'].includes(req.method)) { res.writeHead(405).end(); return; }
     let file = path.resolve(root, '.' + decodeURIComponent(url.pathname));
     if ((file !== root && !file.startsWith(root + path.sep)) ||

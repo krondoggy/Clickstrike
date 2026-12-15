@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import path from 'node:path';
@@ -85,7 +85,11 @@ export function createArena({
   // one header that proxy always overwrites (Fly-Client-IP on Fly.io), never
   // a client-supplied list such as X-Forwarded-For.
   clientIpHeader = process.env.ARENA_CLIENT_IP_HEADER,
+  // The admin page (/admin) is off until this password is set, as a Fly
+  // secret in production. Use a long random value.
+  adminToken = process.env.ARENA_ADMIN_TOKEN,
 } = {}) {
+  const adminDigest = adminToken?.length >= 16 ? createHash('sha256').update(adminToken).digest() : null;
   const ipHeader = clientIpHeader?.toLowerCase();
   const profiles = new Map(), sessions = new Map(), presence = new Map();
   const invites = new Map(), matches = new Map(), playing = new Map();
@@ -395,6 +399,90 @@ export function createArena({
     return lobby(p, time);
   }
 
+  // Admin tools: list, rename, delete and reset commanders. Every change is
+  // saved at once; if saving fails, the arena goes back to how it was.
+  function snapshot() {
+    const saved = [...profiles.values()].map(p => ({p, name:p.name, stats:p.stats, ai:p.ai}));
+    return () => {
+      profiles.clear();
+      sessions.clear();
+      for (const {p, name, stats, ai} of saved) Object.assign(p, {name, stats, ai}), register(p);
+    };
+  }
+  function find(name) {
+    const p = profiles.get(username(name).toLowerCase());
+    check(p, 'No commander named ' + username(name) + '.', 404);
+    return p;
+  }
+  // Cancel the commander's battle and invitations without any rating change.
+  function release(p, time) {
+    const m = playing.get(p);
+    if (m) finish(m, null, 'Battle cancelled by the arena admin. No rating change.', time);
+    presence.delete(p);
+    for (const [id, c] of invites) if (c.from === p || c.to === p) invites.delete(id);
+  }
+  function resetStats(p, board) {
+    if (board === 'ranked' || board === 'all') p.stats = formats(() => ({rating:START_RATING, wins:0, losses:0}));
+    if (board === 'ai' || board === 'all') p.ai = freshAi();
+  }
+  function roster(time) {
+    return {
+      commanders:[...profiles.values()].sort((a,b) => a.name.localeCompare(b.name))
+        .map(p => ({...publicProfile(p), status:playing.has(p) ? 'in battle' : presence.has(p) ? 'online' : ''})),
+      tiers:AI_TIERS.map(({name}) => name),
+      ...headlines(time),
+    };
+  }
+  function admin(data, req) {
+    const time = now();
+    check(adminDigest, 'Not found.', 404);
+    const address = (ipHeader && req.headers[ipHeader]) || req.socket.remoteAddress;
+    const given = req.headers.authorization?.match(/^Bearer (.+)$/)?.[1] || '';
+    if (!timingSafeEqual(createHash('sha256').update(given).digest(), adminDigest)) {
+      limit('admin ' + address, 10, time, 'Too many wrong passwords. Try again in a minute.');
+      throw new ArenaError(401, 'Wrong admin password.');
+    }
+    sweep(time);
+    const {action, name, to, board} = data;
+    if (action === 'list') return roster(time);
+    const undo = snapshot();
+    if (action === 'rename') {
+      const p = find(name), next = username(to);
+      check(/^[A-Za-z0-9_]{2,16}$/.test(next), 'Use 2–16 letters, numbers or underscores.');
+      const taken = profiles.get(next.toLowerCase());
+      check(!taken || taken === p, 'That username is taken.', 409);
+      profiles.delete(p.name.toLowerCase());
+      p.name = next;
+      profiles.set(next.toLowerCase(), p);
+    } else if (action === 'delete') {
+      const p = find(name);
+      release(p, time);
+      profiles.delete(p.name.toLowerCase());
+      sessions.delete(p.hash);
+    } else if (action === 'reset') {
+      check(['ranked','ai','all'].includes(board), 'Choose which stats to reset.');
+      const p = find(name);
+      release(p, time);
+      resetStats(p, board);
+    } else if (action === 'resetBoard') {
+      check(['ranked','ai'].includes(board), 'Choose a leaderboard.');
+      for (const p of profiles.values()) release(p, time), resetStats(p, board);
+    } else if (action === 'deleteAll') {
+      check(data.confirm === 'DELETE ALL', 'Type DELETE ALL to confirm.');
+      for (const p of profiles.values()) release(p, time);
+      profiles.clear();
+      sessions.clear();
+    } else throw new ArenaError(400, 'Unknown action.');
+    try { persist(); }
+    catch (error) {
+      undo();
+      console.error('Could not save Castle Strike admin change', error);
+      throw new ArenaError(503, 'Could not save. Nothing changed.');
+    }
+    boardCache = null;
+    return roster(time);
+  }
+
   // Anyone may read the headline numbers, including the static site on
   // another origin. It never reads cookies, so it can't reveal who is asking.
   function summary(url) {
@@ -431,7 +519,8 @@ export function createArena({
       return;
     }
     try {
-      const result = dispatch(await readAction(req), req, res);
+      const data = await readAction(req);
+      const result = new URL(req.url, 'http://arena').pathname.endsWith('/admin') ? admin(data, req) : dispatch(data, req, res);
       res.end(JSON.stringify(result));
     } catch (error) {
       const known = error instanceof ArenaError;

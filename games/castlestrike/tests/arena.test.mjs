@@ -453,3 +453,63 @@ test('ranked battles draw two different factions whatever the players ask for', 
   assert.notEqual(solo.faction, solo.opponentFaction);
   assert.ok(seen.size > 1);
 });
+
+test('the admin page can rename, reset and delete commanders behind a password', async t => {
+  const password = 'correct horse battery staple';
+  const {a,b,other,url,fight,restart,file} = await setup(t, {adminToken:password});
+  async function admin(action, data = {}, code = 200, key = password) {
+    const response = await fetch(url + '/admin', {
+      method:'POST', headers:{'Content-Type':'application/json', Authorization:'Bearer ' + key},
+      body:JSON.stringify({action,...data}),
+    });
+    const result = await response.json();
+    assert.equal(response.status, code, action + ' ' + (result.error || ''));
+    assert.ok(!JSON.stringify(result).includes('"hash"'));
+    return result;
+  }
+  await admin('list', {}, 401, 'wrong password');
+  // Players' own cookies grant nothing here.
+  await a('list', {}, 400);
+  const names = list => list.commanders.map(c => c.name);
+  assert.deepEqual(names(await admin('list')), ['Atlas','Bea']);
+
+  await admin('rename', {name:'atlas', to:'bea'}, 409);
+  await admin('rename', {name:'Atlas', to:'<b>'}, 400);
+  await admin('rename', {name:'Nobody', to:'Who'}, 404);
+  assert.deepEqual(names(await admin('rename', {name:'Atlas', to:'Ares'})), ['Ares','Bea']);
+  assert.equal((await a('me')).me.name, 'Ares');
+  await other('signup', {name:'atlas', avatar:'alliance'});
+  await other('signup', {name:'Ares', avatar:'alliance'}, 409);
+
+  // Deleting a commander in battle cancels it without a rating change.
+  const id = await fight(1);
+  const list = await admin('list');
+  assert.equal(list.commanders.find(c => c.name === 'Bea').status, 'in battle');
+  await admin('delete', {name:'Bea'});
+  const sync = await a('sync', {id});
+  assert.equal(sync.phase, 'cancelled');
+  assert.equal((await a('me')).me.stats[1].rating, 1000);
+  assert.equal((await b('me')).me, null);
+  await b('signup', {name:'Bea', avatar:'undead'});
+
+  restart();
+  assert.deepEqual(names(await admin('list')), ['Ares','atlas','Bea']);
+  assert.ok(!readFileSync(file, 'utf8').includes('Atlas'));
+
+  await admin('reset', {name:'Ares', board:'nope'}, 400);
+  await admin('resetBoard', {board:'ai'});
+  await admin('deleteAll', {confirm:'yes'}, 400);
+  assert.deepEqual(names(await admin('deleteAll', {confirm:'DELETE ALL'})), []);
+  assert.equal((await a('me')).me, null);
+  restart();
+  assert.deepEqual(names(await admin('list')), []);
+});
+
+test('the admin page is off without a long password', async t => {
+  const {url} = await setup(t, {adminToken:'short'});
+  const response = await fetch(url + '/admin', {
+    method:'POST', headers:{'Content-Type':'application/json', Authorization:'Bearer short'},
+    body:JSON.stringify({action:'list'}),
+  });
+  assert.equal(response.status, 404);
+});
