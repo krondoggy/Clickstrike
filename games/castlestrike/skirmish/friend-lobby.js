@@ -7,7 +7,10 @@ const $=id=>document.getElementById(id);
 const profileKey='frontier-friend-profile';
 const hero=f=>TROOPS[f].find(unit=>unit.hero);
 
-export function initFriends({show,briefing,options,start,fault}){
+// identity, when the arena is reachable, supplies the player's commander so
+// friend battles reuse its name and avatar. Without it (an offline copy),
+// the dialog asks for a name and avatar of its own.
+export function initFriends({show,briefing,options,start,fault,identity}){
   const dialog=$('friendly'), form=$('friend-form'), status=$('friend-status');
   const avatars=$('friend-avatars'), formats=$('friend-formats'), link=$('friend-link');
   let guestUrl, teamSize, avatar, active;
@@ -50,14 +53,31 @@ export function initFriends({show,briefing,options,start,fault}){
     status.textContent=message;
     if(!dialog.open)show(dialog);
   }
-  function open(invite){
+  async function open(invite){
+    if(identity){
+      await identity.ready;
+      if(!identity.commander){
+        identity.need(()=>open(invite),invite?'Create your commander first, then join your friend.':'Create your commander first, then invite a friend.');
+        return;
+      }
+    }
     guestUrl=invite?location.href:null;
     const {faction}=options();
+    const me=identity?.commander;
+    // A commander needs no name, faction or avatar here: the faction is
+    // the one chosen on the menu.
+    form.querySelector('.friend-profile').hidden=avatars.parentElement.hidden=!!me;
+    $('friend-name').required=!me;
+    $('friend-as').hidden=!me;
+    if(me){
+      $('friend-as').innerHTML=portrait(hero(FACTION.includes(me.avatar)?me.avatar:faction).id)+
+        '<span><small>Playing as</small><b>'+me.name.replace(/[^a-zA-Z0-9_]/g,'')+'</b> · '+ARMIES[faction].name+'</span>';
+    }
     let saved;
     try{saved=JSON.parse(localStorage.getItem(profileKey));}catch{}
     $('friend-name').value=saved?.name||'';
     $('friend-faction').value=faction;
-    pickAvatar(FACTION.includes(saved?.avatar)?saved.avatar:faction);
+    pickAvatar(me?me.avatar:FACTION.includes(saved?.avatar)?saved.avatar:faction);
     pickSize(invite?.teamSize||1);
     configure();
   }
@@ -86,9 +106,10 @@ export function initFriends({show,briefing,options,start,fault}){
   form.onsubmit=e=>{
     e.preventDefault();
     if(active)return;
-    const host=!guestUrl, name=$('friend-name').value, faction=$('friend-faction').value;
+    const me=identity?.commander, host=!guestUrl;
+    const name=me?me.name:$('friend-name').value, faction=me?options().faction:$('friend-faction').value;
     const session=active={};
-    try{localStorage.setItem(profileKey,JSON.stringify({name,avatar}));}catch{}
+    if(!me)try{localStorage.setItem(profileKey,JSON.stringify({name,avatar}));}catch{}
     try{
       const url=guestUrl||newInvite(teamSize);
       form.hidden=true;

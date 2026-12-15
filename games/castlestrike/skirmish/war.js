@@ -417,7 +417,7 @@ const multiplayer={
   },
 };
 const arenaPage=frontier&&document.documentElement.hasAttribute('data-arena');
-if(arenaPage)initOnline(multiplayer);
+const arenaLobby=arenaPage?initOnline(multiplayer):null;
 $('new').onclick=()=>{
   if (game && !finished) confirmAction('Start over?', 'Your current match will be replaced.', frontier?'New battle':'New skirmish',()=>fresh());
   else fresh();
@@ -1103,11 +1103,15 @@ if(frontier&&!arenaPage&&arenaHost){
     url.hash=hash;
     location.assign(url);
   };
-  $('online').hidden=$('ranked-ai').hidden=false;
+  $('online').hidden=$('ranked-ai').hidden=$('invite').hidden=false;
   $('online').onclick=()=>visit('online');
   $('ranked-ai').onclick=()=>visit('online-ai');
+  // Friend invites also run on the arena, so they use the same commander.
+  $('invite').onclick=()=>visit('invite');
+  if(/^#(invite$|join=)/.test(location.hash))visit(location.hash.slice(1));
+}else if(frontier&&location.protocol!=='file:'&&window.isSecureContext){
+  initFriends({...multiplayer,identity:arenaLobby?.identity});
 }
-if(frontier&&location.protocol!=='file:'&&window.isSecureContext)initFriends(multiplayer);
 if(frontier){
   initModes();
   initLadder();

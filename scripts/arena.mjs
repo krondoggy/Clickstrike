@@ -143,14 +143,14 @@ export function createArena({
     return p;
   }
 
+  // Every commander is on every board from the moment it is created, at
+  // the starting rating, so new players see their name right away.
   const ranked = (stats, size) => [...profiles.values()]
-    .filter(v => stats(v).wins + stats(v).losses)
     .sort((a,b) => stats(b).rating - stats(a).rating || stats(b).wins - stats(a).wins ||
       (stats(a).best ?? Infinity) - (stats(b).best ?? Infinity) || a.name.localeCompare(b.name))
     .slice(0, size).map(publicProfile);
   // The vs AI board ranks by the strongest tier beaten, then by rating.
   const conquerors = size => [...profiles.values()]
-    .filter(v => v.ai.wins + v.ai.losses)
     .sort((a,b) => b.ai.top - a.ai.top || b.ai.rating - a.ai.rating ||
       (a.ai.best ?? Infinity) - (b.ai.best ?? Infinity) || a.name.localeCompare(b.name))
     .slice(0, size).map(publicProfile);

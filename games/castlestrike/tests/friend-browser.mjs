@@ -158,6 +158,8 @@ async function challenge(relay){
     assert.match(await p.textContent('#reason'),/Unranked/i);
     assert.doesNotMatch(await p.textContent('#reason'),/Elo/i);
     await p.click('#back');
+    // The menu opens on the vs AI tab; invites live on the Online tab.
+    await p.click('#mode-online');
     assert.ok(await p.isVisible('#invite'));
   }
   assert.deepEqual(errors,[]);
