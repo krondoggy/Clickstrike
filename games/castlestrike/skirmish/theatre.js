@@ -294,14 +294,13 @@ export class WarField extends Battlefield {
     }
     // Filter leader changes before moving the camera. A single casualty
     // shouldn't whip the view back to a different wave.
-    this.followX=lerp(this.followX??x,x,this.reducedMotion?1:1-Math.exp(-10*dt));
+    this.followX=lerp(this.followX??x,x,1-Math.exp(-10*dt));
     if(this.cameraTarget){
       this.cameraTarget.x=this.followX;
       return;
     }
     const gap=this.followX-this.center.x;
-    if(this.reducedMotion && Math.abs(gap)<this.width*.3)return;
-    const step=this.reducedMotion?1:1-Math.exp(-9*dt);
+    const step=1-Math.exp(-9*dt);
     this.center.x+=gap*step;
     this._updateCamera();
   }
@@ -355,7 +354,7 @@ export class WarField extends Battlefield {
     for(const u of state.units)if(u.rosterId==='plan'){
       if(this.tokens&&this.editing&&u.commander===0)continue;
       const p=this.project(u.x,u.z+.26);
-      this.paintFigure(c,UNIT_MAP[u.unitId],u,p,k*.66,this.time,this.reducedMotion);
+      this.paintFigure(c,UNIT_MAP[u.unitId],u,p,k*.66,this.time);
     }
   }
   _pickUnit(event){
@@ -421,7 +420,7 @@ export class WarField extends Battlefield {
       const root=this.units.get(u.id);if(!root||u.hp<=0||u.action==='dead')continue;
       equip(root,u);
       this.teamRings.setColorAt(index++,color.set(teamColor(u.commander)));
-      if(!this.reducedMotion&&!u.stunTime&&!u.summonedBy){
+      if(!u.stunTime&&!u.summonedBy){
         const lesson=this.lessonPoses.get(u.id);
         if(lesson!==undefined&&!u.castAt){
           // Follow-ups use a shorter gesture driven only by the release cue.
@@ -580,7 +579,7 @@ export class WarField extends Battlefield {
     this.casts.push(...takeCasts(s));
     if(this.casts.length>96)this.casts.splice(0,this.casts.length-96);
     this.audioEvents=events;
-    const delta=s.paused||this.reducedMotion?0:dt;
+    const delta=s.paused?0:dt;
     this.clock+=delta;
     this.viewDelta=dt;
     // Keep the camera and the formation overlay in sync during a view change.

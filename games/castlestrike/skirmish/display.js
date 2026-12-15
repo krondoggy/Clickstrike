@@ -10,7 +10,7 @@ import { ease, lerp } from '../src/render-motion.js';
 export function createDisplay(dialog,canvas,buttons,listen){
   let draw,playCue=false,lesson=0,promoted=false;
   const reduce=matchMedia('(prefers-reduced-motion: reduce)');
-  let action=reduce.matches?'idle':'attack',angle=-.51,drag=null;
+  let action='attack',angle=-.51,drag=null;
   let figure,card,request,last=0,elapsed=0,clock=0,dirty=true;
   let transition,scale;
   function paint(now){
