@@ -12,11 +12,11 @@ import { AI_TIERS, tierFor } from '../skirmish/ai-tiers.js';
 
 // Exercise the actual HTTP and cookie boundary with independent clients and a
 // controllable wall clock. No polling delays or privileged game-state edits.
-async function setup(t) {
+async function setup(t, options = {}) {
   const dir = mkdtempSync(path.join(tmpdir(), 'frontier-test-'));
   const file = path.join(dir, 'arena.json');
   let time = 0;
-  const start = () => createArena({file, now:() => time});
+  const start = () => createArena({file, now:() => time, ...options});
   let arena = start();
   const server = createServer((req,res) => arena(req,res));
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
@@ -117,6 +117,13 @@ test('signup and challenge throttles expire after one minute', async t => {
   wait(60000);
   await client()('signup',profile);
   await invite();
+});
+
+test('behind a proxy, signups throttle per client address from the configured header only', async t => {
+  const {client} = await setup(t, {clientIpHeader:'Fly-Client-IP'});
+  for (let i=0; i<10; i++) await client()('signup',{name:'Far'+i,avatar:'storm'},200,{'Fly-Client-IP':'192.0.2.1'});
+  await client()('signup',{name:'Far10',avatar:'storm'},429,{'Fly-Client-IP':'192.0.2.1','X-Forwarded-For':'192.0.2.9'});
+  await client()('signup',{name:'Near',avatar:'storm'},200,{'Fly-Client-IP':'192.0.2.2'});
 });
 
 test('briefing cancellation never forfeits a match that already started', async t => {
