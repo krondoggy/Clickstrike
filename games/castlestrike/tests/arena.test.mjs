@@ -5,7 +5,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createArena } from '../../../scripts/arena.mjs';
-import { teams } from '../skirmish/lineup.js';
+import { FACTION, teams } from '../skirmish/lineup.js';
 import { replica } from '../skirmish/online.js';
 import { writeFileSync } from 'node:fs';
 import { AI_TIERS, tierFor } from '../skirmish/ai-tiers.js';
@@ -16,7 +16,8 @@ async function setup(t, options = {}) {
   const dir = mkdtempSync(path.join(tmpdir(), 'frontier-test-'));
   const file = path.join(dir, 'arena.json');
   let time = 0;
-  const start = () => createArena({file, now:() => time, ...options});
+  // Draw alliance, then the first other faction (horde), unless a test overrides it.
+  const start = () => createArena({file, now:() => time, pick:list => list[0], ...options});
   let arena = start();
   const server = createServer((req,res) => arena(req,res));
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
@@ -92,7 +93,7 @@ test('profiles bind to a browser and usernames are unique, even across restarts'
 test('only the challenged opponent can accept, invitations and lobby presence expire', async t => {
   const {a,b,other,wait,invite} = await setup(t);
   await other('signup',{name:'Cee',avatar:'oath'});
-  await a('challenge',{name:'Atlas',teamSize:1,faction:'horde'},400);
+  await a('challenge',{name:'Atlas',teamSize:1},400);
   await a('challenge',{name:'Bea',teamSize:4,faction:'horde'},400);
   const id = await invite(2);
   await a('accept',{id,faction:'horde'},404);
@@ -278,7 +279,6 @@ test('both captains reconcile camp previews without double spending',async t=>{
 
 test('ranked vs AI runs a server-side Hard battle with its own ladder', async t => {
   const {a,b,wait,restart} = await setup(t);
-  await a('solo',{faction:'fake'},400);
   const {match} = await a('solo',{faction:'alliance'});
   assert.equal(match.solo,true);
   assert.equal(match.opponent,'Knight_AI');
@@ -380,4 +380,23 @@ test('a tier edge speeds up the opposing bots and raises their gold', () => {
   assert.ok(edged.state.enemy.goldEarned > plain.state.enemy.goldEarned);
   assert.equal(edged.state.stats.goldEarned, plain.state.stats.goldEarned);
   assert.throws(() => teams({frontier:true,teamSize:1,edge:5}));
+});
+
+test('ranked battles draw two different factions whatever the players ask for', async t => {
+  const {a,b,fight} = await setup(t, {pick:undefined});
+  const seen = new Set();
+  // Five battles stay under the six-per-minute challenge limit with the solo one.
+  for (let n = 0; n < 5; n++) {
+    const id = await fight(1);
+    const {faction, opponentFaction} = await a('sync',{id});
+    assert.ok(FACTION.includes(faction) && FACTION.includes(opponentFaction));
+    assert.notEqual(faction, opponentFaction);
+    seen.add(faction);
+    await a('resign',{id});
+    await b('lobby');
+  }
+  const {match:{id}} = await a('solo',{faction:'alliance'});
+  const solo = await a('sync',{id});
+  assert.notEqual(solo.faction, solo.opponentFaction);
+  assert.ok(seen.size > 1);
 });

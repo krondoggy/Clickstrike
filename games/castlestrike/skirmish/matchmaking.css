@@ -266,3 +266,21 @@
 #ai-ladder{margin-top:10px;padding-top:12px}
 #menu[data-opponents=ai]:has(#ai-ladder #ranked-ai:not([hidden])) #tip .starting-facts{display:none}
 @media(min-width:851px) and (max-height:960px){#ladder-note{display:none}#menu-tiers{margin-bottom:9px}}
+/* Commander identity on the Online tab. */
+#commander{margin-top:12px;text-align:left}
+#commander label{display:block;margin:0 2px 6px;font:800 clamp(13px,1vw,15px) var(--serif);color:var(--gilt);letter-spacing:.03em}
+#commander .commander-row{display:flex;gap:8px}
+#commander input{flex:1;min-width:0;height:44px;padding:0 12px;border:1px solid #9b794b;border-radius:2px;background:#0c0c12;color:#fff3d5;font:500 15px Inter,sans-serif;user-select:text;-webkit-user-select:text}
+#commander input:focus{outline:2px solid #ffd27e;outline-offset:1px}
+#menu #commander .gold{width:auto;min-width:110px;min-height:44px;padding:0 18px;font:850 15px var(--serif);margin:0}
+#commander-status:not(:empty){margin:7px 2px 0;font:500 12.5px Inter,sans-serif;color:#ffd9a0}
+#commander-status:empty{display:none}
+#commander-card{display:flex;align-items:center;gap:12px;margin-top:12px;padding:8px 10px;border:1px solid #9b794b;background:linear-gradient(110deg,#202f4fcc,#070917bb);text-align:left}
+#commander-card .art{display:block;width:40px;aspect-ratio:1;border:2px ridge #c8954e;flex:none}
+#commander-card .handle{flex:1;min-width:0}
+#commander-card .handle small{display:block;font:600 11px Inter,sans-serif;color:#cdbfa6;letter-spacing:.04em;text-transform:uppercase}
+#commander-card .handle b{display:block;font:800 17px var(--serif);color:#ffe7ab;overflow:hidden;text-overflow:ellipsis}
+#commander-card .ratings{display:flex;gap:14px}
+#commander-card .ratings span{display:flex;flex-direction:column;align-items:center;font:600 10.5px Inter,sans-serif;color:#cdbfa6;text-transform:uppercase;letter-spacing:.04em}
+#commander-card .ratings b{font:800 16px Inter,sans-serif;color:#ffdc8b;font-variant-numeric:tabular-nums;letter-spacing:0}
+#lobby .random-note{font-size:12px;color:#e3dbcc}

@@ -62,7 +62,7 @@ export function initLadder(){
 export function describeOnline(){
   const ranked=!$('online').hidden,friends=!$('invite').hidden;
   $('online-note').textContent=ranked?
-    'Challenge real commanders and climb the ranked ladder in 1v1, 2v2 or 3v3.':
+    'Ranked battles draw a random faction for each side. Climb the ladder in 1v1, 2v2 or 3v3.':
     friends?'Ranked matchmaking opens soon. Send a friend a link and battle them now.':
     'Online play needs a secure connection. Battle the AI instead.';
 }

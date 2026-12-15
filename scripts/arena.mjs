@@ -78,6 +78,8 @@ function validateOrder(cmd) {
 export function createArena({
   file = process.env.ARENA_FILE || path.join(homedir(), '.castle-strike', 'arena.json'),
   now = Date.now,
+  // Ranked battles draw both factions. Tests pass a fixed picker.
+  pick = list => list[randomBytes(1)[0] % list.length],
   // Behind a proxy every request arrives from the proxy's address. Name the
   // one header that proxy always overwrites (Fly-Client-IP on Fly.io), never
   // a client-supplied list such as X-Forwarded-For.
@@ -163,8 +165,15 @@ export function createArena({
     };
   }
 
-  function accept(c, opponentFaction, time) {
-    const {from,to,teamSize,faction} = c;
+  // Factions are drawn when a battle is made, never chosen by the players,
+  // and the two sides always differ.
+  function draw() {
+    const faction = pick(FACTION);
+    return {faction, opponentFaction:pick(FACTION.filter(f => f !== faction))};
+  }
+
+  function accept(c, time) {
+    const {from,to,teamSize} = c, {faction, opponentFaction} = draw();
     open({teamSize, faction, opponentFaction, players:[from,to], humans:[0,3], difficulty:'normal', edge:0}, time);
   }
 
@@ -322,7 +331,7 @@ export function createArena({
   }
 
   function dispatch(data, req, res) {
-    const {action, name, teamSize, id, faction} = data;
+    const {action, name, teamSize, id} = data;
     const token = req.headers.cookie?.match(/(?:^|;\s*)frontier_session=([a-f0-9]{64})(?:;|$)/)?.[1];
     const p = token && sessions.get(digest(token));
     const time = now();
@@ -334,6 +343,8 @@ export function createArena({
     }
     sweep(time);
     if (action === 'lobby') return lobby(p, time);
+    // The menu checks for a commander without joining the lobby.
+    if (action === 'me') return {me:p ? publicProfile(p) : null};
     if (action === 'signup') {
       check(!p, 'This browser already has a commander.', 409);
       return lobby(signup(data, req, res, time), time);
@@ -341,35 +352,29 @@ export function createArena({
     check(p, 'Create a commander first.', 401);
     check(!playing.has(p), 'You already have a battle.', 409);
     if (action === 'solo') {
-      check(FACTION.includes(faction), 'Choose a faction.');
       let running = 0;
       for (const m of matches.values()) if (m.solo && active(m)) running++;
       check(running < MAX_SOLO, 'The arena is full. Try ranked vs AI again in a few minutes.', 503);
       limit(p, 6, time, 'Too many battles. Try again in a minute.');
-      const others = FACTION.filter(f => f !== faction);
       const tier = tierFor(p.ai.rating), {difficulty, edge} = AI_TIERS[tier];
-      open({solo:true, tier, teamSize:1, faction, opponentFaction:others[randomBytes(1)[0] % others.length],
-        players:[p], humans:[0], difficulty, edge}, time);
+      open({solo:true, tier, teamSize:1, ...draw(), players:[p], humans:[0], difficulty, edge}, time);
     } else if (action === 'challenge') {
       const to = profiles.get(username(name).toLowerCase());
       check(to && presence.has(to), 'Commander unavailable.', 409);
       check(to !== p, 'Choose another commander.');
       check(!playing.has(to), 'That commander is in battle.', 409);
-      check(FORMATS.includes(teamSize) && FACTION.includes(faction), 'Choose a battle size and faction.');
+      check(FORMATS.includes(teamSize), 'Choose a battle size.');
       for (const c of invites.values()) {
         check(c.from !== p && !(c.from === to && c.to === p), 'A challenge is already pending.', 409);
       }
       limit(p, 6, time, 'Too many challenges. Try again in a minute.');
       const invitation = randomId();
-      invites.set(invitation, {id:invitation, from:p, to, teamSize, faction, created:time});
+      invites.set(invitation, {id:invitation, from:p, to, teamSize, created:time});
     } else if (action === 'accept' || action === 'decline') {
       const c = invites.get(id);
       check(c && (c.to === p || (action === 'decline' && c.from === p)), 'Challenge unavailable.', 404);
       if (action === 'decline') invites.delete(id);
-      else {
-        check(FACTION.includes(faction), 'Choose a faction.');
-        accept(c, faction, time);
-      }
+      else accept(c, time);
     } else throw new ArenaError(400, 'Unknown action.');
     return lobby(p, time);
   }
