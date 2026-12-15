@@ -84,6 +84,7 @@ export function initOnline({show,briefing,options,start,fault}){
     $('ladder-rule').textContent=shown==='ai'?
       'Everyone starts at 1,000. You face the AI tier nearest your rating, and each tier counts as a rival of its own rating.':
       'Each format starts at 1,000 Elo. Finish a ranked battle to join its leaderboard.';
+    if(me)document.dispatchEvent(new CustomEvent('ai-rating',{detail:me.ai.rating}));
     if(panel==='solo'&&me){
       const next=tierFor(me.ai.rating);
       render('tiers',AI_TIERS.map((t,i)=>'<li'+(i===next?' aria-current="true"':'')+'><b>'+t.name+'</b><span>'+t.rating+'</span></li>').join(''));
