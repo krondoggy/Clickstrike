@@ -8,7 +8,7 @@ import { createArena } from '../../../scripts/arena.mjs';
 import { FACTION, teams } from '../skirmish/lineup.js';
 import { replica } from '../skirmish/online.js';
 import { writeFileSync } from 'node:fs';
-import { AI_TIERS, tierFor } from '../skirmish/ai-tiers.js';
+import { AI_TIERS, unlockedTier } from '../skirmish/ai-tiers.js';
 
 // Exercise the actual HTTP and cookie boundary with independent clients and a
 // controllable wall clock. No polling delays or privileged game-state edits.
@@ -277,16 +277,16 @@ test('both captains reconcile camp previews without double spending',async t=>{
   assert.deepEqual(east.state.muster.leaders[0],west.state.muster.leaders[3]);
 });
 
-test('ranked vs AI runs a server-side Hard battle with its own ladder', async t => {
+test('ranked vs AI runs a server-side battle against the Squire with its own ladder', async t => {
   const {a,b,wait,restart} = await setup(t);
   const {match} = await a('solo',{faction:'alliance'});
   assert.equal(match.solo,true);
-  assert.equal(match.opponent,'Knight_AI');
+  assert.equal(match.opponent,'Squire_AI');
   await a('challenge',{name:'Bea',teamSize:1,faction:'alliance'},409);
   const waiting = await a('sync',{id:match.id});
   assert.equal(waiting.phase,'waiting');
   assert.deepEqual(waiting.humans,[0]);
-  assert.equal(waiting.difficulty,'hard');
+  assert.equal(waiting.difficulty,'normal');
   assert.notEqual(waiting.opponentFaction,'alliance');
   await b('sync',{id:match.id},404);
   assert.equal((await a('ready',{id:match.id})).phase,'playing');
@@ -300,10 +300,11 @@ test('ranked vs AI runs a server-side Hard battle with its own ladder', async t 
   const resigned = await a('resign',{id:match.id});
   assert.equal(resigned.phase,'finished');
   assert.equal(resigned.winner,3);
-  assert.equal(resigned.delta,-16);
+  // At 1,000 against the 850 Squire, a loss costs 32 x 0.70.
+  assert.equal(resigned.delta,-23);
   restart();
   const lobby = await a('lobby');
-  assert.deepEqual(lobby.me.ai,{rating:984,wins:0,losses:1,best:null});
+  assert.deepEqual(lobby.me.ai,{rating:977,wins:0,losses:1,best:null,top:-1});
   assert.deepEqual(lobby.ai.map(p => p.name),['Atlas']);
   assert.deepEqual(lobby.boards[1],[]);
 });
@@ -349,14 +350,23 @@ test('the public summary counts visitors and battles without a session', async t
   assert.ok(!JSON.stringify(later).includes('hash'));
 });
 
-test('the AI tier rises with a player\'s vs AI rating and stronger tiers pay more', async t => {
-  assert.deepEqual([700,920,950,1070,1160,1500].map(tierFor),[0,0,1,1,2,3]);
+test('every commander starts at the Squire and unlocks each tier by beating the one before', async t => {
+  assert.deepEqual([-1,0,1,4,5,9].map(unlockedTier),[0,1,2,5,5,5]);
+  assert.equal(AI_TIERS.length,6);
   const {a,file,restart,wait} = await setup(t);
+  // A new commander faces the Squire and cannot skip ahead.
+  assert.equal((await a('lobby')).me.ai.top,-1);
+  assert.match((await a('solo',{tier:1},403)).error,/Beat the Squire AI first/);
+  const first = await a('solo');
+  assert.equal(first.match.opponent,'Squire_AI');
+  await a('resign',{id:first.match.id});
+  // Saved progress: the Knight is beaten, so the Warlord is open.
   const store = JSON.parse(readFileSync(file,'utf8'));
-  store.profiles.find(p => p.name === 'Atlas').ai = {rating:1160, wins:12, losses:3, best:600};
+  store.profiles.find(p => p.name === 'Atlas').ai = {rating:1160, wins:12, losses:3, best:600, top:1};
   writeFileSync(file, JSON.stringify(store));
   restart();
-  const {match:{id,opponent}} = await a('solo',{faction:'grove'});
+  assert.match((await a('solo',{tier:3},403)).error,/Beat the Warlord AI first/);
+  const {match:{id,opponent}} = await a('solo',{tier:2});
   assert.equal(opponent,'Warlord_AI');
   const ready = await a('ready',{id});
   assert.equal(ready.tier,2);
@@ -370,7 +380,23 @@ test('the AI tier rises with a player\'s vs AI rating and stronger tiers pay mor
   // At 1,160 against a 1,150 AI, a loss costs 32 x 0.51.
   const result = await a('resign',{id});
   assert.equal(result.delta,-16);
-  assert.equal((await a('lobby')).me.ai.rating,1144);
+  assert.equal(result.unlocked,null);
+  const me = (await a('lobby')).me;
+  assert.equal(me.ai.rating,1144);
+  assert.equal(me.ai.top,1);
+});
+
+test('old profiles keep the Squire win, and the vs AI board ranks by tier beaten', async t => {
+  const {a,b,file,restart} = await setup(t);
+  await a('lobby'); await b('lobby');
+  const store = JSON.parse(readFileSync(file,'utf8'));
+  // Atlas has the higher rating but has only beaten the Squire.
+  store.profiles.find(p => p.name === 'Atlas').ai = {rating:1300, wins:4, losses:0, best:500};
+  store.profiles.find(p => p.name === 'Bea').ai = {rating:1100, wins:6, losses:5, best:700, top:3};
+  writeFileSync(file, JSON.stringify(store));
+  restart();
+  assert.equal((await a('lobby')).me.ai.top,0);
+  assert.deepEqual((await b('lobby')).ai.map(p => [p.name,p.ai.top]),[['Bea',3],['Atlas',0]]);
 });
 
 test('a tier edge speeds up the opposing bots and raises their gold', () => {
@@ -380,6 +406,7 @@ test('a tier edge speeds up the opposing bots and raises their gold', () => {
   assert.ok(edged.state.enemy.goldEarned > plain.state.enemy.goldEarned);
   assert.equal(edged.state.stats.goldEarned, plain.state.stats.goldEarned);
   assert.throws(() => teams({frontier:true,teamSize:1,edge:5}));
+  assert.ok(teams({frontier:true,teamSize:1,difficulty:'hard',seed:7,edge:4}));
 });
 
 test('ranked battles draw two different factions whatever the players ask for', async t => {

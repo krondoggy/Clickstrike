@@ -3,22 +3,23 @@ import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync 
 import { homedir } from 'node:os';
 import path from 'node:path';
 import { FACTION, teams } from '../games/castlestrike/skirmish/lineup.js';
-import { AI_TIERS, tierFor } from '../games/castlestrike/skirmish/ai-tiers.js';
+import { AI_TIERS, unlockedTier } from '../games/castlestrike/skirmish/ai-tiers.js';
 
 const FORMATS = [1, 2, 3];
 const PRESENCE_MS = 20_000, INVITE_MS = 90_000, READY_MS = 90_000;
 const DISCONNECT_MS = 60_000, RETAIN_MS = 300_000, GAME_MS = 60 * 60_000;
 const COOKIE = 'frontier_session';
-// Ranked vs AI: one human captain against an AI tier matched to their
-// rating, in a 1v1 the server simulates. Each tier scores as a rival of its
-// own rating, so beating a stronger tier is worth more.
+// Ranked vs AI: one human captain against an AI tier they have unlocked, in
+// a 1v1 the server simulates. Everyone starts at the first tier, and beating
+// the highest unlocked tier opens the next. Each tier scores as a rival of
+// its own rating, so beating a stronger tier is worth more.
 const START_RATING = 1000, MAX_SOLO = 24;
 const VISITOR_MS = 45_000, MAX_VISITORS = 5000, BOARD_SIZE = 10;
 const randomId = () => randomBytes(16).toString('hex');
 const digest = token => createHash('sha256').update(token).digest('hex');
 const formats = fn => Object.fromEntries(FORMATS.map(n => [n, fn(n)]));
 const publicProfile = ({name, avatar, stats, ai}) => ({name, avatar, stats, ai});
-const freshAi = () => ({rating:START_RATING, wins:0, losses:0, best:null});
+const freshAi = () => ({rating:START_RATING, wins:0, losses:0, best:null, top:-1});
 const active = m => m.phase === 'waiting' || m.phase === 'playing';
 const username = value => typeof value === 'string' ? value.trim() : '';
 
@@ -104,7 +105,8 @@ export function createArena({
     const store = JSON.parse(readFileSync(file, 'utf8'));
     if (store.version !== 1) throw Error('Unsupported Castle Strike leaderboard file');
     // Profiles saved before ranked vs AI start on its ladder at the AI rating.
-    store.profiles.forEach(p => register({...p, ai:p.ai || freshAi()}));
+    // Profiles from before tier unlocks keep credit for one win at the first tier.
+    store.profiles.forEach(p => register({...p, ai:p.ai ? {top:p.ai.wins ? 0 : -1, ...p.ai} : freshAi()}));
   }
   function persist() {
     mkdirSync(path.dirname(file), {recursive:true, mode:0o700});
@@ -146,8 +148,14 @@ export function createArena({
     .sort((a,b) => stats(b).rating - stats(a).rating || stats(b).wins - stats(a).wins ||
       (stats(a).best ?? Infinity) - (stats(b).best ?? Infinity) || a.name.localeCompare(b.name))
     .slice(0, size).map(publicProfile);
+  // The vs AI board ranks by the strongest tier beaten, then by rating.
+  const conquerors = size => [...profiles.values()]
+    .filter(v => v.ai.wins + v.ai.losses)
+    .sort((a,b) => b.ai.top - a.ai.top || b.ai.rating - a.ai.rating ||
+      (a.ai.best ?? Infinity) - (b.ai.best ?? Infinity) || a.name.localeCompare(b.name))
+    .slice(0, size).map(publicProfile);
   function standings(size) {
-    return {boards:formats(n => ranked(v => v.stats[n], size)), ai:ranked(v => v.ai, size)};
+    return {boards:formats(n => ranked(v => v.stats[n], size)), ai:conquerors(size)};
   }
   const opponentName = (m, p) => m.solo ? AI_TIERS[m.tier].name + '_AI' : m.players.find(v => v !== p).name;
 
@@ -161,7 +169,7 @@ export function createArena({
       challenges:[...invites.values()].filter(c => c.from === p || c.to === p)
         .map(({id,from,to,teamSize}) => ({id,from:from.name,to:to.name,teamSize})),
       match:m ? {id:m.id,teamSize:m.teamSize,solo:!!m.solo,opponent:opponentName(m, p)} : null,
-      tiers:AI_TIERS.map(({name, rating}) => ({name, rating})),
+      tiers:AI_TIERS.map(({name, rating, blurb}) => ({name, rating, blurb})),
     };
   }
 
@@ -198,12 +206,14 @@ export function createArena({
     const [p] = m.players, before = p.ai, won = winner === 0;
     const change = Math.round(32 * ((won ? 1 : 0) - 1 / (1 + 10 ** ((AI_TIERS[m.tier].rating - before.rating) / 400))));
     const seconds = Math.round(m.tick / 10);
-    p.ai = {...before, rating:before.rating + change,
+    const top = won ? Math.max(before.top, m.tier) : before.top;
+    p.ai = {...before, rating:before.rating + change, top,
       wins:before.wins + won, losses:before.losses + !won,
       best:won && (before.best === null || seconds < before.best) ? seconds : before.best};
     try {
       persist();
       m.delta[0] = change;
+      if (unlockedTier(top) > unlockedTier(before.top)) m.unlocked = AI_TIERS[unlockedTier(top)].name;
       return true;
     } catch (error) {
       p.ai = before;
@@ -326,7 +336,7 @@ export function createArena({
       id, teamSize, seat, opponent:opponentName(m, p), solo:!!m.solo, humans, difficulty, edge, tier,
       faction, opponentFaction, seed, tick,
       phase, ready:m.ready[index], after, orders:m.orders.slice(after), winner, reason,
-      delta:m.delta[index], rating:m.rating?.[index] ?? (m.solo ? p.ai.rating : p.stats[teamSize].rating),
+      delta:m.delta[index], unlocked:m.unlocked ?? null, rating:m.rating?.[index] ?? (m.solo ? p.ai.rating : p.stats[teamSize].rating),
     };
   }
 
@@ -355,8 +365,11 @@ export function createArena({
       let running = 0;
       for (const m of matches.values()) if (m.solo && active(m)) running++;
       check(running < MAX_SOLO, 'The arena is full. Try ranked vs AI again in a few minutes.', 503);
+      const reach = unlockedTier(p.ai.top), tier = data.tier ?? reach;
+      check(Number.isInteger(tier) && tier >= 0 && tier < AI_TIERS.length, 'Choose an AI tier.');
+      check(tier <= reach, 'Beat the ' + AI_TIERS[reach].name + ' AI first.', 403);
       limit(p, 6, time, 'Too many battles. Try again in a minute.');
-      const tier = tierFor(p.ai.rating), {difficulty, edge} = AI_TIERS[tier];
+      const {difficulty, edge} = AI_TIERS[tier];
       open({solo:true, tier, teamSize:1, ...draw(), players:[p], humans:[0], difficulty, edge}, time);
     } else if (action === 'challenge') {
       const to = profiles.get(username(name).toLowerCase());

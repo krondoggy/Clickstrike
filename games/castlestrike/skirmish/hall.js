@@ -1,16 +1,18 @@
 import { TROOPS } from './armies.js';
 import { portrait } from './cards.js';
 import { summary } from './online.js';
-import { record, statsFor } from './lobby.js';
-import { AI_TIERS, tierFor } from './ai-tiers.js';
+import { record, statsFor, conquest } from './lobby.js';
+import { AI_TIERS } from './ai-tiers.js';
+import { ladderHTML, ladderNote, chosenTier, bindLadder } from './tier-ladder.js';
 
 const $=id=>document.getElementById(id);
 const MODE_KEY='frontier-menu-mode';
 const REFRESH_MS=30_000;
 const icon=faction=>portrait(TROOPS[faction]?.find(u=>u.hero).id||TROOPS.alliance[0].id);
 
-// Online play leads the main menu. Practice against the AI sits on the
-// second tab, and the menu remembers whichever the player used last.
+// New players land on the vs AI tab. The menu remembers whichever tab the
+// player used last. Battle size belongs to ranked play on the Online tab and
+// to the custom battle setup on the vs AI tab, so the row moves between them.
 export function initModes(){
   const tabs=[$('mode-online'),$('mode-ai')];
   function choose(mode,focus=false){
@@ -22,6 +24,8 @@ export function initModes(){
       if(on&&focus)tab.focus();
     }
     $('menu').dataset.opponents=mode;
+    if(mode==='ai')$('allies').before($('sizes'));
+    else $('online-mode').before($('sizes'));
     try{localStorage.setItem(MODE_KEY,mode);}catch{}
   }
   for(const tab of tabs){
@@ -34,28 +38,29 @@ export function initModes(){
   }
   let saved;
   try{saved=localStorage.getItem(MODE_KEY);}catch{}
-  // A player with a solo battle in progress finds Continue on the AI tab,
-  // and an offline copy of the game has nothing to offer online.
+  // An offline copy of the game has nothing to offer online.
   const offline=$('online').hidden&&$('invite').hidden;
-  choose(offline||saved==='ai'||(!saved&&!$('continue').hidden)?'ai':'online');
+  choose(offline||saved!=='online'?'ai':'online');
   return {choose};
 }
 
-// The vs AI tab shows the ranked ladder. The arena's lobby reports the
-// player's rating when this page can read it; otherwise new players start
-// at the tier nearest 1,000.
+// The vs AI tab shows the ranked ladder. Everyone starts at the Squire and
+// unlocks each tier by beating the one before. The arena reports the
+// player's progress when this page can read it; otherwise only the first
+// tier shows as open, and the arena checks the choice again.
 export function initLadder(){
-  function show(rating){
-    const known=rating!=null,current=tierFor(known?rating:1000);
-    $('menu-tiers').innerHTML=AI_TIERS.map((t,i)=>'<li'+(i===current?' aria-current="step"':'')+'>'+
-      '<b>'+t.name+'</b><span>'+t.rating+'</span>'+(i===current?'<small>'+(known?'Your tier':'Start')+'</small>':'')+'</li>').join('');
-    $('ladder-note').textContent=known?
-      'Your vs AI rating is '+rating+'. '+(current<AI_TIERS.length-1?'Win to face the next tier.':'You face the strongest AI.'):
-      'Win to climb. Each tier fights harder and is worth more rating.';
-    $('ranked-ai-label').textContent='Battle the '+AI_TIERS[current].name+' AI';
+  // With ranked play on offer, the custom setup starts folded away.
+  $('custom').open=$('ranked-ai').hidden;
+  let top=-1;
+  function show(){
+    const chosen=chosenTier(top);
+    $('menu-tiers').innerHTML=ladderHTML(top,chosen);
+    $('ladder-note').textContent=ladderNote(top,chosen);
+    $('ranked-ai-label').textContent='Battle the '+AI_TIERS[chosen].name+' AI';
   }
-  document.addEventListener('ai-rating',e=>show(e.detail));
-  show(null);
+  bindLadder($('menu-tiers'),show);
+  document.addEventListener('ai-progress',e=>{top=e.detail.top;show();});
+  show();
 }
 
 // What the Online tab says depends on what this copy of the site can reach.
@@ -95,11 +100,11 @@ export function initHall(host){
     $('hall-list').innerHTML=list.map((p,i)=>{
       const stats=statsFor(p,key);
       return '<li><span class="place">'+(i+1)+'</span>'+icon(p.avatar)+
-        '<span class="handle"><b>'+escapeName(p.name)+'</b><small>'+record(stats)+'</small></span>'+
+        '<span class="handle"><b>'+escapeName(p.name)+'</b><small>'+(board==='ai'?conquest(p)+' · ':'')+record(stats)+'</small></span>'+
         '<strong>'+stats.rating+'</strong></li>';
     }).join('');
     $('hall-note').textContent=list.length?
-      (board==='ai'?'Ranked 1v1 against an AI that gets harder as you climb.':'Top '+size+'v'+size+' commanders by Elo.'):
+      (board==='ai'?'Ranked by the strongest AI beaten, then rating.':'Top '+size+'v'+size+' commanders by Elo.'):
       board==='ai'?'No ranked vs AI battles yet. Be the first on the board.':
       'No '+size+'v'+size+' ranked battles yet. Claim the top spot.';
   }

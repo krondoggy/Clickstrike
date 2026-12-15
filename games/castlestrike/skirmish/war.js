@@ -1006,6 +1006,13 @@ function conclude() {
     if(winner===null)$('outcome').textContent='Battle ended';
     $('reason').textContent=reason+' '+(game.friendly?'Friendly battle · Unranked':winner===null?'Unrated.':
       rating+(game.solo?' vs AI rating':' Elo')+' ('+(delta>0?'+':'')+delta+')');
+    // A win that opens the next ranked AI tier gets its own banner.
+    if(game.result.unlocked){
+      const unlock=document.createElement('strong');
+      unlock.className='unlock';
+      unlock.textContent=game.result.unlocked+' AI unlocked';
+      $('reason').append(unlock);
+    }
   }
   $('result').dataset.victory=String(victory);
   $('numbers').innerHTML=[['Waves',s.wave],['Team kills',s.stats.kills],['Team losses',s.stats.losses]].map(([k,n])=>'<span><b>'+fmt(n)+'</b>'+k+'</span>').join('');

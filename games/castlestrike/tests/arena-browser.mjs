@@ -30,7 +30,12 @@ try{
     p.on('requestfailed',r=>console.error(name,r.url(),r.failure()));
     await p.goto(url);
     await p.click('#menu [data-faction="'+faction+'"]');
-    // Commanders are created on the Online tab before the lobby opens.
+    // New players land on the vs AI tab. Commanders are created on the
+    // Online tab before the lobby opens.
+    assert.equal(await p.getAttribute('#mode-ai','aria-selected'),'true');
+    assert.ok(await p.isVisible('#ranked-ai'));
+    assert.ok(await p.isHidden('#new'));
+    await p.click('#mode-online');
     await p.waitForSelector('#commander:not([hidden])');
     assert.ok(await p.isHidden('#online'));
     await p.fill('#commander-name',name);

@@ -24,16 +24,14 @@
 #menu #online .gold,#menu #online{display:flex;align-items:center;justify-content:center;gap:.5em}
 #menu #online[hidden],#menu #invite[hidden],#menu #ranked-ai[hidden]{display:none}
 #menu #online svg,#menu :is(#invite,#ranked-ai) svg{width:1.1em;height:1.1em;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-#menu :is(#invite,#ranked-ai){
+#menu #invite{
   display:flex;align-items:center;justify-content:center;gap:9px;width:80%;min-height:44px;margin:0 auto;
   padding:4px 24px;font:800 clamp(13px,1.05vw,16px) var(--serif);text-shadow:var(--chisel);color:#ffedbd;
   border:0;border-radius:0;border-image:var(--lapis);box-shadow:none;filter:drop-shadow(0 3px 3px #0008)
 }
-#menu :is(#invite,#ranked-ai):hover{filter:brightness(1.2)}
+#menu #invite:hover{filter:brightness(1.2)}
 #menu :is(#invite,#ranked-ai) svg{color:var(--gilt)}
-#menu #ranked-ai{margin-top:9px}
-#menu #ranked-ai{min-height:38px}
-#menu #ranked-ai small{font:600 11.5px Inter,sans-serif;color:#e7dcc6;letter-spacing:0;margin-left:4px}
+#menu #ranked-ai{display:flex;align-items:center;justify-content:center}
 #menu #online-mode .commission .gold{width:80%}
 
 /* The leaderboard hall beside the war table. Two tabs add a row, so the
@@ -244,28 +242,28 @@
 /* A friend invite picks its own size. Show sizes only for ranked play. */
 #menu[data-opponents=online]:not(:has(#online:not([hidden]))) #sizes{display:none}
 #opponents[hidden]{display:none}
-#lobby #tiers{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;list-style:none;padding:0;margin:12px 0}
-#lobby #tiers li{display:flex;flex-direction:column;align-items:center;padding:7px 4px;border:1px solid #6d5b43;background:#0c0b10;color:#cdbfa6;font-size:12px}
-#lobby #tiers li b{font:800 14px var(--serif);color:#e8dcc3}
-#lobby #tiers li[aria-current]{border-color:#e7b65c;background:linear-gradient(#2f5c99bb,#122449d4);color:#fff3c4}
-#lobby #tiers li[aria-current] b{color:var(--gilt)}
 #menu .council h1{margin-bottom:var(--space)}
 /* The ranked AI ladder on the vs AI tab. */
-#ai-ladder{margin-top:12px;padding-top:10px;border-top:1px solid #97734260;text-align:center}
-#ai-ladder:has(#ranked-ai[hidden]){display:none}
+#ai-ladder{margin-top:14px;text-align:center}
+#ai-mode:has(#ranked-ai[hidden]) #ai-ladder{display:none}
 #ladder-title{margin:0 0 7px;font:800 clamp(13px,1vw,15px) var(--serif);color:var(--gilt);letter-spacing:.05em}
-#menu-tiers{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;list-style:none;margin:0;padding:0;counter-reset:tier}
-#menu-tiers li{position:relative;display:flex;flex-direction:column;align-items:center;padding:5px 2px;border:1px solid #6d5b43;background:#0c0b10cc;color:#cdbfa6;font:600 11.5px Inter,sans-serif;font-variant-numeric:tabular-nums}
-#menu-tiers li b{font:800 clamp(12px,.95vw,14px) var(--serif);color:#e8dcc3}
-#menu-tiers li small{position:absolute;top:-8px;padding:0 5px;background:#e7b65c;color:#1a1008;font:800 9px Inter,sans-serif;letter-spacing:.04em;text-transform:uppercase;text-shadow:none;border-radius:2px}
-#menu-tiers li[aria-current]{border-color:#e7b65c;background:linear-gradient(#2f5c99bb,#122449d4);color:#fff3c4;box-shadow:0 0 8px #4f8fff44}
-#menu-tiers li[aria-current] b{color:var(--gilt)}
 #ladder-note{margin:6px 0 8px;font:500 12px/1.4 Inter,sans-serif;color:#d8ccb4;text-wrap:balance}
-#menu #ai-ladder #ranked-ai{margin-top:0}
 #ladder-title{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-#ai-ladder{margin-top:10px;padding-top:12px}
-#menu[data-opponents=ai]:has(#ai-ladder #ranked-ai:not([hidden])) #tip .starting-facts{display:none}
-@media(min-width:851px) and (max-height:960px){#ladder-note{display:none}#menu-tiers{margin-bottom:9px}}
+#menu[data-opponents=ai]:has(#ranked-ai:not([hidden])) #tip .starting-facts{display:none}
+#ladder-note{margin:8px 0 0}
+#menu #ai-start{margin-top:12px}
+#menu #ai-start:not(:has(:not([hidden]))){display:none}
+#menu #continue:not([hidden])~#ranked-ai{border-image:var(--lapis)}
+/* Practice setup stays one tap away but out of a new player's path. */
+#custom{margin-top:14px;text-align:left}
+#custom>summary{width:max-content;margin:0 auto;padding:4px 10px;list-style:none;cursor:pointer;font:700 clamp(12px,.95vw,14px) Inter,sans-serif;color:#d8ccb4;text-decoration:underline;text-decoration-color:#97734299;text-underline-offset:3px}
+#custom>summary::-webkit-details-marker{display:none}
+#custom>summary::after{content:"";display:inline-block;width:.45em;height:.45em;margin:0 0 .15em .5em;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg)}
+#custom[open]>summary::after{transform:rotate(-135deg);margin-bottom:-.1em}
+#custom>summary:hover{color:#fff3c4}
+#custom[open]{padding-top:4px;border-top:1px solid #97734260}
+#ai-mode:has(#ranked-ai[hidden]) #custom>summary{display:none}
+#ai-mode:has(#ranked-ai[hidden]) #custom[open]{border-top:0;padding-top:0;margin-top:0}
 /* Commander identity on the Online tab. */
 #commander{margin-top:12px;text-align:left}
 #commander label{display:block;margin:0 2px 6px;font:800 clamp(13px,1vw,15px) var(--serif);color:var(--gilt);letter-spacing:.03em}
@@ -284,3 +282,34 @@
 #commander-card .ratings span{display:flex;flex-direction:column;align-items:center;font:600 10.5px Inter,sans-serif;color:#cdbfa6;text-transform:uppercase;letter-spacing:.04em}
 #commander-card .ratings b{font:800 16px Inter,sans-serif;color:#ffdc8b;font-variant-numeric:tabular-nums;letter-spacing:0}
 #lobby .random-note{font-size:12px;color:#e3dbcc}
+
+/* The ranked AI ladder: beaten tiers wear a crown, the next tier glows,
+   and locked tiers stay dark until the one before falls. */
+.tier-ladder{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px;list-style:none;margin:0;padding:8px 0 0}
+#lobby .tier-ladder{margin:12px 0 6px}
+.tier-ladder li{display:flex}
+.tier-ladder button{
+  all:unset;box-sizing:border-box;position:relative;flex:1;display:flex;flex-direction:column;align-items:center;gap:1px;
+  padding:9px 2px 5px;border:1px solid #6d5b43;background:#0c0b10cc;color:#cdbfa6;cursor:pointer;
+  font:600 11px Inter,sans-serif;font-variant-numeric:tabular-nums;text-align:center;transition:border-color .15s,filter .15s
+}
+.tier-ladder button:focus-visible{outline:2px solid var(--gilt);outline-offset:2px}
+.tier-ladder button:not(:disabled):hover{border-color:#e7b65c;filter:brightness(1.15)}
+.tier-ladder b{font:800 clamp(11px,.9vw,13.5px) var(--serif);color:#e8dcc3;white-space:nowrap}
+.tier-ladder small{position:absolute;top:-8px;padding:0 5px;background:#e7b65c;color:#1a1008;font:800 9px Inter,sans-serif;letter-spacing:.04em;text-transform:uppercase;text-shadow:none;border-radius:2px}
+.tier-ladder svg{position:absolute;top:-8px;width:16px;height:16px;padding:2px;border-radius:50%;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linejoin:round;stroke-linecap:round}
+.tier-ladder [data-state=beaten] svg{background:#e7b65c;color:#1a1008;fill:#1a1008;stroke-width:1.5}
+.tier-ladder [data-state=beaten] button{border-color:#a8843f;background:linear-gradient(#3a2c12cc,#140f08e0)}
+.tier-ladder [data-state=open] button{border-color:#e7b65c;box-shadow:0 0 10px #e7b65c55;animation:tier-glow 2.4s ease-in-out infinite}
+@keyframes tier-glow{50%{box-shadow:0 0 16px #e7b65c99}}
+@media(prefers-reduced-motion:reduce){.tier-ladder [data-state=open] button{animation:none}}
+.tier-ladder [data-state=locked] button{cursor:not-allowed;color:#7d7466;background:#08070acc;border-style:dashed;border-color:#4a3f30}
+.tier-ladder [data-state=locked] b{color:#8b8170}
+.tier-ladder [data-state=locked] svg{background:#1b1712;color:#a89a80;border:1px solid #4a3f30}
+.tier-ladder button[aria-pressed=true]{background:linear-gradient(#2f5c99dd,#122449ee);color:#fff3c4;border-color:#ffde84}
+.tier-ladder button[aria-pressed=true] b{color:var(--gilt)}
+@media(max-width:600px){.tier-ladder{grid-template-columns:repeat(3,minmax(0,1fr));row-gap:12px}}
+#lobby .tier-ladder{gap:4px}#lobby .tier-ladder b{font-size:10.5px;letter-spacing:-.01em}#lobby .tier-ladder button{padding-inline:1px}
+.tier-ladder b{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+#tier-note{margin:4px 0 12px;font:500 12.5px/1.45 Inter,sans-serif;color:#d8ccb4;text-align:center}
+#menu .unlock,#result .unlock{display:block;width:max-content;margin:10px auto 0;padding:4px 14px;background:linear-gradient(#f4cf7a,#b8862f);color:#1a1008;font:800 13px var(--serif);letter-spacing:.06em;text-transform:uppercase;text-shadow:none;box-shadow:0 0 14px #e7b65c88}
