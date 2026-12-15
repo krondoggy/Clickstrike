@@ -1,7 +1,8 @@
 import { ARMIES, FACTION, TROOPS } from './armies.js';
 import { portrait } from './cards.js';
 import { request, liveMatch } from './online.js';
-import { AI_TIERS, tierFor } from './ai-tiers.js';
+import { AI_TIERS } from './ai-tiers.js';
+import { ladderHTML, ladderNote, chosenTier, bindLadder } from './tier-ladder.js';
 
 const $=id=>document.getElementById(id);
 const format=n=>n+'v'+n;
@@ -17,6 +18,8 @@ function remember(id){
 // A numeric format reads that ranked ladder. 'ai' reads the vs AI ladder.
 export const statsFor=(p,board)=>board==='ai'?p.ai:p.stats[board];
 const minutes=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
+// The strongest AI tier a commander has beaten, for the vs AI boards.
+export const conquest=p=>p.ai.top>=0?'Beat '+AI_TIERS[Math.min(p.ai.top,AI_TIERS.length-1)].name:'No wins yet';
 export function record(stats){
   return standing(stats)+(stats.best!=null?' · best '+minutes(stats.best):'');
 }
@@ -25,7 +28,7 @@ function player(p,board){
   // Commander names are restricted to letters, digits and underscores
   // server-side. Escape in case the storage format changes.
   const name=p.name.replace(/[^a-zA-Z0-9_]/g,'');
-  return icon(p.avatar)+'<div class="handle"><b>'+name+'</b><small>'+record(stats)+'</small></div>'+
+  return icon(p.avatar)+'<div class="handle"><b>'+name+'</b><small>'+(board==='ai'?conquest(p)+' · ':'')+record(stats)+'</small></div>'+
     '<strong>'+stats.rating+' <small>Elo</small></strong>';
 }
 function render(id,html){
@@ -80,14 +83,10 @@ export function initOnline({show,briefing,options,start,fault}){
     render('standings',list.map((p,i)=>'<div class="commander"><span>#'+(i+1)+'</span>'+player(p,shown)+'</div>').join('')||
       '<p>No '+(shown==='ai'?'ranked vs AI':format(shown))+' battles yet.</p>');
     $('ladder-rule').textContent=shown==='ai'?
-      'Everyone starts at 1,000. You face the AI tier nearest your rating, and each tier counts as a rival of its own rating.':
+      'Ranked by the strongest AI beaten, then vs AI rating. Each tier counts as a rival of its own rating.':
       'Each format starts at 1,000 Elo. Finish a ranked battle to join its leaderboard.';
     if(me&&JSON.stringify(me)!==JSON.stringify(commander))showCommander(me);
-    if(panel==='solo'&&me){
-      const next=tierFor(me.ai.rating);
-      render('tiers',AI_TIERS.map((t,i)=>'<li'+(i===next?' aria-current="true"':'')+'><b>'+t.name+'</b><span>'+t.rating+'</span></li>').join(''));
-      $('solo-start').textContent='Battle the '+AI_TIERS[next].name+' AI';
-    }
+    if(panel==='solo'&&me)showTiers(me);
     if(panel!=='rivals')return;
     $('team-rule').textContent=size===1?'Two human captains':'Each captain has '+(size-1)+' AI '+(size===2?'ally':'allies');
     const sent=challenges.some(c=>c.from===me.name);
@@ -149,6 +148,14 @@ export function initOnline({show,briefing,options,start,fault}){
     }
   }
 
+  function showTiers(me){
+    const chosen=chosenTier(me.ai.top);
+    render('tiers',ladderHTML(me.ai.top,chosen));
+    $('tier-note').textContent=ladderNote(me.ai.top,chosen);
+    $('solo-start').textContent='Battle the '+AI_TIERS[chosen].name+' AI';
+  }
+  bindLadder($('tiers'),()=>{if(commander)showTiers(commander);});
+
   function openLobby(message='',start='rivals'){
     const settings=options();
     size=board=settings.size;
@@ -161,7 +168,7 @@ export function initOnline({show,briefing,options,start,fault}){
     show(lobby);
     update().then(()=>{if(message&&lobby.open&&data)status.textContent=message;});
   }
-  $('solo-start').onclick=()=>void update('solo');
+  $('solo-start').onclick=()=>void update('solo',{tier:chosenTier(commander?.ai.top??-1)});
   $('retry').onclick=()=>update();
   lobby.querySelector('.close').onclick=()=>lobby.close();
   lobby.onclose=()=>{if(!lobby.open){clearTimeout(timer);sequence++;}};
@@ -254,7 +261,7 @@ export function initOnline({show,briefing,options,start,fault}){
       me.name.replace(/[^a-zA-Z0-9_]/g,'')+'</b></div>'+
       '<div class="ratings"><span><b>'+(best?best.rating:1000)+'</b>Ranked</span><span><b>'+me.ai.rating+'</b>vs AI</span></div>');
     $('online-note').textContent='Ranked battles draw a random faction for each side. Climb the ladder in 1v1, 2v2 or 3v3.';
-    document.dispatchEvent(new CustomEvent('ai-rating',{detail:me.ai.rating}));
+    document.dispatchEvent(new CustomEvent('ai-progress',{detail:{top:me.ai.top??-1,rating:me.ai.rating}}));
   }
   function needCommander(panel){
     pending=panel;

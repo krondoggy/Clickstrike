@@ -160,27 +160,32 @@
           </div>
         </div>
         <div id="ai-mode" role="tabpanel" aria-labelledby="mode-ai" hidden>
-        <div class="council-row" id="allies">
-          <h3>Allies</h3>
-          <label>Rowan<select id="ally1" aria-label="Rowan's faction"></select></label>
-          <label>Vale<select id="ally2" aria-label="Vale's faction"></select></label>
-        </div>
-        <div class="council-row" role="group" aria-label="AI difficulty">
-          <h3>Enemy</h3>
-          <button data-level="easy">Easy</button>
-          <button data-level="normal" aria-pressed="true">Normal</button>
-          <button data-level="hard">Hard</button>
-        </div>
-        <div class="commission">
-          <button id="continue" class="gold" hidden>Continue</button>
-          <button class="gold" id="new"><span data-icon="battle" aria-hidden="true"></span>New 3v3 battle</button>
-        </div>
-        <section id="ai-ladder" aria-labelledby="ladder-title">
-          <h3 id="ladder-title">Ranked AI ladder</h3>
-          <ol id="menu-tiers"></ol>
-          <p id="ladder-note"></p>
-          <button id="ranked-ai" aria-haspopup="dialog" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12v5a6 6 0 0 1-12 0zM6 6H2q0 7 5.5 7M18 6h4q0 7-5.5 7M12 15v5M7 21h10"/></svg><span id="ranked-ai-label">Ranked vs AI</span></button>
-        </section>
+          <section id="ai-ladder" aria-labelledby="ladder-title">
+            <h3 id="ladder-title">Ranked AI ladder</h3>
+            <ol id="menu-tiers" class="tier-ladder" aria-label="AI tiers"></ol>
+            <p id="ladder-note"></p>
+          </section>
+          <div class="commission" id="ai-start">
+            <button id="continue" class="gold" hidden>Continue</button>
+            <button id="ranked-ai" class="gold" aria-haspopup="dialog" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12v5a6 6 0 0 1-12 0zM6 6H2q0 7 5.5 7M18 6h4q0 7-5.5 7M12 15v5M7 21h10"/></svg><span id="ranked-ai-label">Ranked vs AI</span></button>
+          </div>
+          <details id="custom" open>
+            <summary>Custom battle</summary>
+            <div class="council-row" id="allies">
+              <h3>Allies</h3>
+              <label>Rowan<select id="ally1" aria-label="Rowan's faction"></select></label>
+              <label>Vale<select id="ally2" aria-label="Vale's faction"></select></label>
+            </div>
+            <div class="council-row" role="group" aria-label="AI difficulty">
+              <h3>Enemy</h3>
+              <button data-level="easy">Easy</button>
+              <button data-level="normal" aria-pressed="true">Normal</button>
+              <button data-level="hard">Hard</button>
+            </div>
+            <div class="commission">
+              <button class="gold" id="new"><span data-icon="battle" aria-hidden="true"></span>New 3v3 battle</button>
+            </div>
+          </details>
         </div>
         <p id="tip" role="status"></p>
       </div>
@@ -253,8 +258,9 @@
           <div id="presence"></div>
         </section>
         <section id="solo" hidden>
-          <p>Fight the AI in a ranked 1v1. It gets tougher as your rating climbs, and stronger tiers pay more for a win. Both factions are drawn at random. Your fastest win is kept. Leaving a battle counts as a loss.</p>
-          <ol id="tiers" aria-label="AI tiers"></ol>
+          <p>Fight the AI in a ranked 1v1. Everyone starts at the Squire, and beating a tier unlocks the next. Stronger tiers pay more rating for a win. Both factions are drawn at random. Leaving a battle counts as a loss.</p>
+          <ol id="tiers" class="tier-ladder" aria-label="AI tiers"></ol>
+          <p id="tier-note"></p>
           <button class="gold" id="solo-start">Battle the AI</button>
         </section>
         <section id="ladder" hidden>
