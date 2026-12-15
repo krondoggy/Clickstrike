@@ -605,15 +605,12 @@ function attach({state:s,spawn,teamLimit}) {
       healGroup(u,nearby(u,u.team,HARVEST.radius),HARVEST.heal);
     }
   }
-  function onImpact(attack,target){
-    if(attack.unitId==='graveengine')target.curseTime=Math.max(target.curseTime,3);
-  }
   function cast(u,target,tools){
     const lesson=castSpecial(s,u,target,tools);
     if(lesson!==undefined)ledger.cast(u,lesson);
   }
   const hits=(packets,nearby)=>modifyHits(packets,nearby,id=>fighterRecord(s,id),UNIT_MAP);
-  return {command,tick,planMarch,cast,onSummon,onDeath,onImpact,record:ledger.record,modifyHits:hits,structureDamage:1,towerPower:()=>.85,fortressVictoryOnly:true,
+  return {command,tick,planMarch,cast,onSummon,onDeath,record:ledger.record,modifyHits:hits,structureDamage:1,towerPower:()=>.85,fortressVictoryOnly:true,
     capturePressure:()=>bridgeState(s).pressure,enemyControlMessage:'The enemy secured the bridge.',
     controlMessage:'Bridge secured · +4 gold per commander every 10s.'};
 }

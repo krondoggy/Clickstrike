@@ -269,9 +269,16 @@ function makeEngine(state, rules) {
       t.summary[team].leadingThreat = top ? { unitId: top[0] === '_other' ? null : top[0], damage: top[1] } : null;
     }
   };
+  const healingAmount = (u, amount) => {
+    // Use the original poison sources, not just the strongest tick. A cleanse
+    // ends Fell Sting's healing penalty immediately, even on the same tick.
+    if (state.muster?.leaders && ABILITY_RULES.sting.active(u, state.time))
+      amount *= 1 - ABILITY_RULES.sting.healingReduction;
+    return amount * (UNIT_MAP[u.unitId].faction === 'alliance' ? 1.15 : 1);
+  };
   const heal = (u, amount, source = u) => {
     if (u.hp <= 0) return 0;
-    const restored = Math.min(u.maxHp - u.hp, amount * (UNIT_MAP[u.unitId].faction === 'alliance' ? 1.15 : 1));
+    const restored = Math.min(u.maxHp - u.hp, healingAmount(u, amount));
     u.hp += restored;
     trace('healing', source, u, restored);
     return restored;
@@ -323,6 +330,8 @@ function makeEngine(state, rules) {
       damage *= 1 + Math.max(0, state.time - 475) / 100;
     }
     if (source && !source.kind && source.range > 3 && def?.abilityId === 'shieldwall') damage *= 1 - ABILITY_RULES.shieldwall.rangedReduction;
+    const guard = def && ABILITY_RULES[def.abilityId]?.guard;
+    if (guard) damage *= guard(target, source, attackType);
     return damage;
   };
   const hurt = (target, amount, sourceTeam, attackType = 'normal', source = null, alreadyMitigated = false) => {
@@ -368,14 +377,33 @@ function makeEngine(state, rules) {
       effect('heal', source, entry.target, .7, null, { semanticKind: 'heal', amount: entry.amount });
     }
   };
-  // Optional rulesets share ordinary mitigation, control recovery and healing.
-  const spellTools = { nearby, abilityHits, heal, applyStatus };
+  // A ward replaces a weaker shield, never stacks or shortens an equal one.
+  const ward = (source, target, amount, seconds) => {
+    if (target.kind || target.hp <= 0 || target.shield > amount) return false;
+    const until = state.time + seconds;
+    if (target.shield === amount && target.escortUntil >= until) return false;
+    target.shield = amount;
+    target.escortUntil = until;
+    target.shieldSource = { id: source.id, team: source.team };
+    effect('magic', source, target, .5, undefined, { semanticKind: 'shield', amount });
+    return true;
+  };
+  const cleanse = (target, field) => {
+    target[field].length = 0;
+    refreshStatuses(target);
+  };
+  // Base traits use the same mitigation, control recovery and healing as
+  // specials. Share the helpers across units instead of building them per hit.
+  const spellTools = { nearby, abilityHits, heal, applyStatus, healGroup, healingAmount, ward, cleanse,
+    effect, applyControl, distance, enemy: other, def: u => UNIT_MAP[u.unitId] };
   const useAbility = (u, target, dt) => {
     mode?.cast?.(u, target, spellTools);
     const def = UNIT_MAP[u.unitId], rule = ABILITY_RULES[def.abilityId] || {};
     if (def.abilityId === 'plague') for (const v of nearby(u, other(u.team), rule.radius, rule.canHitAir)) abilityHits.push({ target: v, damage: rule.damage * dt, source: u, type: 'magic' });
     if (u.abilityCooldown > EPSILON) return;
-    if (def.abilityId === 'renewal') {
+    if (rule.activate) {
+      if (rule.activate(u, target, spellTools)) u.abilityCooldown = rule.cooldown;
+    } else if (def.abilityId === 'renewal') {
       const wounded = nearby(u, u.team, rule.radius).filter(v => v.hp < v.maxHp - 30).sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp || a.id.localeCompare(b.id))[0];
       if (wounded) { heal(wounded, rule.heal, u); effect('heal', u, wounded, .8, undefined, { semanticKind: 'heal', radius: rule.radius }); u.abilityCooldown = rule.cooldown; }
     } else if (def.abilityId === 'bloodlust' && target && distance(u, target) <= 18) {
@@ -403,6 +431,7 @@ function makeEngine(state, rules) {
   const tickTime = time => Math.ceil((time - EPSILON) / STEP) * STEP;
   const attack = (u, target, startedAt = state.time) => {
     const def = u.kind ? null : UNIT_MAP[u.unitId];
+    const chargeDistance = def && ABILITY_RULES[def.abilityId]?.minDistance;
     const attackPeriod = u.kind ? (u.kind === 'castle' ? 1 : 1.2) : period(u);
     const kind = u.kind ? 'bolt' : u.range <= 3 ? 'melee' : def.role === 'siege' ? 'siege' : def.attackType === 'magic' ? 'bolt' : 'arrow';
     const windup = Math.min(attackPeriod * .35, kind === 'siege' ? .6 : kind === 'melee' ? .24 : .28);
@@ -413,7 +442,7 @@ function makeEngine(state, rules) {
       x: u.x, z: u.z, tx: target.x, tz: target.z, range: u.range || (u.kind === 'castle' ? 15 : 13), sourceKind: u.kind || null,
       damage: u.kind ? (u.kind === 'castle' ? 74 : 58 * (mode?.towerPower(u) ?? 1)) : u.damage * (u.curseTime > 0 ? 1 - ABILITY_RULES.curse.damageReduction : 1),
       attackType: def?.attackType || 'magic', attackNumber: (u.attacks || 0) + 1,
-      charge: !u.kind && def.abilityId === 'charge' && !u.chargeUsed && u.chargeDistance >= ABILITY_RULES.charge.minDistance,
+      charge: !!chargeDistance && !u.chargeUsed && u.chargeDistance >= chargeDistance,
     };
     u.nextAttackAt = startedAt + attackPeriod;
     u.cooldown = Math.max(0, u.nextAttackAt - state.time);
@@ -460,6 +489,9 @@ function makeEngine(state, rules) {
     const storm = attack.abilityId === 'bladestorm' && attack.attackNumber % rule.every === 0;
     if (storm) damage *= rule.damageMultiplier;
     const packets = [{ target, damage, source, type: attack.attackType, main: true, attack, braced }];
+    // Strike effects only extend the original hit. Secondary damage never
+    // triggers another strike or repeats a veteran's primary attack perks.
+    rule.strike?.(packets[0], packets, spellTools);
     const splash = ['splash', 'pitch', 'thunder', 'cleave', 'frost'].includes(attack.abilityId) || storm;
     if (splash) for (const v of nearby(target, other(attack.team), rule.radius, rule.canHitAir ?? def.canHitAir)) {
       if (v !== target) packets.push({ target: v, damage: damage * rule.damageRatio, source, type: attack.attackType, attack, splash: true });
@@ -487,7 +519,8 @@ function makeEngine(state, rules) {
       if (p.control && p.target.hp > 0) after.push(() => applyControl(p.target, p.control, p.duration, p.source));
       if (!p.attack) continue;
       const a = p.attack, rule = ABILITY_RULES[a.abilityId] || {};
-      if (!p.target.kind) mode?.onImpact?.(a, p.target);
+      if (state.muster?.leaders && rule.impact && (!p.target.kind || rule.affectsAlliesOnSiege))
+        after.push(() => rule.impact(p, dealt, spellTools));
       if (p.main && a.abilityId === 'ravenous' && !p.target.kind) after.push(() => heal(p.source, dealt * rule.healFraction, p.source));
       if (p.main && ['venom', 'sting', 'pitch'].includes(a.abilityId) && legalAir(p.target, rule.canHitAir)) after.push(() => applyStatus(p.target, 'poisons', rule.damage, rule.duration, p.source));
       if (p.main && a.abilityId === 'curse' && !p.target.kind) p.target.curseTime = Math.max(p.target.curseTime, rule.duration);
@@ -526,7 +559,7 @@ function makeEngine(state, rules) {
           source.attackFlash = 1;
           a.attackNumber = source.attacks;
           a.fury = source.hp < source.maxHp / 2;
-          if (a.abilityId === 'charge') source.chargeUsed = true;
+          if (ABILITY_RULES[a.abilityId]?.minDistance) source.chargeUsed = true;
         }
         a.x = source.x; a.z = source.z; a.tx = target.x; a.tz = target.z;
         if (a.kind === 'melee') { a.impactAt = time; melee.push(a); }
@@ -643,7 +676,10 @@ function makeEngine(state, rules) {
       }
       u.age += dt; u.attackFlash = Math.max(0, u.attackFlash - dt * 3.5); u.hitFlash = Math.max(0, u.hitFlash - dt * 4);
       for (const key of ['curseTime', 'hasteTime', 'rallyTime', 'abilityCooldown']) u[key] = Math.max(0, u[key] - dt);
-      if (u.rallyTime <= 0 && !(mode && u.escortUntil > state.time)) u.shield = 0;
+      // Frontier's rally is an independent buff. Keep the commander's
+      // timed Rally shield for modes that use that spell.
+      const rallyShield = !state.muster?.leaders && u.rallyTime > 0;
+      if (!rallyShield && !(mode && u.escortUntil > state.time + EPSILON)) u.shield = 0;
       if (u.lifespan !== null && u.age >= u.lifespan - EPSILON) { u.hp = 0; interrupt(u); sound('death', u); continue; }
       if (u.poisons.length) {
         const boundaries = [previousTime, ...u.poisons.map(p => p.expiresAt).filter(t => t > previousTime && t < state.time), state.time].sort((a, b) => a - b);
@@ -701,7 +737,8 @@ function makeEngine(state, rules) {
       if (u.rootTime <= EPSILON) {
         const moved = moveTactically(u, target, context, dt);
         u.stationaryTime = moved.distanceMoved > .01 ? 0 : u.stationaryTime + dt;
-        if (UNIT_MAP[u.unitId].abilityId === 'charge' && !u.chargeUsed && u.attacks === 0) u.chargeDistance += moved.distanceMoved || 0;
+        if (!u.chargeUsed && u.attacks === 0 && ABILITY_RULES[UNIT_MAP[u.unitId].abilityId]?.minDistance)
+          u.chargeDistance += moved.distanceMoved || 0;
       } else { u.stationaryTime += dt; u.action = 'idle'; u.heading = Math.atan2(target.x - u.x, target.z - u.z); }
     }
     // Every body reaches its new position before any unit checks weapon range.
@@ -960,6 +997,8 @@ export function restoreGame(json, rules = null) {
         if (!reference(a.sourceId) || !reference(a.targetId) || !['player', 'enemy'].includes(a.team) || !['melee', 'arrow', 'bolt', 'siege', 'meteor'].includes(a.kind) || !['normal', 'piercing', 'magic', 'siege'].includes(a.attackType)) reject();
         if (a.unitId !== null && !ownsUnit(a.unitId, a.team)) reject();
         if (![null, 'castle', 'tower', 'commander'].includes(a.sourceKind) || (!a.unitId && !a.sourceKind) || (a.abilityId !== null && !ABILITY_RULES[a.abilityId])) reject();
+        // Earlier Frontier saves added Death Knell's curse outside the splash rule.
+        if (s.muster?.leaders && a.unitId === 'graveengine' && a.abilityId === 'splash') a.abilityId = 'deathKnell';
         if (a.kind === 'meteor' && (a.sourceKind !== 'commander' || a.unitId !== null || a.targetId !== null || !number(a.radius, .1, 30))) reject();
         for (const key of ['startedAt', 'releaseAt', 'impactAt']) if (!absolute(a[key])) reject();
         if (a.startedAt > a.releaseAt + EPSILON || a.releaseAt > a.impactAt + EPSILON || !number(a.damage, 0, 100000) || !number(a.range, 0, 100) || !integer(a.attackNumber, 1, 1000000) || typeof a.charge !== 'boolean') reject();

@@ -56,7 +56,7 @@ const proximity = {undead:['harvest',HARVEST.radius],grove:['bloom',BLOOM.radius
 // The same calculation drives the cards, including late-game hero growth.
 // A counter is a unit ID. Its name, type and icon all come from that same card.
 const unit = (id,name,cost,hp,damage,armor,attackSpeed,range,ability,text,counter) =>
-  ({...UNIT_MAP[id],name,cost,hp,damage,armor,attackSpeed,range,ability,text,counter});
+  ({...UNIT_MAP[id],name,cost,hp,damage,armor,attackSpeed,range,ability,text,abilityDescription:text,counter});
 const profiles = [
   ...RECRUITS,
   unit('footman','Sun Guard',95,430,21,6,1.2,1.65,'Gilded guard','Takes 22% less damage from ranged attacks.','banshee'),
@@ -64,7 +64,7 @@ const profiles = [
   unit('spearman','Pikeguard',90,310,26,3,1.25,2.7,'Hold the line','Hits cavalry 55% harder. Blocks head-on charge bonuses after standing still for 0.5s.','headhunter'),
   unit('knight','Dawnrider',205,610,51,6,1.2,2,'Sun charge','After running 4 meters, strikes for 190% damage and stuns for 1s.','skeleton'),
   unit('priest','Solace',150,245,15,1,1.5,9,'Daybreak','Restores 65 HP to a wounded ally every 4s.','raider'),
-  unit('mage','Tempest',190,240,53,0,1.65,10,'Arc flash','Every third hit arcs to two more targets. Strong against heavy armor.','raider'),
+  unit('mage','Tempest',190,240,53,0,1.65,10,'Arc flash','Hits heavy armor 70% harder. Every third hit arcs to two more foes for 55% damage.','raider'),
   unit('ballista','Sunlance',235,405,112,2,3.6,16,'Sunburst','Long-range bolts splash 55% damage onto nearby ground troops.','wyvern'),
   unit('gryphon','Skycrest',290,495,66,3,1.7,8,'Thunderhead','Lightning splashes for 40% damage against air and ground.','cryptfiend'),
   unit('paladin','Aldric',425,1100,55,8,1.35,2,'Golden oath','Grants nearby allies 2 armor and heals the group for 55 every 7s.','banshee'),
@@ -76,7 +76,7 @@ const profiles = [
   unit('ironmaw','Ironjaw',175,535,54,4,1.45,2,'Wide swing','Hits nearby ground troops for 45% of the main hit.','gryphon'),
   unit('demolisher','Cinderpot',215,365,89,1,3,15,'Fire pitch','Splashes 45% on the ground and burns the target for 6 per second for 5s.','knight'),
   unit('tauren','Quakehorn',260,940,70,6,1.9,2.2,'Stampede','Every 6s, stuns nearby ground troops for 1s and deals 55 damage.','archer'),
-  unit('wyvern','Venomwing',265,430,65,2,1.45,8,'Fell sting','Inflicts 9 venom damage per second for 6s.','cryptfiend'),
+  unit('wyvern','Venomwing',265,430,65,2,1.45,8,'Fell sting','Poisons for 9 damage per second for 6s and reduces healing received by 35%.','cryptfiend'),
   unit('blademaster','Korr',415,835,72,5,1.1,2.2,'Fire dance','Every third hit deals 180% damage and cleaves nearby ground troops.','raider'),
 
   unit('ghoul','Gnawer',80,300,26,1,.95,1.6,'Ravenous','Heals for 24% of damage dealt to troops in melee.','footman'),

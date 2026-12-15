@@ -1,4 +1,5 @@
 import { EXPANSION } from './recruits.js';
+import { traitRules } from './traits.js';
 export const WAVE_INTERVAL = 25;
 // Warcraft III Direct Strike's economy: discrete shared paydays, modest mine income.
 export const INCOME_INTERVAL = 20;
@@ -9,6 +10,7 @@ export const MINE_COOLDOWN = 90;
 
 // Shared simulation and inspection values. Units retain their own attack interval.
 export const ABILITY_RULES = Object.freeze(Object.fromEntries(Object.entries({
+  ...traitRules,
   controlRecovery: { duration: 2 },
   shieldwall: { rangedReduction: 0.22 },
   skyhunter: { airDamageMultiplier: 1.35 },
@@ -17,6 +19,8 @@ export const ABILITY_RULES = Object.freeze(Object.fromEntries(Object.entries({
   renewal: { cooldown: 4, radius: 11, heal: 65 },
   chain: { every: 3, radius: 5, targets: 2, damageRatio: 0.55, heavyDamageMultiplier: 1.7, canHitAir: true },
   splash: { radius: 3.5, damageRatio: 0.55, canHitAir: false },
+  deathKnell: { radius: 3.5, damageRatio: 0.55, canHitAir: false, area: true,
+    impact({target}) { target.curseTime = Math.max(target.curseTime, 3); } },
   thunder: { radius: 3, damageRatio: 0.4, canHitAir: true },
   beacon: { cooldown: 7, radius: 6, auraRadius: 7, armor: 2, heal: 55 },
   fury: { threshold: 0.5, damageMultiplier: 1.35 },
@@ -26,7 +30,8 @@ export const ABILITY_RULES = Object.freeze(Object.fromEntries(Object.entries({
   cleave: { radius: 3, damageRatio: 0.45, canHitAir: false },
   pitch: { radius: 3, damageRatio: 0.45, damage: 6, duration: 5, canHitAir: false },
   stomp: { cooldown: 6, radius: 4, damage: 55, duration: 1, canHitAir: false },
-  sting: { damage: 9, duration: 6, canHitAir: true },
+  sting: { damage: 9, duration: 6, canHitAir: true, healingReduction: .35,
+    active(u,time) { return u.poisons.some(p => p.unitId === 'wyvern' && p.expiresAt > time + 1e-8); } },
   bladestorm: { every: 3, radius: 3, damageMultiplier: 1.8, damageRatio: 0.45, canHitAir: false },
   ravenous: { healFraction: 0.24 },
   unbroken: { reviveFraction: 0.35, reviveStun: 0.6, cancelsCharge: true, braceHold: 0.5, braceFacingDot: 0.5, interceptRadius: 4 },
@@ -74,7 +79,7 @@ export const UNITS = [
   unit('necromancer', 'undead', 'Graveweaver', 'support', 2, 210, 3, 245, 23, 0, 9, 2, 1.55, 'necromancer', 9, { attackType: 'magic', armorType: 'light', ability: 'Raise the Fallen', abilityId: 'raise', abilityDescription: 'Every 12 seconds in battle, summons 2 fragile skeletons for 22 seconds. At most 4 per caster.', description: 'A dark ritualist who swells the ranks with expendable servants.', strongVs: ['Single-target armies', 'Attrition'], weakVs: ['Area damage', 'Cavalry'] }),
   unit('banshee', 'undead', 'Veil Siren', 'magic', 2, 205, 3, 280, 41, 1, 10, 2.15, 1.5, 'banshee', 10, { attackType: 'magic', armorType: 'light', ability: 'Withering Curse', abilityId: 'curse', abilityDescription: 'Attacks reduce the target’s damage by 22% for 6 seconds.', description: 'A sorrowful spirit whose curse cripples powerful enemy champions.', strongVs: ['Heroes', 'Heavy armor'], weakVs: ['Mass infantry', 'Light skirmishers'] }),
   unit('abomination', 'undead', 'Plague Colossus', 'frontline', 2, 275, 4, 835, 47, 4, 2.1, 1.8, 1.8, 'abomination', 10, { armorType: 'heavy', ability: 'Carrion Cloud', abilityId: 'plague', abilityDescription: 'Deals 8 magic damage per second to ground enemies within 3.5 meters.', description: 'A shambling wall of stitched flesh, surrounded by choking decay.', strongVs: ['Mass infantry', 'Long melees'], weakVs: ['Flying units', 'Focused magic'] }),
-  unit('graveengine', 'undead', 'Sepulcher Engine', 'siege', 3, 335, 5, 470, 94, 2, 14.5, 1.45, 3.3, 'graveengine', 11, { attackType: 'siege', armorType: 'fortified', canHitAir: false, ability: 'Soulburst', abilityId: 'splash', abilityDescription: 'Shots deal 55% splash damage within 3.5 meters. Siege damage devastates structures.', description: 'A bone-bound engine that hurls restless souls at castle walls.', strongVs: ['Structures', 'Mass infantry'], weakVs: ['Flying units', 'Cavalry'] }),
+  unit('graveengine', 'undead', 'Sepulcher Engine', 'siege', 3, 335, 5, 470, 94, 2, 14.5, 1.45, 3.3, 'graveengine', 11, { attackType: 'siege', armorType: 'fortified', canHitAir: false, ability: 'Soulburst', abilityId: 'deathKnell', abilityDescription: 'Shots deal 55% splash damage within 3.5 meters. Siege damage devastates structures.', description: 'A bone-bound engine that hurls restless souls at castle walls.', strongVs: ['Structures', 'Mass infantry'], weakVs: ['Flying units', 'Cavalry'] }),
   unit('frostwyrm', 'undead', 'Frostbound Wyrm', 'flying', 3, 410, 6, 650, 73, 3, 8.5, 2.45, 1.9, 'frostwyrm', 11, { attackType: 'magic', armorType: 'light', ability: 'Winter’s Breath', abilityId: 'frost', abilityDescription: 'Attacks splash for 40% damage within 3 meters and slow victims by 35% for 3 seconds.', description: 'An ancient skeletal dragon trailing a storm of killing frost.', strongVs: ['Heavy armor', 'Ground armies'], weakVs: ['Archers', 'Webs and nets'] }),
   unit('deathknight', 'undead', 'Morvath, the Hollow King', 'hero', 2, 470, 6, 1025, 61, 7, 2.2, 2.7, 1.4, 'deathknight', 8, { hero: true, armorType: 'heavy', ability: 'Death’s Embrace', abilityId: 'embrace', abilityDescription: 'Every 6 seconds, heals nearby allies for 40 and strikes nearby enemies for 35 magic damage. Gains strength every 5 waves.', description: 'An immortal king leading his cursed host toward one final conquest.', strongVs: ['Attrition', 'Grouped melee'], weakVs: ['Ranged focus fire', 'Magic damage'] }),
 ];
@@ -152,14 +157,14 @@ export function threatMatches(target, threat) {
     case 'swarm': return !u.kind && (u.supply <= 2 || u.abilityId === 'raise');
     case 'siege': return u.role === 'siege';
     case 'structures': return ['castle', 'tower'].includes(u.kind);
-    case 'sustain': return ['renewal', 'beacon', 'embrace', 'ravenous', 'raise'].includes(u.abilityId);
+    case 'sustain': return !!ABILITY_RULES[u.abilityId]?.sustain || ['renewal', 'beacon', 'embrace', 'ravenous', 'raise'].includes(u.abilityId);
     case 'support': return ['support', 'magic'].includes(u.role);
     case 'hero': return u.hero === true;
     case 'ranged': return u.role === 'ranged';
     case 'lightArmor': return u.armorType === 'light';
     case 'physical': return ['normal', 'piercing'].includes(u.attackType);
     case 'attrition': return !u.kind && ['frontline', 'support', 'hero'].includes(u.role);
-    case 'singleTarget': return !u.kind && !['splash', 'pitch', 'thunder', 'cleave', 'frost', 'chain', 'plague', 'stomp', 'bladestorm', 'embrace'].includes(u.abilityId);
+    case 'singleTarget': return !u.kind && !ABILITY_RULES[u.abilityId]?.area && !['splash', 'pitch', 'thunder', 'cleave', 'frost', 'chain', 'plague', 'stomp', 'bladestorm', 'embrace'].includes(u.abilityId);
     default: return false;
   }
 }

@@ -33,6 +33,8 @@ export function getUnitStats(state, unitId, { team = 'player', live = null } = {
     && ally.unitId === 'paladin' && Math.hypot(ally.x - live.x, ally.z - live.z) <= ABILITY_RULES.beacon.auraRadius);
   if (fury) statuses.push('Blood Fury');
   if (beacon) statuses.push('Beacon of Dawn');
+  if (state.muster?.leaders && live.hp > 0 && live.poisons?.length && ABILITY_RULES.sting.active(live, state.time))
+    statuses.push('Healing −' + Math.round(100 * ABILITY_RULES.sting.healingReduction) + '%');
 
   return {
     health: live.hp, maxHp: live.maxHp,

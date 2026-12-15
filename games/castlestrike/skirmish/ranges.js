@@ -7,6 +7,7 @@ export function ranges(id,reach){
   const circles=[{name:'Attack',radius:reach,color:'#ffda74'}];
   const add=(name,radius,color='#7df5c6')=>circles.push({name,radius,color});
   if(id==='paladin')add('Armor aura',rule.auraRadius);
+  else if(rule.rangeRing)add(d.ability,rule.rangeRing);
   else if(['beacon','renewal','bloodlust','plague'].includes(d.abilityId))add(d.ability,rule.radius);
   if(d.faction==='undead')add('Soul Harvest',HARVEST.radius,'#c7a5ff');
   if(d.faction==='grove')add('Wild Bloom',BLOOM.radius,'#a6ef72');
