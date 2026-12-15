@@ -232,6 +232,7 @@ async function check(width,height,touch){
   assert.equal(await page.textContent('#wave-number'),'2');
   assert.ok(await page.isEnabled('[data-tech=power]'));
   await shot('armory');
+  assert.ok(await page.isVisible('#forge-focus .role-badge'));
   await click('[data-tech=power]');
   assert.equal(await page.evaluate(()=>castleStrike.state.muster.leaders[0].forge.power),1);
   await click('#smithy .close');
@@ -321,10 +322,15 @@ async function check(width,height,touch){
   await click('#keep-panel .close');
   await click('#sites [data-work=village]');
   assert.ok(await page.isVisible('#housing'));
-  await page.evaluate(()=>{
+  const buildFour=()=>page.evaluate(()=>{
     for(let i=0;i<4;i++)document.getElementById('build-house').click();
   });
+  await buildFour();
   assert.equal(await page.textContent('#used-places'),'11 / 60');
+  assert.ok(await page.isEnabled('#build-house'));
+  await buildFour();
+  assert.equal(await page.textContent('#house-count'),'10 houses');
+  assert.equal(await page.textContent('#used-places'),'11 / 100');
   assert.ok(await page.isDisabled('#build-house'));
   await fits();
   await click('#keep-panel .close');
@@ -337,6 +343,8 @@ async function check(width,height,touch){
   });
   await click('#sites [data-work=academy]');
   await fits();
+  assert.equal(await page.locator('#skill-grid .role-badge').count(),10);
+  assert.ok(await page.isVisible('#skill-picture .role-badge'));
   await shot('academy');
   for(const [i,move] of LESSONS.footman.entries()){
     await click('[data-lesson="'+(i+1)+'"]');
@@ -362,6 +370,9 @@ async function check(width,height,touch){
     return [leader.skills.footman,leader.forge.health];
   }),[3,1]);
   assert.equal(await page.locator('#roster .role-badge').count(),10);
+  const infantryBadge=page.locator('[data-unit=footman] .role-badge');
+  assert.equal(await infantryBadge.getAttribute('data-role'),'frontline');
+  assert.ok(await infantryBadge.isVisible());
   if(touch){
     const card=page.locator('[data-unit=footman]');
     await card.scrollIntoViewIfNeeded();
@@ -371,10 +382,12 @@ async function check(width,height,touch){
     await page.waitForSelector('#field-hint');
     await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
     await session.detach();
-    assert.match(await page.innerText('#field-hint'),/Guardian/);
+    assert.match(await page.innerText('#field-hint'),/Infantry/);
   }else{
     await page.hover('[data-unit=footman]');
     assert.ok(await page.isVisible('#details'));
+    assert.match(await page.innerText('#details'),/Infantry/i);
+    assert.match(await page.innerText('#details .counter'),/Siren \(Magic\)/);
     await page.hover('#line-help');
     await page.waitForSelector('#field-hint');
   }

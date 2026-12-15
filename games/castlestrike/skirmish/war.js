@@ -226,7 +226,7 @@ $('guide-factions').innerHTML=Object.values(ARMIES).map(a=>'<p><b>'+a.name+'</b>
 const allyInputs=[$('ally1'),$('ally2')];
 for(const select of allyInputs)select.innerHTML='<option value="">Auto</option>'+FACTION.map(f=>'<option value="'+f+'">'+name(f)+'</option>').join('');
 const offlineNames=NAMES.slice();
-let size=3, soloSave;
+let size=3, soloSave, hall, modes;
 function chooseSize(n){
   size=n;
   $('sizes').hidden=!frontier;
@@ -235,7 +235,11 @@ function chooseSize(n){
   allyInputs.forEach((input,i)=>input.parentElement.hidden=i+1>=size);
   $('new').lastChild.textContent='New '+size+'v'+size+' battle';
 }
-all('[data-size]').forEach(b=>b.onclick=()=>{chooseSize(Number(b.dataset.size));audio.play('select');});
+all('[data-size]').forEach(b=>b.onclick=()=>{
+  chooseSize(Number(b.dataset.size));
+  if($('menu').dataset.opponents==='online')hall?.select('online',size);
+  audio.play('select');
+});
 chooseSize(size);
 const oaths={
   alliance:'They may have the east bank. They will have to earn the west.',
@@ -261,6 +265,7 @@ all('[data-faction]').forEach(b=>b.onclick=()=>{faction=b.dataset.faction; prefe
 all('[data-level]').forEach(b=>b.onclick=()=>{difficulty=b.dataset.level; preferences(); audio.play('select');});
 function menu() {
   clearHints();
+  const ranked=game?.online&&!game.friendly&&game.result?.phase==='finished'?game.result:null;
   if(game?.online){
     game=soloSave;
     soloSave=null;
@@ -277,6 +282,10 @@ function menu() {
     allyInputs.forEach((select,i)=>{select.value=game.state.muster.picks?.[i]||'';});
     preferences();
   } else $('continue').hidden = true;
+  if(ranked){
+    if(!ranked.solo)chooseSize(ranked.teamSize);
+    modes.choose(ranked.solo?'ai':'online');
+  }
   $('menu').hidden = false; $('arena').inert = true;
   audio.setActivity({paused:true});
 }
@@ -405,6 +414,7 @@ function fresh(seed = crypto.getRandomValues(new Uint32Array(1))[0],allies=allyI
 }
 const multiplayer={
   show,briefing,options:()=>({faction,size}),
+  rankedResult:result=>hall.result(result),
   start(match,username){
     soloSave=finished?null:game;
     const [,rowan,vale,,rook,ash]=offlineNames;
@@ -1003,7 +1013,7 @@ function conclude() {
   finished=true;save();
   const s=game.state, victory=s.status==='victory';
   $('outcome').textContent=victory?'Victory':'Defeat';
-  $('reason').textContent=(victory?'You broke the enemy castle':'Your castle fell')+' at '+clock(s.time)+'.';
+  $('reason').textContent=(victory?'You broke the enemy castle':'Your castle fell')+' at '+clock(s.time)+'. Custom battle · Unranked';
   if(game.online){
     const {reason,delta,rating,winner}=game.result;
     if(winner===null)$('outcome').textContent='Battle ended';
@@ -1114,10 +1124,10 @@ if(frontier&&!arenaPage&&arenaHost){
   initFriends({...multiplayer,identity:arenaLobby?.identity});
 }
 if(frontier){
-  initModes();
+  hall=initHall(arenaPage?'':arenaHost||null,arenaLobby?.identity);
+  modes=initModes(mode=>hall?.select(mode,size));
   initLadder();
   describeOnline();
-  initHall(arenaPage?'':arenaHost||null);
 }else{
   // The legacy ruleset is offline practice only.
   $('opponents').hidden=$('online-mode').hidden=true;

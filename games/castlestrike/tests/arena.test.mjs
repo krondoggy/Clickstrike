@@ -168,17 +168,33 @@ test('both captains must ready, then only valid, server-timestamped orders enter
   assert.deepEqual(partial.orders,[{seat:0,tick:2,cmd:guard}]);
   wait(35000);
   const replay = await b('sync',{id});
+  assert.ok(!('me' in replay) && !('hall' in replay));
   assert.deepEqual(replay.orders,[{seat:3,tick:0,cmd},...partial.orders]);
   assert.equal(replay.tick,352);
   assert.equal(replay.teamSize,3);
   const outcome = await b('resign',{id});
   assert.equal(outcome.winner,0);
   assert.equal(outcome.delta,-16);
+  assert.deepEqual(outcome.me.stats[3],{rating:984,wins:0,losses:1});
+  assert.deepEqual(outcome.hall.boards[3].map(p=>p.stats[3].rating),[1016,1000,984]);
   assert.equal((await b('resign',{id})).rating,984);
   assert.equal((await a('sync',{id})).rating,1016);
   assert.equal((await a('lobby')).match,null);
   wait(301000);
   await a('sync',{id},404);
+});
+
+test('a loss still delivers the personal rating when it drops a player out of the top ten', async t => {
+  const {a,client,fight,wait} = await setup(t);
+  wait(61000);
+  for(let i=0;i<9;i++)await client()('signup',{name:'Rival'+i,avatar:'storm'});
+  const id = await fight(2);
+  const result = await a('resign',{id});
+  assert.equal(result.hall.boards[2].length,10);
+  assert.ok(!result.hall.boards[2].some(p=>p.name==='Atlas'));
+  assert.deepEqual(result.me.stats[2],{rating:984,wins:0,losses:1});
+  assert.equal(result.me.stats[1].rating,1000);
+  assert.equal(result.me.ai.rating,1000);
 });
 
 test('unready battles and shared outages cancel while a lone disconnect forfeits', async t => {
@@ -220,6 +236,8 @@ test('a real castle fall matches the replay and commits exactly one ranked resul
   assert.equal(end.phase,'finished');
   assert.equal(end.winner,0);
   assert.equal(end.reason,'Castle destroyed.');
+  assert.deepEqual(end.me.stats[1],{rating:984,wins:0,losses:1});
+  assert.deepEqual(end.hall.boards[1][0].stats[1],{rating:1016,wins:1,losses:0});
   assert.equal(replica(end).state.status,'defeat');
   assert.equal(replica(await a('sync',{id})).state.status,'victory');
   const replay = teams({...end,frontier:true,humans:[0,3]});
@@ -304,6 +322,9 @@ test('ranked vs AI runs a server-side battle against the Squire with its own lad
   assert.equal(resigned.winner,3);
   // At 1,000 against the 850 Squire, a loss costs 32 x 0.70.
   assert.equal(resigned.delta,-23);
+  assert.equal(resigned.me.ai.rating,977);
+  assert.deepEqual(resigned.hall.ai.map(p=>p.ai.rating),[1000,977]);
+  assert.deepEqual(resigned.hall.battles,{ranked:0,ai:0});
   restart();
   const lobby = await a('lobby');
   assert.deepEqual(lobby.me.ai,{rating:977,wins:0,losses:1,best:null,top:-1});
@@ -342,7 +363,10 @@ test('the public summary counts visitors and battles without a session', async t
   const busy = await look();
   assert.deepEqual(busy.battles,{ranked:1, ai:0});
   assert.ok(busy.online >= 2);
-  await a('resign',{id});
+  const result = await a('resign',{id});
+  // A public poll just before the result must not leave a cached pre-match board.
+  assert.deepEqual(result.hall,await look());
+  assert.deepEqual(result.hall.boards[1].map(p=>p.stats[1].rating),[1016,984]);
   wait(46000);
   const later = await look();
   assert.equal(later.online, 0);

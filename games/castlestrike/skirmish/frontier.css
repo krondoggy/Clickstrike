@@ -15,6 +15,8 @@
 #arena #sites [data-houses="1"]:before{width:calc(var(--model)*.7)}
 #arena #sites [data-houses="2"]:before{width:calc(var(--model)*1.4);transform:translateX(-75%)}
 #arena #sites :is([data-houses="1"],[data-houses="2"],[data-houses="3"]):before{height:var(--model)}
+#arena #sites [data-houses="7"]:before{width:calc(var(--model)*2.7);transform:translateX(-63%)}
+#arena #sites :is([data-houses="8"],[data-houses="9"],[data-houses="10"]):before{width:calc(var(--model)*3.4)}
 .frontier #arena #harvest button:disabled{filter:none}
 #harvest button:disabled strong{visibility:hidden}
 #harvest .stock,.frontier .purchase span{display:flex;align-items:center;justify-content:center;gap:3px}

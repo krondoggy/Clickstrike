@@ -3,12 +3,41 @@ import assert from 'node:assert/strict';
 import { teams } from '../skirmish/lineup.js';
 import { CARDS, FACTION, TROOPS } from '../skirmish/armies.js';
 import { inspectUnit, marchWave } from '../skirmish/inspection.js';
+import { card, description, inspectionCard } from '../skirmish/cards.js';
+import { typeIcon } from '../src/unit-types.js';
 
 const act=(g,type,args={})=>{
   const r=g.command({type,...args});
   assert.ok(r.ok,r.message);
 };
 const board=(s,slot,commander=0)=>inspectUnit(s,{commander,slot});
+
+test('The roster, guide and inspection share eight types and point to real counter units',()=>{
+  const types=new Map();
+  for(const faction of FACTION){
+    const {state:s}=teams({faction});
+    for(const [i,d] of TROOPS[faction].entries()){
+      const counter=CARDS[d.counter],icon=typeIcon(d.role);
+      assert.ok(counter&&counter!==d,d.id);
+      assert.ok(d.role!=='flying'||counter.canHitAir,d.id);
+      assert.equal(types.get(d.job)??icon,icon);
+      types.set(d.job,icon);
+      const recruit=card(d,i,true),guide=description(d.id,1);
+      assert.ok(recruit.includes(icon)&&recruit.includes('. '+d.job+'. '));
+      assert.ok(guide.includes(icon+d.job));
+      assert.ok(guide.includes(typeIcon(counter.role)+counter.name+' ('+counter.job+')'));
+      assert.doesNotMatch(guide,/braced|undefined/i);
+      s.muster.leaders[0].slots[0]={id:d.id,rank:1};
+      const panel=inspectionCard(board(s,0));
+      assert.ok(panel.includes(icon+d.job));
+      assert.ok(panel.includes(typeIcon(counter.role)+counter.name));
+    }
+  }
+  assert.deepEqual([...types.keys()].sort(),['Cavalry','Flying','Hero','Infantry','Magic','Ranged','Siege','Support']);
+  assert.equal(new Set([...types.values()].map(icon=>icon.match(/ d="([^"]+)"/)[1])).size,8);
+  assert.equal(CARDS.reaper.counter,'spearman');
+  assert.equal(CARDS.raider.counter,'spearman');
+});
 
 test('Next-march stats match deployment for every unit, including hero growth and training',()=>{
   for(const faction of FACTION){

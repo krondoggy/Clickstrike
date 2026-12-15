@@ -101,7 +101,7 @@ export function liveMatch(initial,{fault,connection,done,send=request}){
     match.result=data;
     if(data.winner!==null)game.state.status=data.winner===seat?'victory':'defeat';
     connection(false);
-    done();
+    done(data);
   }
   async function pump(){
     if(running||match.result)return;

@@ -2,7 +2,7 @@ import { CARDS } from './armies.js';
 import { estate, CAPACITY } from './board.js';
 
 export const FRONTIER_KEY='castle-strike-frontier-v1';
-export const HOUSE_SIZE=10, MAX_HOUSES=6;
+export const HOUSE_SIZE=10, MAX_HOUSES=10;
 export const HOUSE_COST=Object.freeze({gold:100,lumber:50});
 export const PEASANT_COST=75, STARTING_CREW=0, MAX_CREW=HOUSE_SIZE*MAX_HOUSES;
 // Deployed troops, summons and promotions never consume a second slot.
@@ -157,7 +157,7 @@ export function manageCrew(l,cmd,preparing,pay){
     return {ok:true,message:'Peasant refunded'};
   }
   if(type==='dismissPeasant'){
-    if(!canDismissPeasant(l,preparing))return fail('Dismiss a peasant only when all six houses are full.');
+    if(!canDismissPeasant(l,preparing))return fail('Dismiss a peasant only when all '+MAX_HOUSES+' houses are full.');
     crew.pop();
     return {ok:true,message:'Peasant dismissed. One place freed.'};
   }

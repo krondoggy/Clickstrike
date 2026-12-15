@@ -337,6 +337,9 @@ export function createArena({
       faction, opponentFaction, seed, tick,
       phase, ready:m.ready[index], after, orders:m.orders.slice(after), winner, reason,
       delta:m.delta[index], unlocked:m.unlocked ?? null, rating:m.rating?.[index] ?? (m.solo ? p.ai.rating : p.stats[teamSize].rating),
+      // Deliver the committed rating and standings together, even for a
+      // commander outside the top ten. Keep regular simulation ticks small.
+      ...(phase === 'finished' && {me:publicProfile(p), hall:headlines(time)}),
     };
   }
 
@@ -401,6 +404,9 @@ export function createArena({
     if (/^[a-f0-9]{32}$/.test(visitor || '') && (visitors.has(visitor) || visitors.size < MAX_VISITORS)) {
       visitors.set(visitor, time);
     }
+    return headlines(time);
+  }
+  function headlines(time) {
     if (!boardCache || time - boardCache.time > 2000) boardCache = {time, ...standings(BOARD_SIZE)};
     let ranked = 0, solo = 0;
     for (const m of matches.values()) if (m.phase === 'playing') m.solo ? solo++ : ranked++;

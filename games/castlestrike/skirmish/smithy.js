@@ -2,6 +2,7 @@ import { SPECIALS, LESSONS, LESSON_DELAY, MAX_SKILL, costOf, skillText } from '.
 import { COSTS, TECH, forgeLevel } from './forge.js';
 import { CARDS, ARMIES, TROOPS, profile, pack } from './armies.js';
 import { portrait } from './cards.js';
+import { typeIcon } from '../src/unit-types.js';
 import { spendableGold } from './frontier.js';
 import { keepName } from './lineup.js';
 import { keepUpgrade } from './base.js';
@@ -81,7 +82,7 @@ export function initSmithy({show,order,match,selected,wave,preview}){
     if(grid.dataset.army!==leader.faction){
       grid.dataset.army=leader.faction;
       const pips='<small aria-hidden="true">'+numerals.map(()=>'<i></i>').join('')+'</small>';
-      grid.innerHTML=roster.map(d=>'<button data-student="'+d.id+'"><div>'+portrait(d.id)+'</div><span>'+d.name+pips+'</span></button>').join('');
+      grid.innerHTML=roster.map(d=>'<button data-student="'+d.id+'"><div>'+portrait(d.id)+typeIcon(d.role)+'</div><span>'+d.name+pips+'</span></button>').join('');
     }
     for(const b of grid.children){
       const id=b.dataset.student,n=counts.get(id)||0,level=tier(id);
@@ -89,12 +90,12 @@ export function initSmithy({show,order,match,selected,wave,preview}){
       b.classList.toggle('reserve',!n);
       b.querySelector('div').dataset.learned=numerals[level-1]||'';
       for(const [k,pip] of b.querySelectorAll('small i').entries())pip.classList.toggle('lit',k<level);
-      b.dataset.hint=CARDS[id].name+' · '+n+' in formation · '+level+' of '+MAX_SKILL+' learned';
+      b.dataset.hint=CARDS[id].name+' · '+CARDS[id].job+' · '+n+' in formation · '+level+' of '+MAX_SKILL+' learned';
       b.setAttribute('aria-label',b.dataset.hint);
     }
     const skill=SPECIALS[active],level=tier(active),owned=counts.has(active);
     $('skill-detail').style.setProperty('--spell',skill.color);
-    $('skill-picture').innerHTML=portrait(active);
+    $('skill-picture').innerHTML=portrait(active)+typeIcon(CARDS[active].role);
     $('skill-unit').textContent=CARDS[active].name+' · '+skill.seconds+'s base cooldown';
     $('skill-name').textContent=skill.name;
     $('skill-current').textContent=skillText(active,0);
@@ -152,7 +153,7 @@ export function initSmithy({show,order,match,selected,wave,preview}){
     const paired=!!unit&&pack(l.slots,j);
     const stats=forge=>veteranStats(profile(active,rank,shownWave,paired,forge),path);
     const current=stats(f),name=path?.name||CARDS[active].name;
-    $('forge-focus').innerHTML='<div>'+portrait(active)+'</div><div><b>'+name+'</b><small>'+
+    $('forge-focus').innerHTML='<div>'+portrait(active)+typeIcon(CARDS[active].role)+'</div><div><b>'+name+'</b><small>'+
       (unit?'Rank '+numerals[rank-1]+(paired?' · Pack hunt':''):'Preview')+'</small></div>';
     TECH.forEach((t,i)=>{
       const n=f[t.id],cost=COSTS[n],row=shop.children[i],button=row.querySelector('button');

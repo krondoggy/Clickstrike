@@ -4,6 +4,7 @@ import { FILES, ROW_SPACING, pointOf, position, isSlot } from './board.js';
 import { multiplier } from './forge.js';
 import { RECRUITS } from '../src/recruits.js';
 import { UNIT_MAP } from '../src/data.js';
+import { unitType } from '../src/unit-types.js';
 
 export const ARMIES = {
   alliance: {
@@ -16,7 +17,7 @@ export const ARMIES = {
     name:'Cinderclan', style:'Flank attacks', trait:'Pack hunt',
     effect:'Place two or more troops in the top or bottom row. Everyone in that row attacks 15% faster.',
     tip:'Pair troops in an outside row for faster attacks.',
-    counter:'Brace against riders and split up to avoid cleaves.',
+    counter:'Use infantry against cavalry and spread out to avoid cleaves.',
   },
   undead: {
     name:'Veilbound', style:'Undead swarms', trait:'Soul harvest',
@@ -53,50 +54,41 @@ const proximity = {undead:['harvest',HARVEST.radius],grove:['bloom',BLOOM.radius
 
 // HP, hit damage, armor, attack interval and reach are applied at deployment.
 // The same calculation drives the cards, including late-game hero growth.
-const unit = (id,name,job,cost,hp,damage,armor,attackSpeed,range,ability,text,counter) =>
-  ({...UNIT_MAP[id],name,job,cost,hp,damage,armor,attackSpeed,range,ability,text,counter});
+// A counter is a unit ID. Its name, type and icon all come from that same card.
+const unit = (id,name,cost,hp,damage,armor,attackSpeed,range,ability,text,counter) =>
+  ({...UNIT_MAP[id],name,cost,hp,damage,armor,attackSpeed,range,ability,text,counter});
 const profiles = [
   ...RECRUITS,
-  unit('footman','Sun Guard','Guardian',95,430,21,6,1.2,1.65,'Gilded guard','Takes 22% less damage from ranged attacks.','Magic'),
-  unit('archer','Skylark','Anti-air',115,205,34,1,1.2,11,'High aim','Deals 35% extra damage to flyers.','Riders'),
-  unit('spearman','Pikeguard','Pikeman',90,310,26,3,1.25,2.7,'Brace','Cancels charges while braced and hits cavalry 55% harder.','Archers'),
-  unit('knight','Dawnrider','Charger',205,610,51,6,1.2,2,'Sun charge','After running 4 meters, strikes for 190% damage and stuns for 1s.','Pikeguards'),
-  unit('priest','Solace','Healer',150,245,15,1,1.5,9,'Daybreak','Restores 65 HP to a wounded ally every 4s.','Dive attacks'),
-  unit('mage','Tempest','Chain mage',190,240,53,0,1.65,10,'Arc flash','Every third hit arcs to two more targets. Strong against heavy armor.','Flankers'),
-  unit('ballista','Sunlance','Siege',235,405,112,2,3.6,16,'Sunburst','Long-range bolts splash 55% damage onto nearby ground troops.','Flyers'),
-  unit('gryphon','Skycrest','Air strike',290,495,66,3,1.7,8,'Thunderhead','Lightning splashes for 40% damage against air and ground.','Webs'),
-  unit('paladin','Aldric','Hero',425,1100,55,8,1.35,2,'Golden oath','Grants nearby allies 2 armor and heals the group for 55 every 7s.','Curses'),
+  unit('footman','Sun Guard',95,430,21,6,1.2,1.65,'Gilded guard','Takes 22% less damage from ranged attacks.','banshee'),
+  unit('archer','Skylark',115,205,34,1,1.2,11,'High aim','Deals 35% extra damage to flyers.','raider'),
+  unit('spearman','Pikeguard',90,310,26,3,1.25,2.7,'Hold the line','Hits cavalry 55% harder. Blocks head-on charge bonuses after standing still for 0.5s.','headhunter'),
+  unit('knight','Dawnrider',205,610,51,6,1.2,2,'Sun charge','After running 4 meters, strikes for 190% damage and stuns for 1s.','skeleton'),
+  unit('priest','Solace',150,245,15,1,1.5,9,'Daybreak','Restores 65 HP to a wounded ally every 4s.','raider'),
+  unit('mage','Tempest',190,240,53,0,1.65,10,'Arc flash','Every third hit arcs to two more targets. Strong against heavy armor.','raider'),
+  unit('ballista','Sunlance',235,405,112,2,3.6,16,'Sunburst','Long-range bolts splash 55% damage onto nearby ground troops.','wyvern'),
+  unit('gryphon','Skycrest',290,495,66,3,1.7,8,'Thunderhead','Lightning splashes for 40% damage against air and ground.','cryptfiend'),
+  unit('paladin','Aldric',425,1100,55,8,1.35,2,'Golden oath','Grants nearby allies 2 armor and heals the group for 55 every 7s.','banshee'),
 
-  unit('grunt','Ashfang','Brawler',95,404,32,3,1.25,1.7,'Red fever','Below half health, deals 35% more damage.','Burst damage'),
-  unit('headhunter','Dartling','Poison',105,211,28,1,1.15,9,'Viper dart','Poisons for 5 damage per second for 5s. Hits refresh the venom.','Healing'),
-  unit('raider','Wolfrider','Trapper',145,380,37,2,1.15,2.4,'Snare','Pins a victim in place for 2s, up to once every 5s.','Braced infantry'),
-  unit('shaman','Firecaller','War chant',165,265,25,1,1.55,8.5,'War chant','Gives four allies 30% attack haste for 7s. Hits strip 3 armor from heavy units.','Cavalry'),
-  unit('ironmaw','Ironjaw','Cleaver',175,535,54,4,1.45,2,'Wide swing','Hits nearby ground troops for 45% of the main hit.','Flyers'),
-  unit('demolisher','Cinderpot','Siege',215,365,89,1,3,15,'Fire pitch','Splashes 45% on the ground and burns the target for 6 per second for 5s.','Fast melee'),
-  unit('tauren','Quakehorn','Stunner',260,940,70,6,1.9,2.2,'Stampede','Every 6s, stuns nearby ground troops for 1s and deals 55 damage.','Kiting'),
-  unit('wyvern','Venomwing','Air hunter',265,430,65,2,1.45,8,'Fell sting','Inflicts 9 venom damage per second for 6s.','Anti-air'),
-  unit('blademaster','Korr','Hero',415,835,72,5,1.1,2.2,'Fire dance','Every third hit deals 180% damage and cleaves nearby ground troops.','Roots and stuns'),
+  unit('grunt','Ashfang',95,404,32,3,1.25,1.7,'Red fever','Below half health, deals 35% more damage.','knight'),
+  unit('headhunter','Dartling',105,211,28,1,1.15,9,'Viper dart','Poisons for 5 damage per second for 5s. Hits refresh the venom.','priest'),
+  unit('raider','Wolfrider',145,380,37,2,1.15,2.4,'Snare','Pins a victim in place for 2s, up to once every 5s.','spearman'),
+  unit('shaman','Firecaller',165,265,25,1,1.55,8.5,'War chant','Gives four allies 30% attack haste for 7s. Hits strip 3 armor from heavy units.','knight'),
+  unit('ironmaw','Ironjaw',175,535,54,4,1.45,2,'Wide swing','Hits nearby ground troops for 45% of the main hit.','gryphon'),
+  unit('demolisher','Cinderpot',215,365,89,1,3,15,'Fire pitch','Splashes 45% on the ground and burns the target for 6 per second for 5s.','knight'),
+  unit('tauren','Quakehorn',260,940,70,6,1.9,2.2,'Stampede','Every 6s, stuns nearby ground troops for 1s and deals 55 damage.','archer'),
+  unit('wyvern','Venomwing',265,430,65,2,1.45,8,'Fell sting','Inflicts 9 venom damage per second for 6s.','cryptfiend'),
+  unit('blademaster','Korr',415,835,72,5,1.1,2.2,'Fire dance','Every third hit deals 180% damage and cleaves nearby ground troops.','raider'),
 
-  unit('ghoul','Gnawer','Leech',80,300,26,1,.95,1.6,'Ravenous','Heals for 24% of damage dealt to troops in melee.','Heavy armor'),
-  unit('skeleton','Boneguard','Reviver',105,320,22,4,1.35,1.8,'Reassemble','Returns once at 35% HP and can brace against charges. Summons stay dead.','Magic'),
-  unit('cryptfiend','Silkfang','Anti-air',125,295,35,2,1.4,10,'Graveweb','Hits air targets 30% harder and slows them by 60% for 3s.','Heavy troops'),
-  unit('necromancer','Soulbinder','Summoner',195,235,20,0,1.6,9,'Bone tide','Raises two skeletons every 12s in combat. Up to four last for 22s each.','Area damage'),
-  unit('banshee','Siren','Hexer',175,255,39,1,1.45,10.5,'Lament','Reduces a victim’s damage by 22% for 6s. Target heavy hitters.','Swarms'),
-  unit('abomination','Blightgut','Plague',235,825,44,4,1.85,2.1,'Miasma','Ground enemies within 3.5 meters take 8 magic damage each second.','Flyers'),
-  unit('graveengine','Soulbell','Siege',225,455,88,2,3.3,15.5,'Death knell','Splashes 55% damage and curses ground troops hit for 3s, cutting damage by 22%.','Flyers'),
-  unit('frostwyrm','Rimewing','Air control',310,585,68,3,1.9,8.5,'Deep freeze','Breath splashes 40% damage and slows enemies 35% for 3s.','Anti-air'),
-  unit('deathknight','Morvath','Hero',430,990,60,7,1.4,2.2,'Soul drain','Every 6s in combat, heals nearby allies for 40 and hits ground enemies for 35.','Focused magic'),
-];
-// One concrete counter per unit. The guide can jump straight to its card.
-export const COUNTERS = {
-  ...Object.fromEntries(RECRUITS.map(d=>[d.id,d.answer])),
-  footman:'banshee', archer:'raider', spearman:'headhunter', knight:'skeleton',
-  priest:'raider', mage:'raider', ballista:'wyvern', gryphon:'cryptfiend', paladin:'banshee',
-  grunt:'knight', headhunter:'priest', raider:'spearman', shaman:'knight',
-  ironmaw:'gryphon', demolisher:'knight', tauren:'archer', wyvern:'cryptfiend', blademaster:'raider',
-  ghoul:'footman', skeleton:'mage', cryptfiend:'footman', necromancer:'ironmaw',
-  banshee:'ghoul', abomination:'gryphon', graveengine:'wyvern', frostwyrm:'archer', deathknight:'mage',
-};
+  unit('ghoul','Gnawer',80,300,26,1,.95,1.6,'Ravenous','Heals for 24% of damage dealt to troops in melee.','footman'),
+  unit('skeleton','Boneguard',105,320,22,4,1.35,1.8,'Reassemble','Blocks head-on charge bonuses after standing still for 0.5s. Revives once at 35% HP unless summoned.','mage'),
+  unit('cryptfiend','Silkfang',125,295,35,2,1.4,10,'Graveweb','Hits air targets 30% harder and slows them by 60% for 3s.','footman'),
+  unit('necromancer','Soulbinder',195,235,20,0,1.6,9,'Bone tide','Raises two skeletons every 12s in combat. Up to four last for 22s each.','ironmaw'),
+  unit('banshee','Siren',175,255,39,1,1.45,10.5,'Lament','Reduces a victim’s damage by 22% for 6s. Target heavy hitters.','ghoul'),
+  unit('abomination','Blightgut',235,825,44,4,1.85,2.1,'Miasma','Ground enemies within 3.5 meters take 8 magic damage each second.','gryphon'),
+  unit('graveengine','Soulbell',225,455,88,2,3.3,15.5,'Death knell','Splashes 55% damage and curses ground troops hit for 3s, cutting damage by 22%.','wyvern'),
+  unit('frostwyrm','Rimewing',310,585,68,3,1.9,8.5,'Deep freeze','Breath splashes 40% damage and slows enemies 35% for 3s.','archer'),
+  unit('deathknight','Morvath',430,990,60,7,1.4,2.2,'Soul drain','Every 6s in combat, heals nearby allies for 40 and hits ground enemies for 35.','mage'),
+].map(d=>({...d,job:unitType(d.role)}));
 export const CARDS = Object.fromEntries(profiles.map(d=>[d.id,d]));
 export const TROOPS = Object.fromEntries(FACTION.map(f=>[f,profiles.filter(u=>u.faction===f).sort((a,b)=>Number(!!a.rig)-Number(!!b.rig))]));
 export const price = id => CARDS[id].cost;

@@ -8,8 +8,11 @@ import { teamSize } from './lineup.js';
 const wood='#764024',bark='#553223',cut='#ecbb76',gold='#f5be45';
 const noise=i=>{const n=Math.sin(i*72.11+33)*21475;return n-Math.floor(n);};
 export const village={x:-173,z:-16};
-// Fill the roadside row first, then the three plots along the back fence.
-const plots=[[0,2.75,-.07],[-7,2.5,.15],[7,2.4,-.17],[.6,-3.1,.05],[-6.6,-3.4,.09],[7.5,-3.6,-.11]];
+// Keep the original six cottages in place, then extend both rows at the ends.
+const plots=[
+  [0,2.75,-.07],[-7,2.5,.15],[7,2.4,-.17],[.6,-3.1,.05],[-6.6,-3.4,.09],[7.5,-3.6,-.11],
+  [-13.8,2.2,.08],[14,2.4,-.1],[-13.5,-3.6,-.05],[14.3,-3.3,.09],
+];
 
 // Bake the woodland edge, rock face, log stacks and fences once. All six
 // districts reuse the geometry, with their own banners and working crews.
@@ -63,7 +66,7 @@ function terrain(){
     fence(-203,side*22.7,9);
     for(let j=0;j<35;j++){
       const x=-205+noise(j+7)*70,z=side*(21+noise(900+j)*3);
-      if(z<0&&Math.abs(x-village.x)<11)continue;
+      if(z<0&&Math.abs(x-village.x)<18)continue;
       // Leave the mill wheel clear of the boulders along the fence.
       if(z>0&&z<23&&Math.abs(x-(workshops[1].x-1.77))<3)continue;
       part(p,'rock',j%3?'#475637':'#6f7e3b',x,.48,z,2,1+noise(j),2,.11,j);
@@ -95,7 +98,7 @@ function terrain(){
   for(let j=0;j<10;j++)for(let k=0;k<3;k++){
     part(p,'box',(j+k)%2?'#927761':'#a79075',hall.x-5-k*1.04,.01,j*1.19-5.38,1,.16,1.14);
   }
-  for(const sign of [-1,1])for(const [x,z] of [[-168,7.7],[-186,12.2],[-198,15.4],[-151,5.5]]){
+  for(const sign of [-1,1])for(const [x,z] of [[-168,7.7],[-186,sign<0?9.9:12.2],[-198,15.4],[-151,5.5]]){
     part(p,'taper',bark,x,1.28,z*sign,.35,2.6,.35);
     part(p,'box','#472e1e',x,2.65,z*sign,.9,.21,.9);
     part(p,'cylinder','#ffbd42',x,3.19,z*sign,.65,.9,.65);
@@ -161,7 +164,7 @@ function buildVillage(house){
   plots.forEach(([x,z,angle],j)=>{
     row.setMatrixAt(j,new THREE.Matrix4().makeRotationY(angle).setPosition(x,0,z));
   });
-  // Bound all six plots before reducing the count for a new game.
+  // Bound every plot before reducing the count for a new game.
   row.computeBoundingSphere();
   row.count=1;
   return row;
@@ -310,7 +313,7 @@ function workforce(base,tint,gear){
   return (field,s,workers,scale)=>{
     const x0=field.center.x*base.scale.x,z0=field.center.z-base.position.z;
     const dx=field.width*.5+3,dz=field.viewHeight/scale*.8+7;
-    crew.visible=workers.length>0&&scale>2.7&&x0+dx>=estate.mine1.x-6&&
+    crew.visible=workers.length>0&&scale>2.7&&x0+dx>=ESTATE_X-ESTATE_WIDTH/2&&
       x0-dx<=estate.hall.x&&Math.abs(z0)<dz+22;
     if(!crew.visible)return;
     for(const batch of crew.children)batch.count=0;

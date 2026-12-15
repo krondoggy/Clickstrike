@@ -13,7 +13,7 @@ const icon=faction=>portrait(TROOPS[faction]?.find(u=>u.hero).id||TROOPS.allianc
 // New players land on the vs AI tab. The menu remembers whichever tab the
 // player used last. Battle size belongs to ranked play on the Online tab and
 // to the custom battle setup on the vs AI tab, so the row moves between them.
-export function initModes(){
+export function initModes(onMode){
   const tabs=[$('mode-online'),$('mode-ai')];
   function choose(mode,focus=false){
     for(const tab of tabs){
@@ -26,6 +26,7 @@ export function initModes(){
     $('menu').dataset.opponents=mode;
     if(mode==='ai')$('allies').before($('sizes'));
     else $('online-mode').before($('sizes'));
+    onMode(mode);
     try{localStorage.setItem(MODE_KEY,mode);}catch{}
   }
   for(const tab of tabs){
@@ -75,10 +76,10 @@ export function describeOnline(){
 function escapeName(name){return String(name).replace(/[^a-zA-Z0-9_]/g,'');}
 
 // host is the arena origin, or '' when this page is served by the arena.
-export function initHall(host){
+export function initHall(host,identity){
   const hall=$('hall');
   if(host==null)return;
-  let data,board='ranked',size=1,timer,failed=false;
+  let data,board='ranked',size=1,timer,failed=false,sequence=0;
   hall.hidden=false;
   $('menu').classList.add('with-hall');
 
@@ -97,12 +98,18 @@ export function initHall(host){
     }
     const key=board==='ai'?'ai':size;
     const list=board==='ai'?data.ai:data.boards[size];
+    const me=identity?.commander;
     $('hall-list').innerHTML=list.map((p,i)=>{
       const stats=statsFor(p,key);
-      return '<li><span class="place">'+(i+1)+'</span>'+icon(p.avatar)+
+      return '<li'+(p.name===me?.name?' class="you"':'')+'><span class="place">'+(i+1)+'</span>'+icon(p.avatar)+
         '<span class="handle"><b>'+escapeName(p.name)+'</b><small>'+(board==='ai'?conquest(p)+' · ':'')+record(stats)+'</small></span>'+
         '<strong>'+stats.rating+'</strong></li>';
     }).join('');
+    if(me&&!list.some(p=>p.name===me.name)){
+      const stats=statsFor(me,key);
+      $('hall-note').textContent='Your rating '+stats.rating+' · '+record(stats);
+      return;
+    }
     $('hall-note').textContent=list.length?
       (board==='ai'?'Ranked by the strongest AI beaten, then rating.':'Top '+size+'v'+size+' commanders by Elo.'):
       board==='ai'?'No ranked vs AI battles yet. Be the first on the board.':
@@ -117,17 +124,36 @@ export function initHall(host){
     count.hidden=!online;
     count.textContent=online?online.toLocaleString()+' online':'';
   }
+  function publish(next){
+    clearTimeout(timer);
+    failed=!next;
+    if(next)data=next;
+    render();live();
+    timer=setTimeout(poll,REFRESH_MS);
+  }
   async function poll(){
     clearTimeout(timer);
     if(document.hidden)return;
-    try{data=await summary(host);failed=false;}
-    catch{failed=true;}
-    render();live();
-    timer=setTimeout(poll,REFRESH_MS);
+    const pending=++sequence;
+    const next=await summary(host).catch(()=>null);
+    if(pending===sequence)publish(next);
   }
   for(const b of $('hall-boards').children)b.onclick=()=>{board=b.dataset.board;render();};
   for(const b of $('hall-formats').children)b.onclick=()=>{size=Number(b.dataset.boardSize);render();};
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)void poll();});
-  render();
   void poll();
+  return {
+    select(mode,format){
+      board=mode==='ai'?'ai':'ranked';
+      size=format;
+      render();
+    },
+    result(match){
+      // Ignore any in-flight summary from before this battle was scored.
+      sequence++;
+      board=match.solo?'ai':'ranked';
+      if(!match.solo)size=match.teamSize;
+      publish(match.hall);
+    },
+  };
 }

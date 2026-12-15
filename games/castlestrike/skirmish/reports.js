@@ -5,6 +5,7 @@ import { PATHS, benefits, veteran, veteranStats, cooldownOf } from './veterans.j
 import { SPECIALS, LESSONS } from './specials.js';
 import { ranges } from './ranges.js';
 import { portrait,frame } from './cards.js';
+import { typeIcon } from '../src/unit-types.js';
 
 const fmt=n=>Math.round(n).toLocaleString('en-US');
 const stamp=t=>[Math.floor(t/60),Math.floor(t%60)].map(x=>String(x).padStart(2,'0')).join(':');
@@ -18,7 +19,7 @@ export function serviceSheet(focus){
     [SPECIALS[id],...LESSONS[id].slice(0,focus.tier)].map((move,i)=>
       '<div><span>'+['Base','I','II','III'][i]+'</span><b>'+move.name+'</b><span>'+fmt(r?.casts?.[i]||0)+'</span></div>').join('')+'</section>';
   const legend=ranges(id,p.range).map(r=>'<span style="--ring:'+r.color+'">'+r.name+' · '+r.radius+'m</span>').join('');
-  return '<header>'+face(id)+'<div><small>'+d.job+' · Rank '+rank+'</small><h2 id="service-name">'+(path?.name||d.name)+'</h2>'+
+  return '<header>'+face(id)+'<div><small>'+typeIcon(d.role)+d.job+' · Rank '+rank+'</small><h2 id="service-name">'+(path?.name||d.name)+'</h2>'+
     '<p>'+(live?'This fighter · '+NAMES[focus.commander]:'Recruit history · '+(r?.marches||0)+(r?.marches===1?' march':' marches'))+'</p></div></header>'+
     '<div class="ring-key">'+legend+'</div>'+
     '<div class="honor-stats">'+tally('Kills',r?.kills||0)+tally('Damage dealt',r?.damage||0)+tally('Healing',r?.healing||0)+

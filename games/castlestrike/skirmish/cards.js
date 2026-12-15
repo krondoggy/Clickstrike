@@ -3,7 +3,8 @@ import { keepName } from './lineup.js';
 import { lumberPrice } from './frontier.js';
 import { SPECIALS, LESSONS, skillText, costOf } from './specials.js';
 import { createDisplay } from './display.js';
-import { ARMIES, FACTION, TROOPS, CARDS, COUNTERS, unlock, profile } from './armies.js';
+import { ARMIES, FACTION, TROOPS, CARDS, unlock, profile } from './armies.js';
+import { typeIcon } from '../src/unit-types.js';
 
 const art = Object.fromEntries(FACTION.flatMap((f,j)=>TROOPS[f].map(({id},i)=>{
   const tile=i===9?j:i, sheet=i===9?'extras':f;
@@ -29,23 +30,11 @@ export function factionButton(f){
     '<i class="crest '+f+'" aria-hidden="true"></i><span>'+army.name+'</span></button>';
 }
 
-// The small brass badge describes the class. The full job and passive stay
-// in the existing hover panel, with the same information on a touch hold.
-const badges={
-  frontline:'M12 2 21 6v5q0 6-9 11-9-5-9-11V6z M12 6v12',
-  ranged:'M4 5q16-1 15 15L4 5Zm0 15L20 4M14 4h6v6M4 16v4h4',
-  cavalry:'M4 21c0-6 4-8 6-10l-6 3-2-3 6-7V2l5 3c6 1 8 9 8 16H4Zm10-11q4 4 2 8M9 8h1',
-  support:'M9 3h6v6h6v6h-6v6H9v-6H3V9h6Z',
-  magic:'M12 2l3 7 7 3-7 3-3 7-3-7-7-3 7-3zM4 4l1 1m14 14 1 1M4 20l1-1M19 5l1-1',
-  siege:'M3 20 9 8l3 6m5-9L5 15m12-10V2h5v5h-3ZM14 17a4 4 0 1 0 8 0 4 4 0 1 0-8 0M6 21a3 3 0 1 0 0-6 3 3 0 1 0 0 6',
-  flying:'M3 5c7 0 9 5 9 5s2-5 9-5l-3 6-4 1 3 2-5 6-5-6 3-2-4-1z',
-  hero:'M2 6l6 5 4-8 4 8 6-5-3 11H5zM6 21h12',
-};
 export function card(d,i,frontier=false){
   return '<button class="troop '+(d.hero?'champion':d.role)+'" data-unit="'+d.id+'" '+
     'aria-label="Recruit '+d.name+' for '+d.cost+' gold'+(frontier?' and '+lumberPrice(d.id)+' lumber':'')+'. '+d.job+'. '+d.ability+'. '+d.text+' Special: '+SPECIALS[d.id].name+'.">'+
     '<div class="portrait">'+portrait(d.id)+frame(d.faction)+'<kbd>'+((i+1)%10)+'</kbd><i class="copies" hidden aria-hidden="true"></i><i class="skill-pips" aria-hidden="true"></i>'+
-    '<svg class="role-badge" viewBox="0 0 24 24" aria-hidden="true"><path d="'+badges[d.role]+'"/></svg></div>'+
+    typeIcon(d.role)+'</div>'+
     '<b>'+d.name+'</b><div class="stats"></div><div class="purchase"></div></button>';
 }
 const decimal=n=>Number(n.toFixed(2));
@@ -56,8 +45,9 @@ const stat=(label,value,detail)=>'<span><small>'+label+'</small><b>'+value+'</b>
 export function inspectionCard({id,rank,stats:p,live,tier,readiness,branch,record,nextLesson}){
   const path=veteran(id,branch);
   const d=CARDS[id],skill=SPECIALS[id],summon=tier===null;
-  const role=d.job+(d.hero?' Lv '+p.level:'')+(summon?' · Summoned':' · Rank '+rank);
-  const effects=p.statuses.length?p.statuses.join(' · '):'Weak to '+d.counter.toLowerCase();
+  const role=typeIcon(d.role)+d.job+(d.hero?' Lv '+p.level:'')+(summon?' · Summoned':' · Rank '+rank);
+  const counter=CARDS[d.counter];
+  const effects=p.statuses.length?p.statuses.join(' · '):'Weak to '+typeIcon(counter.role)+counter.name;
   const subtitle=summon?'Cannot cast':skillRank(tier)+' · '+(live?readiness:cooldownOf(skill.seconds,path)+'s cooldown');
   return '<span class="likeness">'+portrait(id)+frame(d.faction)+'<em>Guide ↗</em></span>'+
     '<span class="combat-sheet">'+
@@ -75,13 +65,15 @@ export function inspectionCard({id,rank,stats:p,live,tier,readiness,branch,recor
     '</span>';
 }
 
-export function description(id,wave,rank=1,paired=false,forge,tier=0,inspection){
+export function description(id,wave,rank=1,paired=false,forge,tier=0,inspection,linkCounter=false){
   const skill=SPECIALS[id];
   const d=CARDS[id], p=inspection?.stats||profile(id,rank,wave,paired,forge);
   const path=veteran(id,inspection?.branch);
   const health=inspection?life(p):p.maxHp+' HP';
   const status=inspection?[inspection.live?'In battle':'Wave '+inspection.wave, 'Rank '+inspection.rank,...p.statuses].join(' · '):'';
-  return '<div class="unit-info"><small>'+d.job+' · '+ARMIES[d.faction].name+'</small>'+
+  const counter=CARDS[d.counter];
+  const weakness='Weak to <span>'+typeIcon(counter.role)+counter.name+' ('+counter.job+')</span>';
+  return '<div class="unit-info"><small>'+typeIcon(d.role)+d.job+' · '+ARMIES[d.faction].name+'</small>'+
     '<strong>'+d.name+'</strong><div class="vitals">'+health+' · '+decimal(p.damage)+' ATK · '+p.armor+' armor</div>'+
     (status?'<small>'+status+'</small>':'')+
     (path?'<span class="path-note"><b>'+path.name+'</b> · '+benefits(path).join(' · ')+'</span>':'')+
@@ -89,7 +81,8 @@ export function description(id,wave,rank=1,paired=false,forge,tier=0,inspection)
     '<div class="skill-copy" style="--spell:'+skill.color+'"><b>'+skill.name+'</b> · '+(tier==null?'Summons cannot cast':cooldownOf(skill.seconds,path)+'s cooldown<br>'+skillText(id)+
       (tier?'<br>'+LESSONS[id].slice(0,tier).map(m=>m.name).join(' → '):''))+'</div>'+
     '<small>'+d.attackType+' · '+(d.canHitAir?'Air & ground':'Ground only')+' · Range '+p.range+' · '+decimal(p.attackInterval??p.attackSpeed)+'s per hit</small>'+
-    '<div class="counter">Weak to '+d.counter.toLowerCase()+'</div></div>';
+    (linkCounter?'<button class="counter" id="counter-link">'+weakness+' →</button>':
+      '<div class="counter">'+weakness+'</div>')+'</div>';
 }
 
 export function initBook(show,listen,frontier=false){
@@ -100,18 +93,17 @@ export function initBook(show,listen,frontier=false){
   function choose(id){
     for(const b of units.children)b.setAttribute('aria-pressed',b.dataset.entry===id);
     const d=CARDS[id];
-    const counter=CARDS[COUNTERS[id]];
+    const counter=CARDS[d.counter];
     display(d,id===inspectedId?inspectedTeam:undefined,id===inspectedId?training?.inspection:null);
     const own=d.faction===training?.faction;
     const chosen=own&&training.unit?.id===id;
     const focus=id===inspectedId?training?.inspection:null;
     const tier=focus?focus.tier:own?training.skills?.[id]||0:id===inspectedId?training?.sighting||0:0;
     entry.innerHTML=lessonPreview?
-      '<div class="unit-info"><small>'+d.job+' · '+ARMIES[d.faction].name+'</small><strong>'+d.name+'</strong>'+
+      '<div class="unit-info"><small>'+typeIcon(d.role)+d.job+' · '+ARMIES[d.faction].name+'</small><strong>'+d.name+'</strong>'+
       '<div class="skill-copy" style="--spell:'+SPECIALS[id].color+'"></div></div>':
-      description(id,wave,chosen?training.unit.rank:1,chosen&&training.paired,own?training.forge:null,tier,focus)+
-      '<div class="book-cost"><i class="coin"></i>'+d.cost+(frontier?' gold · '+lumberPrice(id)+' lumber':'')+' · '+keepName(unlock(d))+'</div>'+
-      '<button id="counter-link">View counter · '+counter.name+' →</button>';
+      description(id,wave,chosen?training.unit.rank:1,chosen&&training.paired,own?training.forge:null,tier,focus,true)+
+      '<div class="book-cost"><i class="coin"></i>'+d.cost+(frontier?' gold · '+lumberPrice(id)+' lumber':'')+' · '+keepName(unlock(d))+'</div>';
     if(!lessonPreview)$('counter-link').onclick=()=>browse(counter.faction,counter.id);
     if(tier===null)return;
     const skill=SPECIALS[id],section=entry.querySelector('.skill-copy');
@@ -141,7 +133,8 @@ export function initBook(show,listen,frontier=false){
     for(const b of tabs.children)b.setAttribute('aria-pressed',b.dataset.tab===f);
     const a=ARMIES[f];
     $('book-trait').innerHTML='<b>'+a.trait+'</b> · '+a.effect+' '+a.counter;
-    units.innerHTML=TROOPS[f].map(d=>'<button data-entry="'+d.id+'"><div>'+portrait(d.id)+'</div><b data-role="'+d.job+'">'+d.name+'</b></button>').join('');
+    units.innerHTML=TROOPS[f].map(d=>'<button data-entry="'+d.id+'" aria-label="'+d.name+' · '+d.job+'"><div>'+
+      portrait(d.id)+typeIcon(d.role)+'</div><b data-role="'+d.job+'">'+d.name+'</b></button>').join('');
     choose(id||TROOPS[f][0].id);
   }
   tabs.innerHTML=FACTION.map(f=>'<button data-tab="'+f+'">'+ARMIES[f].name+'</button>').join('');

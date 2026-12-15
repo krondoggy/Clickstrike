@@ -59,7 +59,7 @@ export function initWorkforce({order,match,visit,confirmAction}){
     '<p><b>Hire.</b> Each peasant costs '+PEASANT_COST+' gold. The keep reserves that much for your first hire.</p>'+
     '<p><b>Deliveries.</b> Every 20 seconds or so, a miner brings back '+YIELD.gold+' gold or a woodcutter brings back '+YIELD.lumber+' lumber. Each site upgrade adds '+INDUSTRY_BONUS+' per trip.</p>'+
     '<p><b>Switch jobs.</b> Use + or − at the keep. Peasants finish their current delivery first.</p>'+
-    '<p><b>Housing.</b> Start with one house. Each extra house costs '+HOUSE_COST.gold+' gold and '+HOUSE_COST.lumber+' lumber. Each holds '+HOUSE_SIZE+'. Build up to '+MAX_HOUSES+' in all.</p>';
+    '<p><b>Housing.</b> Start with one house. Each extra house costs '+HOUSE_COST.gold+' gold and '+HOUSE_COST.lumber+' lumber. Each holds '+HOUSE_SIZE+'. Build up to '+MAX_HOUSES+' houses for '+MAX_HOUSES*HOUSE_SIZE+' places.</p>';
   for(const id of ['keep','forge']){
     $(id+'-wave').insertAdjacentHTML('beforebegin','<span class="wood-stock">'+log+'<b id="'+id+'-wood"></b><em class="sr-only"> lumber</em></span>');
   }

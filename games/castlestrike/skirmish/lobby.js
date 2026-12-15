@@ -42,7 +42,7 @@ function issue(e){
   return e.status?e.message:'Could not reach the arena. Check your connection.';
 }
 
-export function initOnline({show,briefing,options,start,fault}){
+export function initOnline({show,briefing,options,start,fault,rankedResult}){
   const lobby=$('lobby'),status=$('lobby-status'),brief=$('briefing');
   let size,board,avatar,panel,data,timer,busy=false,sequence=0,unreachable=false;
   $('online').hidden=$('ranked-ai').hidden=false;
@@ -158,7 +158,8 @@ export function initOnline({show,briefing,options,start,fault}){
 
   function openLobby(message='',start='rivals'){
     const settings=options();
-    size=board=settings.size;
+    size=settings.size;
+    board=start==='solo'?'ai':size;
     panel=start;
     chooseAvatar(settings.faction);
     busy=false;
@@ -186,6 +187,13 @@ export function initOnline({show,briefing,options,start,fault}){
     if(accept)void update('accept',{id:accept});
     if(decline)void update('decline',{id:decline});
   };
+
+  function done(result){
+    remember(null);
+    if(result.phase!=='finished')return;
+    showCommander(result.me);
+    rankedResult(result);
+  }
 
   // A challenge reserves two seats. The server starts the clock only
   // when both players have finished the briefing, even after a reload.
@@ -234,11 +242,11 @@ export function initOnline({show,briefing,options,start,fault}){
       }
       if(waiting)brief.close();
       if(phase!=='playing'){
-        remember(null);
+        done(reply);
         openLobby(reply.reason);
         return;
       }
-      const match=liveMatch(reply,{fault,connection:lost=>{$('connection').hidden=!lost;},done:()=>remember(null)});
+      const match=liveMatch(reply,{fault,connection:lost=>{$('connection').hidden=!lost;},done});
       start(match,username);
     }
     void check();
@@ -256,10 +264,11 @@ export function initOnline({show,briefing,options,start,fault}){
       $('online-note').textContent='Pick a username to play ranked. No password or email needed.';
       return;
     }
-    const best=[1,2,3].map(n=>me.stats[n]).filter(s=>s.wins+s.losses).sort((x,y)=>y.rating-x.rating)[0];
+    const ratings=[1,2,3,'ai'].map(key=>'<span data-rating="'+key+'"><b>'+statsFor(me,key).rating+
+      '</b>'+(key==='ai'?'vs AI':format(key))+'</span>').join('');
     render('commander-card',icon(me.avatar)+'<div class="handle"><small>Your commander</small><b>'+
       me.name.replace(/[^a-zA-Z0-9_]/g,'')+'</b></div>'+
-      '<div class="ratings"><span><b>'+(best?best.rating:1000)+'</b>Ranked</span><span><b>'+me.ai.rating+'</b>vs AI</span></div>');
+      '<div class="ratings">'+ratings+'</div>');
     $('online-note').textContent='Ranked battles draw a random faction for each side. Climb the ladder in 1v1, 2v2 or 3v3.';
     document.dispatchEvent(new CustomEvent('ai-progress',{detail:{top:me.ai.top??-1,rating:me.ai.rating}}));
   }

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from '../vendor/three.module.js';
 import { homesteads } from '../skirmish/homestead.js';
-import { foundKeep, MAX_CREW, workerPose } from '../skirmish/frontier.js';
+import { foundKeep, MAX_CREW, MAX_HOUSES, workerPose } from '../skirmish/frontier.js';
 import { estates, ESTATE_X } from '../skirmish/board.js';
 
 function districtScene(){
@@ -95,14 +95,17 @@ test('Crew batches preserve mirrored paths and cargo without growing the scene a
   const nodes=()=>{let n=0;scene.traverse(()=>n++);return n;};
   const before=nodes();
   for(const l of leaders){
-    l.houses=6;
+    l.houses=MAX_HOUSES;
     l.peasants=Array.from({length:MAX_CREW},(_,j)=>({
       site:j%2?'gold':'lumber',distance:2100,work:j%3?30:0,
     }));
   }
   for(const index of [0,3]){
     const {batches}=frame(estates[index].x,128);
-    assert.deepEqual(batches.map(mesh=>mesh.count),[60,120,120,20,20]);
+    const houses=scene.children[index].children.find(node=>node.isInstancedMesh);
+    assert.equal(houses.count,MAX_HOUSES);
+    assert.equal(houses.instanceMatrix.count,MAX_HOUSES);
+    assert.deepEqual(batches.map(mesh=>mesh.count),[100,200,200,33,33]);
     const bodies=batches[0],matrix=new THREE.Matrix4(),world=new THREE.Vector3();
     for(const j of [0,1,MAX_CREW-1]){
       const point=workerPose(leaders[index].peasants[j],j,.4);

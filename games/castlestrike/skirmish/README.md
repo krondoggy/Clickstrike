@@ -20,11 +20,13 @@ Select [Invite a friend](https://krondoggy.github.io/castle-strike/games/castles
 
 ### Ranked challenges
 
-Open **Online play** on the [Node server](../../../README.md#ranked-play) to choose a username and avatar. Keep the lobby open so friends can find you. Choose your format and faction, then press **Challenge** beside another commander or enter their name. Challenges expire after 90 seconds. The recipient picks a faction and accepts or declines.
+Open **Online** on the [arena server](../../../README.md#ranked-play) and create a commander. Select **Play ranked** and keep the lobby open so other commanders can find you. Choose your format, then press **Challenge** beside another commander or enter their name. Challenges expire after 90 seconds. Once your opponent accepts, the arena assigns each side a different random faction.
 
 One human leads each side. The server picks AI allies for larger games. Each captain sees their own forces march from left to right. Both players have 90 seconds to confirm **Ready**. Cancelling before the start costs no points. During battle, there is no pause or speed control. Reload to reconnect in the same browser. Resigning or disconnecting for 60 seconds forfeits the match. A simultaneous disconnect or a one-hour stalemate ends the match without awarding points.
 
-Each format starts at 1,000 Elo. Two equally rated players exchange 16 points. Upsets earn more. The **Leaderboard** lists the top 100 commanders who have completed a ranked game in that format. A browser cookie provides access to your commander. Clearing cookies or closing a private browsing session loses access.
+Each format starts at 1,000 Elo. Two equally rated players exchange 16 points. Upsets earn more. After a ranked win or loss, the main menu shows the updated leaderboard for that format. The menu shows the top 10 and the lobby shows the top 100. A browser cookie provides access to your commander. Clearing cookies or closing a private browsing session loses access.
+
+The **Ranked AI ladder** has its own rating. Beat the Squire to unlock the Knight, then beat each new opponent to advance. The leaderboard sorts by the strongest AI you have beaten, then by rating. Custom battles and friend invites leave all four ratings unchanged.
 
 ## Your base
 
@@ -34,7 +36,7 @@ Each commander has a base measuring 96 by 60 meters behind the formation yard. T
 
 Each house has **10 places**. Each peasant and each troop in your formation uses one place. For example, three miners, one woodcutter and six troops fill the first house. Later waves, surviving troops, promotions and summons use no extra places.
 
-Select the houses on the map or open **Peasants & houses** at the keep. **Build house +10** costs **100 gold and 50 lumber**. You can own six houses for a total of 60 places. The formation itself holds up to 48 troops. When all six houses fill up, you can free a place by dismissing a troop or your newest peasant. Dismissing a peasant after the refund window returns no gold. Older Frontier saves receive enough houses for the existing population.
+Select the houses on the map or open **Peasants & houses** at the keep. **Build house +10** costs **100 gold and 50 lumber**. You can own **10 houses for a total of 100 places**. The formation itself holds up to 48 troops. When all 100 places are taken, you can free a place by dismissing a troop or your newest peasant. Dismissing a peasant after the refund window returns no gold. Older Frontier saves receive enough houses for the existing population.
 
 Use **+** and **-** to change jobs, or upgrade the mine and sawmill. Each site shows the amount and arrival time of the next delivery. Select **Keep upgrades** to review new recruits.
 
@@ -117,7 +119,7 @@ The **Armory** offers six levels each of health, damage and attack speed. Cycle 
 
 ## Choose an army
 
-In solo play, **Auto** draws a different faction for each commander. You can also choose allied factions yourself, including duplicates. Automatic picks draw from the remaining armies. **Unit guide** shows all 60 cards before play. During a match, tap **Units** to browse them without spending gold. **View counter** takes you to a unit that can exploit the selected troop’s weakness.
+In solo play, **Auto** draws a different faction for each commander. You can also choose allied factions yourself, including duplicates. Automatic picks draw from the remaining armies. **Unit guide** shows all 60 cards before play. During a match, tap **Units** to browse them without spending gold. Each portrait has a type icon for Infantry, Ranged, Cavalry, Support, Magic, Siege, Flying or Hero. Select **Weak to** to inspect the suggested counter.
 
 | Faction | What changes in battle | Formation to work toward |
 | --- | --- | --- |

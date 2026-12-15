@@ -1,6 +1,7 @@
 import { ARMIES, CARDS, unlock } from './armies.js';
 import { NAMES, COLORS, teamSize, timeToTurn } from './lineup.js';
 import { portrait } from './cards.js';
+import { typeIcon } from '../src/unit-types.js';
 import { lumberPrice, spendableGold, population, populationLimit, populationMessage } from './frontier.js';
 import { LESSONS } from './specials.js';
 
@@ -100,17 +101,17 @@ export function initScout({match,show,inspect,edit,choose}){
     $('last-march').innerHTML='<i class="crest '+faction+'"></i><b>'+ARMIES[faction].name+
       '</b> · Wave '+wave+' · '+total+(total===1?' troop':' troops');
     list.innerHTML=groups.map(({id,ranks,count,tier=0})=>{
-      const d=CARDS[id];
+      const d=CARDS[id],counter=CARDS[d.counter];
       const levels=ranks.map((n,j)=>n?n+' × rank '+(j+1):'').filter(Boolean).join(' · ');
       const latest=tier?'<small class="lesson">Academy '+['','I','II','III'][tier]+' · '+LESSONS[id][tier-1].name+'</small>':'';
-      return '<button data-sighting="'+id+'" data-tier="'+tier+'"><div>'+portrait(id)+'</div><span><b>'+d.name+
-        ' × '+count+'</b><small>'+levels+'</small>'+latest+'</span><span>Weak to<br><strong>'+d.counter+
-        '</strong></span><i aria-hidden="true">›</i></button>';
+      return '<button data-sighting="'+id+'" data-tier="'+tier+'"><div>'+portrait(id)+typeIcon(d.role)+'</div><span><b>'+d.name+
+        ' × '+count+'</b><small>'+d.job+' · '+levels+'</small>'+latest+'</span><span>Weak to<br><strong>'+counter.name+
+        '</strong><small>'+typeIcon(counter.role)+counter.job+'</small></span><i aria-hidden="true">›</i></button>';
     }).join('');
     const choice=responseTo(report,s.muster.leaders[0]);
     if(!choice){$('intel-tip').textContent='No troops deployed on this turn.';return;}
     const d=CARDS[choice.id];
-    $('intel-tip').innerHTML='<b>Against '+CARDS[choice.against].name+', try '+d.name+'.</b> '+d.text;
+    $('intel-tip').innerHTML='<b>Against '+CARDS[choice.against].name+', try '+typeIcon(d.role)+d.name+'.</b> '+d.text;
     pick.hidden=false;
     const wood=s.muster.frontier?lumberPrice(d.id):0;
     pick.textContent='Select '+d.name+' · '+d.cost+'g'+(wood?' '+wood+' lumber':'');

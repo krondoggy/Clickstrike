@@ -21,11 +21,26 @@ body #field-hint{
 }
 #arena #formation-tools button{width:38px;padding-inline:4px}
 #arena #formation-tools button svg{width:17px;height:17px}
-#arena #roster .troop .role-badge{
-  position:absolute;z-index:1;bottom:2px;left:2px;width:clamp(18px,1.65vw,25px);height:auto;
-  padding:2px;box-sizing:border-box;color:#ffe2a0;background:linear-gradient(#352212f5,#120d0af5);
-  border:1px solid #a9844e;box-shadow:0 1px 4px #0009;fill:#dbab5528;stroke-width:2
+.role-badge{
+  display:inline-block;width:1.16em;height:1.16em;margin-right:.32em;
+  vertical-align:-.19em;pointer-events:none;color:var(--type-color)
 }
+.role-badge[data-role=frontline]{--type-color:#a3ceff}
+.role-badge[data-role=ranged]{--type-color:#bcf194}
+.role-badge[data-role=cavalry]{--type-color:#ffb47f}
+.role-badge[data-role=support]{--type-color:#7debc9}
+.role-badge[data-role=magic]{--type-color:#d7abff}
+.role-badge[data-role=siege]{--type-color:#ff9283}
+.role-badge[data-role=flying]{--type-color:#8de8ff}
+.role-badge[data-role=hero]{--type-color:#ffda78}
+#intel-list button div,#forge-focus>div:first-child{position:relative}
+:is(#roster,#book-units,#intel-list,#smithy) div>.role-badge{
+  position:absolute;z-index:1;bottom:2px;left:2px;width:18px;height:auto;margin:0;
+  padding:2px;box-sizing:border-box;background:linear-gradient(#2f251df5,#0e0c10f5);
+  border:1px solid #a9844e;box-shadow:0 1px 4px #0009
+}
+#skill-grid button div>.role-badge{width:15px;padding:1px;left:0;bottom:0}
+#arena #roster .troop .role-badge{width:clamp(19px,1.65vw,25px)}
 #arena #roster .troop .skill-pips{bottom:7px}
 #arena #roster .troop .portrait:after{background:linear-gradient(transparent 74%,#09080788),radial-gradient(ellipse,transparent 61%,#130c0260)}
 #arena #line header:not(:has(#line-help[hidden])) #line-title{margin-right:0}

@@ -87,12 +87,34 @@ test('Old saves receive just enough houses. Explicit invalid capacity is rejecte
   }
 });
 
+test('A full 60-person save can grow to 100 residents and march a full formation',()=>{
+  const g=create();
+  fund(g);
+  while(leader(g).houses<6)order(g,'house');
+  for(let slot=0;slot<48;slot++)order(g,'recruit',{id:'footman',slot});
+  for(let i=0;i<12;i++)order(g,'hire',{job:'gold'});
+  const restored=resume(g.serialize()),l=leader(restored);
+  assert.equal(population(l),60);
+  reject(restored,'hire',{job:'lumber'});
+  for(let house=7;house<=10;house++){
+    order(restored,'house');
+    assert.equal(populationLimit(l),house*10);
+    for(let i=0;i<10;i++)order(restored,'hire',{job:'lumber'});
+  }
+  assert.equal(population(l),100);
+  reject(restored,'hire',{job:'gold'});
+  restored.update(35);
+  assert.equal(l.sent,48);
+  assert.equal(population(l),100);
+  assert.equal(resume(restored.serialize()).serialize(),restored.serialize());
+});
+
 test('A maximum-size workforce can free a slot for a troop after the refund window',()=>{
   const g=create(),l=leader(g);
   fund(g);
   while(l.houses<MAX_HOUSES)order(g,'house');
   reject(g,'house');
-  assert.equal(populationLimit(l),60);
+  assert.equal(populationLimit(l),100);
   for(let i=0;i<MAX_CREW;i++)order(g,'hire',{job:'gold'});
   reject(g,'hire',{job:'gold'});
   reject(g,'dismissPeasant');
@@ -101,10 +123,10 @@ test('A maximum-size workforce can free a slot for a troop after the refund wind
   const before=l.gold;
   order(g,'dismissPeasant');
   assert.equal(l.gold,before);
-  assert.equal(population(l),59);
+  assert.equal(population(l),99);
   reject(g,'dismissPeasant');
   order(g,'recruit',{id:'footman',slot:0});
-  assert.equal(population(l),60);
+  assert.equal(population(l),100);
   assert.equal(resume(g.serialize()).serialize(),g.serialize());
 });
 

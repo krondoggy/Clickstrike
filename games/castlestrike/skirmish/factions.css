@@ -25,7 +25,7 @@
 #book-units button div{margin-bottom:4px}
 .book-portrait .art,#book-units .art{display:block;position:absolute;inset:-1%}
 #book-entry .book-portrait{width:min(100%,168px);margin-bottom:13px;border:1px solid var(--metal)}
-#codex #counter-link{margin-top:10px;min-height:33px;color:var(--gold);font-size:12px}
+#codex #counter-link{margin:0;min-height:30px;padding:4px 8px;font-size:12px}
 #codex .move-bar{display:grid;grid-template-columns:1.42fr repeat(3,1fr);gap:3px;margin:0 0 6px}
 body #codex .move-bar button{
   min-height:34px;min-width:0;margin:0;padding:2px;font:750 13px var(--serif);
@@ -102,9 +102,18 @@ body #codex .move-bar button:is([aria-pressed=true],:hover){
  #figure{height:clamp(154px,25vh,202px);object-fit:contain}
  #book-entry .unit-info{line-height:1.35}
 }
+@media(min-width:701px) and (max-height:810px){
+ #codex:not(.lesson-preview) #figure{height:clamp(130px,calc(100dvh - 610px),200px)}
+}
 @media(max-width:700px){
  .book-body{grid-template-columns:1fr}
  .book-detail{display:grid;grid-template-columns:43% 1fr;gap:10px;align-items:start}
+ #codex:not(.lesson-preview) .book-detail{grid-template-rows:auto 1fr}
+ #codex:not(.lesson-preview) .display-case{margin-bottom:0}
+ #codex:not(.lesson-preview) #book-entry{display:contents}
+ #book-entry .unit-info{grid-column:2;grid-row:1/3;min-width:0}
+ #book-entry .book-cost{grid-column:1;grid-row:2;font-size:12px;line-height:1.5}
+ #counter-link span{display:inline-block}
  #figure{height:130px;object-fit:contain;margin-top:14px}
  .display-case span{font-size:9px;top:5px;left:5px}
  .display-case:before{inset:58% 12% 32%}

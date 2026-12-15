@@ -106,28 +106,52 @@ try{
   assert.equal(await a.innerText('#outcome').then(t=>t.toLowerCase()),'victory');
   assert.match(await a.textContent('#reason'),/1016 Elo/);
   assert.match(await b.textContent('#reason'),/984 Elo/);
-  await b.click('#back');
+  // Both commanders return directly to their updated 2v2 board. No lobby,
+  // manual refresh, tab switch or 30-second wait for the next public poll.
+  for(const [page,rating,record] of [[a,'1016','1 W · 0 L'],[b,'984','0 W · 1 L']]){
+    await page.click('#back');
+    assert.equal(await page.getAttribute('#hall [data-board="ranked"]','aria-selected'),'true');
+    assert.equal(await page.getAttribute('#hall [data-board-size="2"]','aria-pressed'),'true');
+    assert.deepEqual(await page.locator('#hall-list b').allTextContents(),['Amber','Briar']);
+    assert.deepEqual(await page.locator('#hall-list strong').allTextContents(),['1016','984']);
+    assert.equal(await page.textContent('#hall-list .you strong'),rating);
+    assert.equal(await page.textContent('#hall-list .you small'),record);
+    assert.deepEqual(await page.locator('#commander-card .ratings b').allTextContents(),['1000',rating,'1000','1000']);
+    assert.equal(await page.textContent('#hall-battles'),'0');
+    assert.ok(await page.locator('#commander-card').evaluate(el=>el.scrollWidth<=el.clientWidth));
+  }
   await b.click('#mode-ai');
   await b.click('#continue');
   assert.deepEqual(await b.evaluate(()=>[castleStrike.state.muster.seed,castleStrike.state.muster.teamSize]),[369,1]);
   await b.close();
-  await a.click('#back');
   await a.click('#online');
   await a.click('[data-panel="ladder"]');
-  await a.click('#formats [data-format="2"]');
+  assert.equal(await a.getAttribute('#formats [data-format="2"]','aria-pressed'),'true');
   assert.deepEqual(await a.locator('#standings b').allTextContents(),['Amber','Briar']);
   await a.click('#formats [data-format="1"]');
   // Every commander is listed from the start, even before a 1v1 battle.
   assert.deepEqual(await a.locator('#standings b').allTextContents(),['Amber','Briar']);
   await a.click('#formats [data-format="ai"]');
   assert.match(await a.innerText('#standings'),/No wins yet/);
-  // The landing page's leaderboard reads the public summary.
   await a.click('#lobby .close');
-  await a.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
-  await a.click('#hall [data-board-size="2"]');
-  await a.waitForFunction(()=>document.querySelectorAll('#hall-list b').length===2);
-  assert.deepEqual(await a.locator('#hall-list b').allTextContents(),['Amber','Briar']);
   assert.match(await a.innerText('#hall-live'),/online/);
+  await a.click('#mode-ai');
+  await a.click('#ranked-ai');
+  await a.click('#solo-start');
+  await a.click('#briefing #begin');
+  await playing(a);
+  await a.click('#home');
+  await a.click('#accept');
+  await a.waitForSelector('#result[open]');
+  assert.match(await a.textContent('#reason'),/977 vs AI rating/);
+  await a.click('#back');
+  assert.equal(await a.getAttribute('#hall [data-board="ai"]','aria-selected'),'true');
+  assert.deepEqual(await a.locator('#hall-list b').allTextContents(),['Briar','Amber']);
+  assert.equal(await a.textContent('#hall-list .you strong'),'977');
+  assert.match(await a.textContent('#hall-list .you small'),/0 W · 1 L/);
+  assert.deepEqual(await a.locator('#commander-card .ratings b').allTextContents(),['1000','1016','1000','977']);
+  await a.click('#mode-online');
+  assert.equal(await a.textContent('#hall-list .you strong'),'1016');
   assert.deepEqual(errors,[]);
   console.log('Resignation, ratings and separate leaderboards passed.');
 }finally{
