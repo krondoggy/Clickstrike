@@ -115,8 +115,8 @@ export function initWorkforce({order,match,visit,confirmAction}){
   const content=$('keep-panel').querySelector('.building-content');
   content.insertAdjacentHTML('beforebegin',
     '<nav id="keep-pages" aria-label="Keep orders">'+
-      '<button aria-controls="crew" id="crew-page">Peasants &amp; houses</button>'+
-      '<button aria-controls="expansion" id="keep-page">Upgrades</button>'+
+      '<button aria-controls="crew" id="crew-page">'+peasant+'Peasants &amp; houses</button>'+
+      '<button aria-controls="expansion" id="keep-page">'+townIcon('hall')+'Upgrades</button>'+
     '</nav>');
   function showPage(upgrades){
     $('crew').hidden=upgrades;
@@ -161,7 +161,11 @@ export function initWorkforce({order,match,visit,confirmAction}){
       planKey=schedule;
     }
     change($('house-count'),l.houses+(l.houses===1?' house':' houses'));
-    change($('used-places'),used+' / '+limit);
+    const occupancy=used+' / '+limit;
+    if($('used-places').textContent!==occupancy){
+      change($('used-places'),occupancy);
+      $('house-places').style.setProperty('--occupied',100*used/limit+'%');
+    }
     hint($('residents'),size+(size===1?' peasant':' peasants')+' · '+troops+(troops===1?' troop':' troops')+' · '+(limit-used)+' free. Each house holds '+HOUSE_SIZE+'.');
     $('housing').classList.toggle('full',full);
     const houseNeed=!max&&need(HOUSE_COST,budget,l.lumber);

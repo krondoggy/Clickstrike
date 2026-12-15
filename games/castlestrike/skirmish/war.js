@@ -751,7 +751,7 @@ function layout(){
   const showSites=edit?!(board&&field.split)&&(!frontier||field.width<=field.townWidth+.01||scale>=4.5):scale>=7;
   for(const b of $('sites').children){
     const site=field.sites[b.dataset.work||'mine'+b.dataset.site],p=project(site.x,site.z);
-    const offset=frontier?(b.dataset.work==='village'?6.1:b.dataset.work==='hall'?5.9:b.dataset.assign==='lumber'?7:b.dataset.assign==='gold'?5.7:4.6):3.65;
+    const offset=frontier?(b.dataset.work==='village'?6.1:b.dataset.work==='hall'?7.65:b.dataset.assign==='lumber'?7:b.dataset.assign==='gold'?5.7:4.6):3.65;
     const y=project(site.x,site.z+offset).y+(frontier?(field.viewWidth<600?12:16):0);
     hide(b,!showSites||p.x<32||p.x>field.viewWidth-32||y<20||(!atHome&&y+18>field.viewHeight));
     if(b.hidden)continue;

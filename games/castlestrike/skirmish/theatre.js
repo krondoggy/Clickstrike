@@ -630,7 +630,7 @@ export class WarField extends Battlefield {
     this.seal?.(s.control,this.clock,bridge.contested);
     this.bases?.forEach((draw,i)=>{
       if(!this.camps[i].visible)return;
-      const l=s.muster.leaders[i];draw(l.keep,this.clock);
+      const l=s.muster.leaders[i];draw(l.keep,this.reducedMotion?0:this.clock);
       const level=this.frontier?l.keep:l.keep*100+l.mines[0]*10+l.mines[1];
       if(this.buildings[i]!==level){
         this.buildings[i]=level;

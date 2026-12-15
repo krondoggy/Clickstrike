@@ -1,6 +1,7 @@
 import * as THREE from '../vendor/three.module.js';
 import { part, bake } from '../src/model-parts.js';
 import { figureMaterial } from '../src/unit-finish.js';
+import { miniature } from '../src/figure-view.js';
 import { works } from './board.js';
 
 const sides=[-1,1],quarter=Math.PI/4;
@@ -73,87 +74,131 @@ function academySite(p){
   stairs(p,3.23,2.66);
 }
 
-function turret(p,x,z,h,roof,spire){
-  drum(p,shade,x,.57,z,1.62,.76);
-  drum(p,stone,x,(h+.72)/2,z,1.42,h-.72);
-  drum(p,ivory,x,.97,z,1.51,.15);
-  for(const d of [-1,0,1]){
-    const a=d*quarter,face=(c,r,w,height)=>
-      box(p,c,x+Math.sin(a)*r,h-.73,z+Math.cos(a)*r,w,height,.08,0,a);
-    face(iron,.662,.31,.84);
-    face(amber,.713,.14,.56);
-  }
-  drum(p,shade,x,h-.11,z,1.64,.21);
-  drum(p,ivory,x,h+.07,z,1.79,.2);
-  if(spire){
-    drum(p,gold,x,h+.24,z,1.98,.16);
-    part(p,'spire',roof.tile,x,h+1,z,2.15,1.46,2.15);
-    part(p,'spire',roof.ridge,x,h+1.59,z,1.42,1.39,1.42);
-    part(p,'rock',gold,x,h+2.32,z,.38,.58,.38);
-  }else{
-    drum(p,roof.eave,x,h+.22,z,1.35,.13);
-    for(let j=0;j<6;j++){
-      const a=j*Math.PI/3;
-      box(p,ivory,x+.67*Math.sin(a),h+.39,z+.67*Math.cos(a),.47,.52,.42,0,a);
+// The camera looks down on the roofs. Leave air between the four corner
+// towers so the changing skyline reads even at phone size.
+function keepTower(p,x,z,h,roof,spire,trim){
+  drum(p,iron,x,.27,z,2.38,.54);
+  drum(p,shade,x,.68,z,2.28,.42);
+  drum(p,stone,x,(h+.65)/2,z,1.96,h-.65);
+  drum(p,ivory,x,.99,z,2.1,.24);
+  for(let j=-1;j<=1;j++){
+    const a=j*quarter;
+    if(trim&&!j){
+      part(p,'sash',gold,x,h-1.49,z+.96,.78,1.83,.09);
+      part(p,'sash',roof.tile,x,h-1.46,z+1.01,.63,1.65,.08);
+      box(p,trim,x,h-1.52,z+1.07,.33,.33,.08,0,0,quarter);
+      continue;
     }
+    const slit=(c,r,w,height)=>box(p,c,x+r*Math.sin(a),h-1.34,z+r*Math.cos(a),w,height,.09,0,a);
+    slit(iron,.92,.43,1.19);
+    slit(amber,.968,.17,.81);
   }
+  // A deep shadow line below the projecting machicolations.
+  drum(p,shade,x,h-.49,z,2.14,.22);
+  drum(p,iron,x,h-.3,z,2.31,.19);
+  drum(p,ivory,x,h-.08,z,2.5,.34);
+  if(!spire){
+    drum(p,roof.eave,x,h+.11,z,2.18,.14);
+    for(let j=0;j<8;j++){
+      const a=j*quarter;
+      box(p,ivory,x+.95*Math.sin(a),h+.33,z+.95*Math.cos(a),.52,.63,.47,0,a);
+    }
+    return;
+  }
+  drum(p,roof.eave,x,h+.18,z,2.73,.22);
+  drum(p,gold,x,h+.32,z,2.8,.17);
+  for(const [dy,w,rise,c] of [[.39,2.71,1.97,roof.tile],[1.11,2.06,1.82,roof.tile],[1.88,1.46,1.55,roof.ridge]]){
+    if(dy>.4)drum(p,dy>1.8?brass:roof.eave,x,h+dy-.04,z,w,.15);
+    part(p,'spire',c,x,h+dy+rise/2,z,w,rise,w);
+  }
+  drum(p,gold,x,h+2.8,z,.63,.16);
+  part(p,'rock',gold,x,h+3.36,z,.44,.73,.44);
 }
 
-function hall(p,level,trim,roof){
-  foundation(p,6.41);
-  box(p,stone,0,1.84,-.43,5.37,3.13,3.97);
-  box(p,shade,0,.76,-.43,5.68,.77,4.21);
-  box(p,ivory,0,1.21,-.43,5.79,.18,4.32);
-  // Set the roof back to keep the arched gate and split doors readable
-  // from above. The low flanking battlements gain spires at the final tier.
-  box(p,roof.eave,0,3.08,-.46,6.13,.32,4.54);
-  box(p,gold,0,3.27,-.46,6.22,.14,4.64);
-  for(let i=0;i<3;i++){
-    const w=6.29-i*1.42;
-    hip(p,i===1?roof.ridge:roof.tile,0,3.35+i*.55,-.46,w,w*.34,w*.75);
+function gatehouse(p,roof,trim){
+  // The outer arch sits proud of the oak doors. Dress each jamb with
+  // a torch, then carry the heraldic colors down the entry steps.
+  box(p,stone,0,2.03,1.91,3.59,3.76,1.95);
+  part(p,'arch',ivory,0,1.98,2.95,2.95,3.66,.32);
+  part(p,'arch',shade,0,1.89,3.13,2.51,3.31,.2);
+  part(p,'arch',iron,0,1.81,3.25,2.26,3.06,.12);
+  part(p,'arch',oak,0,1.81,3.32,1.94,2.62,.08);
+  for(let j=-2;j<=2;j++){
+    box(p,j%2?wood:'#995227',j*.36,1.74,3.38,.31,2.48-.13*j*j,.06);
   }
-  box(p,ivory,0,1.91,2,2.97,3.14,1.43);
-  part(p,'arch',shade,0,1.7,2.76,2.46,2.99,.21);
-  part(p,'arch',iron,0,1.63,2.85,2.06,2.74,.21);
-  part(p,'arch',oak,0,1.63,2.97,1.7,2.29,.12);
-  box(p,iron,0,1.65,3.05,.09,2.16,.08);
-  for(const y of [.95,1.97])box(p,iron,0,y,3.06,1.73,.14,.1);
+  for(const y of [1.19,2.21])box(p,iron,0,y,3.44,1.96,.16,.12);
+  box(p,iron,0,1.82,3.44,.12,2.55,.11);
+  for(let i=0;i<4;i++){
+    const z=4.45-i*.29;
+    box(p,i%2?stone:ivory,0,.04+i*.16,z,3.15-.18*i,.24,.31);
+    box(p,gold,0,.17+i*.16,z,1.61,.06,.31);
+    box(p,roof.tile,0,.2+i*.16,z,1.26,.055,.31);
+  }
   for(const d of sides){
-    box(p,wood,.39*d,1.55,3.04,.56,1.79,.05);
-    part(p,'rock',gold,d*.22,1.46,3.14,.22,.24,.13);
-    box(p,iron,d*1.25,2.08,2.96,.34,.74,.39);
-    part(p,'rock',amber,d*1.25,2.29,3.15,.35,.6,.33);
-    turret(p,2.17*d,1.86,3.04,roof,level>=3);
-    if(level>=2)turret(p,2.22*d,-1.51,3.96,roof,true);
-    else{
-      box(p,ivory,d*2.58,2.23,-2.28,.61,1.68,.61);
-      hip(p,gold,d*2.77,3.41,-2.45,.51,.61);
-    }
+    part(p,'rock',gold,d*.24,1.72,3.54,.26,.32,.17);
+    box(p,shade,d*1.51,.66,3.07,.66,1.21,.95);
+    box(p,ivory,d*1.51,1.25,3.07,.72,.22,1);
+    box(p,iron,d*1.48,2.02,3.18,.31,1.32,.45);
+    box(p,brass,d*1.48,2.26,3.46,.46,.26,.52);
+    part(p,'rock',fire,d*1.48,2.59,3.49,.49,.81,.47);
+    part(p,'rock',amber,d*1.48,2.64,3.62,.31,.65,.3);
   }
-  stairs(p,3.69,2.68);
-  box(p,roof.eave,0,3.4,2.02,3.23,.25,1.89);
-  hip(p,roof.ridge,0,3.5,2.03,3.31,1.34,2.04);
-  hip(p,roof.tile,0,4.01,2.04,2.51,1.08,1.61);
-  // Tilt the crest up toward the player, in front of the portico.
-  part(p,'shield',gold,0,3.69,3.04,1.25,1.08,.19,-.48);
-  part(p,'shield',roof.eave,0,3.75,3.13,1,.88,.14,-.48);
-  part(p,'rock',trim,0,3.81,3.22,.57,.73,.36,-.48);
+  // Gabled canopy with a deep fascia and a shield tilted towards the camera.
+  box(p,roof.eave,0,3.81,2.11,3.68,.29,2.62);
+  box(p,oak,0,4.19,2.26,1.39,1.39,2.38,0,0,quarter);
+  for(const d of sides){
+    for(let j=0;j<3;j++){
+      box(p,j===0?roof.ridge:roof.tile,d*(.32+j*.62),4.88-j*.44,2.24,.98,.24,2.47,0,0,-d*.49);
+    }
+    box(p,gold,d*.92,4.43,3.49,2.32,.18,.19,0,0,-d*.59);
+  }
+  box(p,brass,0,5.14,2.3,.21,.19,2.65);
+  part(p,'shield',gold,0,4.19,3.7,1.59,1.38,.2,-.58);
+  part(p,'shield',roof.eave,0,4.26,3.81,1.27,1.13,.12,-.58);
+  part(p,'rock',trim,0,4.36,3.98,.86,1.15,.51,-.58);
+}
+
+const standardHeight=[0,9.9,10.59,12.42];
+function hall(p,level,trim,roof){
+  const h=level===1?5.85:6.29;
+  box(p,iron,0,.19,-.12,5.89,.5,5.11);
+  box(p,shade,0,.61,-.14,5.7,.4,5.01);
+  box(p,stone,0,1.96,-.13,5.42,2.38,4.49);
+  box(p,shade,0,3.05,-.13,5.86,.31,4.4);
+  for(const d of sides){
+    for(let i=-1;i<=1;i++)box(p,ivory,d*2.72,3.31,i*.64,.46,.66,.43);
+    keepTower(p,2.83*d,-1.59,level===1?4.36:level===2?4.89:5.34,roof,level>=2);
+    keepTower(p,2.73*d,1.96,level===1?3.55:level===2?4.17:4.24,roof,level===3,level>=2?trim:null);
+  }
+  // Upper hall with a gallery of illuminated lancets under the swept eaves.
+  box(p,stone,0,h-1.66,-.96,3.28,3.28,3.07);
+  box(p,ivory,0,h-1.79,-.96,3.48,.26,3.26);
+  for(let j=-1;j<=1;j++){
+    part(p,'arch',ivory,j*.93,h-.96,.64,.87,1.47,.19);
+    part(p,'arch',iron,j*.93,h-.96,.76,.65,1.31,.12);
+    part(p,'arch',amber,j*.93,h-.96,.84,.36,1.03,.08);
+    box(p,oak,j*.93,h-.95,.91,.42,.11,.09);
+  }
+  box(p,roof.eave,0,h-.13,-.97,3.62,.34,3.62);
+  box(p,gold,0,h+.09,-.97,3.77,.17,3.77);
   if(level===3){
-    drum(p,ivory,0,5.39,-.46,1.92,1.04);
-    for(let j=-1;j<=1;j++){
-      const a=j*quarter;
-      box(p,iron,.9*Math.sin(a),5.52,.9*Math.cos(a)-.46,.43,.71,.11,0,a);
-      box(p,amber,.98*Math.sin(a),5.52,.98*Math.cos(a)-.46,.2,.53,.08,0,a);
+    hip(p,roof.tile,0,h+.16,-.97,3.7,1.84);
+    keepTower(p,0,-.97,7.36,roof,true);
+  }else{
+    for(let i=0;i<3;i++){
+      const w=3.67-i*.86;
+      hip(p,i===2?roof.ridge:roof.tile,0,h+.16+.61*i,-.97,w,2.38-.31*i);
+      if(i)box(p,roof.eave,0,h+.13+.61*i,-.97,w,.14,w);
     }
-    drum(p,gold,0,5.99,-.46,2.18,.23);
-    part(p,'spire',roof.ridge,0,6.61,-.46,2.51,1.11,2.51);
+    // Bronze ribs follow the hips up to the foot of the standard.
+    for(const x of sides)for(const z of sides){
+      box(p,gold,x*.93,h+1.74,-.97+z*.93,.115,4.08,.115,-z*.535,0,x*.47);
+    }
   }
-  // Bring the high standard forward to clear the last cottage in projection.
-  const y=level===3?7.53:6.21,z=level===3 ? .18 : -.46;
-  box(p,brass,0,y-.46,z,.13,2.24,.13);
-  part(p,'rock',gold,0,y+.73,z,.31,.54,.32);
-  part(p,'sail',trim,.07,y,z,2.01,1.46,.13,-.24);
-  box(p,roof.eave,.69,y-.14,z+.15,.51,.51,.07,-.24,0,quarter);
+  gatehouse(p,roof,trim);
+  const y=standardHeight[level];
+  box(p,brass,0,y-.59,-.97,.14,2.62,.14);
+  part(p,'rock',gold,0,y+.71,-.97,.36,.66,.36);
 }
 
 function armory(p){
@@ -246,6 +291,61 @@ function design(id,build){
   return designs.get(id);
 }
 
+const keepDesign=(roof,trim,level)=>design(roof.tile+trim+level,p=>hall(p,level,trim,roof));
+
+// Only the cloth moves. Each district reuses one small strip for all tiers.
+const silk=new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide});
+function standard(trim){
+  const vertices=[],colors=[],columns=new Map(),cloth=new THREE.BufferGeometry();
+  const thread=new THREE.Color(gold),dye=new THREE.Color(trim);
+  function stitch(i,j,color){
+    const u=i/10,v=[-.5,-.41,0,.41,.5][j];
+    const edge=1-Math.abs(v)*2;
+    const x=2.25*u-Math.max(0,u-.7)*2.01*edge;
+    if(!columns.has(x))columns.set(x,[]);
+    columns.get(x).push(vertices.length);
+    vertices.push(x,v*1.24,-v*.58);
+    const light=.77+.23*Math.cos(8*u);
+    colors.push(color.r*light,color.g*light,color.b*light);
+  }
+  for(let i=0;i<10;i++)for(let j=0;j<4;j++){
+    const c=j===0||j===3?thread:dye;
+    stitch(i,j,c);stitch(i+1,j,c);stitch(i+1,j+1,c);
+    stitch(i,j,c);stitch(i+1,j+1,c);stitch(i,j+1,c);
+  }
+  const xyz=new THREE.Float32BufferAttribute(vertices,3).setUsage(THREE.DynamicDrawUsage);
+  cloth.setAttribute('position',xyz);
+  cloth.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+  const flag=new THREE.Mesh(cloth,silk);
+  let previous;
+  function fly(level,t){
+    flag.position.set(0,standardHeight[level]-.14,-.97);
+    if(previous===t)return;
+    previous=t;
+    for(const [x,indices] of columns){
+      const a=3.49*x-4.6*t,dy=x*(.08*Math.cos(a)-.08),dz=x*.17*Math.sin(a);
+      for(const i of indices){
+        xyz.array[i+1]=vertices[i+1]+dy;
+        xyz.array[i+2]=vertices[i+2]+dz;
+      }
+    }
+    xyz.needsUpdate=true;
+  }
+  return {flag,fly};
+}
+
+// Frame the same model on the Keep panel, including the height of each tier.
+export function paintKeep(canvas,level,trim='#59c6ff'){
+  const model=new THREE.Mesh(keepDesign(west,trim,level),material);
+  const {flag,fly}=standard(trim);
+  fly(level,0);
+  model.add(flag);
+  model.rotation.x=.55;
+  const {min,max}=new THREE.Box3().setFromObject(model,true);
+  const scale=.94*Math.min(canvas.width/(max.x-min.x),canvas.height/(max.y-min.y));
+  miniature(canvas,true)(model,0,scale,canvas.height/2+scale*(max.y+min.y)/2);
+}
+
 export function settlement(scene,camp,trim,sites=works){
   const eastBank=camp.x>0,roof=eastBank?east:west;
   const model=(key,geometry)=>{
@@ -255,13 +355,16 @@ export function settlement(scene,camp,trim,sites=works){
     if(sites!==works)mesh.scale.setScalar(key==='hall'?1.5:1.28);
     scene.add(mesh);return mesh;
   };
-  const halls=[1,2,3].map(n=>model('hall',design(roof.tile+trim+n,p=>hall(p,n,trim,roof))));
+  const halls=[1,2,3].map(n=>keepDesign(roof,trim,n));
+  const keepModel=model('hall',halls[0]),{flag,fly}=standard(trim);
+  keepModel.add(flag);
   const smith=model('armory',design('armory',armory)),school=model('academy',design('academy',academy));
   const forgePlot=model('armory',design('forgeSite',forgeSite));
   const schoolPlot=model('academy',design('academySite',academySite));
   const gem=model('academy',design('astrolabe',astrolabe));
   return (keep,t)=>{
-    halls.forEach((h,i)=>h.visible=i+1===keep);
+    keepModel.geometry=halls[keep-1];
+    fly(keep,t);
     forgePlot.visible=!(smith.visible=keep>=2);
     schoolPlot.visible=!(school.visible=gem.visible=keep>=3);
     gem.position.y=5.73*gem.scale.y+.23*Math.sin(2*t);

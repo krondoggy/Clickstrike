@@ -125,7 +125,7 @@ export function market(p,near){
   spring(p,near);
   waterWell(p);
   stalls.forEach((site,i)=>stall(p,near,site,i));
-  for(const [x,z,h] of [[-150,-19,5.8],[-153,-16,4.3],[-148,17.6,4],[-166,21.4,3.6],[-136,-20,4.7]]){
+  for(const [x,z,h] of [[-147,-20.7,5.1],[-150.2,-13.9,3.6],[-148,17.6,4],[-166,21.4,3.6],[-136,-20,4.7]]){
     tree(p,x,z,h,h>5||h===4);
   }
   // A low crenellated curtain wall opens onto the road to the formation.

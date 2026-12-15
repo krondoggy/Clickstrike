@@ -12,10 +12,10 @@ import { settlement } from './settlement.js';
 const wood='#764024',bark='#553223',cut='#ecbb76',gold='#f5be45';
 const noise=i=>{const n=Math.sin(i*72.11+33)*21475;return n-Math.floor(n);};
 export const village={x:-173,z:-16};
-// Keep the original six cottages in place, then extend both rows at the ends.
+// Extend the back row past the Keep, leaving the foreground clear of its spires.
 const plots=[
   [0,2.75,-.07],[-7,2.5,.15],[7,2.4,-.17],[.6,-3.1,.05],[-6.6,-3.4,.09],[7.5,-3.6,-.11],
-  [-13.8,2.2,.08],[14,2.4,-.1],[-13.5,-3.6,-.05],[14.3,-3.3,.09],
+  [-13.8,2.2,.08],[14.2,-4.48,-.1],[-13.5,-3.6,-.05],[20.9,-3.42,.09],
 ];
 
 // Bake the woodland edge, rock face, log stacks and fences once. All six
@@ -32,7 +32,7 @@ function terrain(){
       part(far,'pyramid',shade[j],x,h*(.45+.2*j),z,w*1.08,h*.58,w*1.08,0,x,.035);
     }
   }
-  const mine=estate.mine0,grove=estate.mine1,hall=estate.hall;
+  const mine=estate.mine0,grove=estate.mine1;
   // Leave the two dirt paths clear, including the front row of the forest.
   for(let i=0;i<138;i++){
     const x=-232+noise(i)*102;
@@ -85,7 +85,7 @@ function terrain(){
       part(p,'cylinder',cut,px,y,z+2.42,.72,.09,.72,Math.PI/2);
     }
   }
-  logPile(grove.x+8,grove.z+4.3);logPile(hall.x-5,9.5);
+  logPile(grove.x+8,grove.z+4.3);
   for(let j=0;j<8;j++){
     const x=grove.x+3+(j%2)*1.5,z=grove.z-5+j*1.42;
     part(p,'taper',bark,x,.49,z,1.32,1,1.32);
@@ -99,11 +99,7 @@ function terrain(){
     }
     for(let i=0;i<9;i++)part(p,'rock',i%2?gold:'#ffe999',x+(i%3-1)*.55,1.68,z+(Math.floor(i/3)-1)*.7,.94,1.03,.96,.4,i);
   }
-  oreCart(mine.x+9,mine.z-1);oreCart(hall.x-5,-8.5);
-  // The loading apron touches the keep and spans the return points.
-  for(let j=0;j<10;j++)for(let k=0;k<3;k++){
-    part(p,'box',(j+k)%2?'#927761':'#a79075',hall.x-5-k*1.04,.01,j*1.19-5.38,1,.16,1.14);
-  }
+  oreCart(mine.x+9,mine.z-1);
   market(p,near);
   for(const [x,z] of lamps){
     part(p,'taper',bark,x,1.28,z,.35,2.6,.35);
@@ -452,7 +448,7 @@ export function lightTown(field,leader,scale){
     if(!still)glow(x,z,0,3.1,'#fa8422',.2);
   }
   for(const d of [-1,1]){
-    glow(estate.hall.x+d*1.87,4.78,3.4,1.53,'#ff9526',.59);
+    glow(estate.hall.x+d*2.22,5.4,3.95,1.72,'#ff9526',still?.59:.59+.06*Math.sin(7*t+d));
     const x=estate.mine0.x+(d<0?-3.3:2.7),z=estate.mine0.z+3+(d<0?1.4:0);
     glow(x,z,1.48,1.84,'#ff7319',.31+.09*Math.sin(5*t));
     if(leader.keep>=2){
@@ -594,13 +590,6 @@ export function paintHomesteads(field,s,colors,shaft){
       addTunnels(group,shaft());
       return group;
     });
-    draw('keep'+i+'-'+l.keep,estate.hall.x+7,0,36,42,()=>{
-      const group=new THREE.Group();
-      group.position.x=-estate.hall.x-7;
-      group.scale.x=direction(i);
-      settlement(group,{x:camp.x,z:0},colors[i],estate)(l.keep,0);
-      return group;
-    });
     for(const {job,x,z} of workshops){
       const rank=l.industry?.[job];
       if(!Number.isInteger(rank)||rank<1||rank>3)continue;
@@ -611,6 +600,14 @@ export function paintHomesteads(field,s,colors,shaft){
       if(j<l.houses)draw('house',x,z,7,12,cottage);
       else draw('orchard',x,z,7,12,orchard);
     }
+    // Paint the standard in front of the last row of cottages at Keep III.
+    draw('keep'+i+'-'+l.keep,estate.hall.x+7,0,36,42,()=>{
+      const group=new THREE.Group();
+      group.position.x=-estate.hall.x-7;
+      group.scale.x=direction(i);
+      settlement(group,{x:camp.x,z:0},colors[i],estate)(l.keep,0);
+      return group;
+    });
     l.peasants.forEach((p,j)=>{
       const {x,z,mining,returning}=pose(p,j,s);
       c.fillStyle=colors[i];c.fillRect(x-.54,z-1.62,1.08,2.04);

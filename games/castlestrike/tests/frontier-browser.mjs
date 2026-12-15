@@ -84,6 +84,12 @@ async function check(width,height,touch){
       const model=f.project(x,z+(key==='mine1'?4:key==='village'?3:0),key==='hall'?5:2);
       const rect=b.getBoundingClientRect();
       const hit=(px,py)=>document.elementFromPoint(px,py)?.closest('button')===b;
+      if(key==='hall'){
+        for(const [dx,dz,height] of [[0,-1.45,14],[-4.1,-2.38,6.6],[4.1,2.94,5.4],[0,6.4,.4]]){
+          const p=f.project(x+dx,z+dz,height);
+          if(!hit(field.x+p.x,field.y+p.y))return ['Keep roof, towers or steps'];
+        }
+      }
       return hit(field.x+model.x,field.y+model.y)&&hit(rect.x+rect.width/2,rect.y+rect.height/2)?[]:[key];
     });
   }),[]);
@@ -91,6 +97,7 @@ async function check(width,height,touch){
   assert.deepEqual(await crew(),[]);
   await click('#sites [data-assign=gold]');
   await live('#keep-panel');
+  assert.equal(await page.getAttribute('#keep-panel .crest canvas','data-level'),'1');
   assert.match(await page.textContent('#keep-wave'),/First wave in 00:/);
   assert.equal(await page.textContent('#used-places'),'0 / 10');
   assert.equal(await page.textContent('#house-count'),'1 house');
@@ -266,6 +273,7 @@ async function check(width,height,touch){
   await live('#smithy');
   await click('#return-keep');
   await live('#keep-panel');
+  assert.equal(await page.getAttribute('#keep-panel .crest canvas','data-level'),'3');
   await click('#crew-page');
   const buy=async job=>click('[data-industry='+job+']');
   await buy('gold');

@@ -4,7 +4,7 @@ import { estate, ESTATE_DEPTH, ESTATE_WIDTH, ESTATE_X } from './board.js';
 // commander. Coordinates below are metres relative to the west home camp.
 export const farm={x:-179,z:15.7};
 export const well={x:-167.4,z:15.3};
-export const stalls=[[-161,16.4],[-154.6,15]];
+export const stalls=[[-161,17.8],[-154.6,16.9]];
 export const lamps=[[-191,-10.9],[-187,11.9],[-169,9.4],[-168,-8.5],[-151,-5],[-151,5],[-137,-4],[-137,4]];
 const tau=Math.PI*2;
 const left=ESTATE_X-ESTATE_WIDTH/2,top=-ESTATE_DEPTH/2;
@@ -85,6 +85,22 @@ function paintTown(){
     const {x,z}=site;
     dot(x,z,radius+.24,radius+.24,'#493b2e90');
     dot(x,z,radius-.4,radius-.4,'#99866a');
+    // A concentric stone court ties the loading area into the gate steps.
+    if(site===hall){
+      dot(x,z,7.65,7.65,'#67534a');
+      c.save();c.lineWidth=.79;c.lineCap='butt';
+      const stone=['#b29a80','#ccb89b','#958579','#ac9380'];
+      for(let row=0;row<4;row++){
+        const r=4.15+.88*row,n=24+6*row;
+        for(let j=0;j<n;j++){
+          const a=(j+.5*(row%2))*tau/n;
+          c.beginPath();
+          c.arc(x,z,r,a+.008,a+tau/n-.008);
+          c.strokeStyle=stone[(j+row)%4];c.stroke();
+        }
+      }
+      c.restore();
+    }
     const count=Math.floor(radius*6);
     for(let i=0;i<count;i++){
       const a=tau*i/count;

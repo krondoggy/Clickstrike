@@ -1,31 +1,36 @@
-/* Two trades share one painting and one carved workbench. */
+/* The Keep shares its blue enamel and bronze trim with the town signs. */
 body.frontier #keep-panel{
-  --wood:linear-gradient(#180f08aa,#0b090aec),var(--timber) center/cover;
+  --wood:linear-gradient(#1c100aab,#0d0b0eee),var(--timber) center/cover;
+  --blue:linear-gradient(#204a75ef,#0f2645ec),var(--slate);
+  --oak-button:linear-gradient(#64412399,#301c12d9),var(--timber) center/cover;
+  --bevel:inset 0 0 0 1px #140c0aae,inset 0 2px #ffe4aa44,inset 0 -3px #05040544,0 2px 3px #0b0707aa;
   --edge-metal:linear-gradient(90deg,#77502a,#f4d182 24%,#8b5931 52%,#f6c977 76%,#946133);
-  --scene:clamp(112px,min(30vw,calc(100dvh - 550px)),200px);
-  --gold-ink:#ffdf98;
+  --scene:clamp(106px,min(29vw,calc(94dvh - 538px)),188px);
   background:var(--wood);text-shadow:var(--chisel);padding:14px;
   box-shadow:0 16px 60px #050306bd,inset 0 0 22px 10px #080405
 }
-body.frontier #keep-panel::backdrop{background:#08050b88}
-.frontier #keep-panel .banner{padding:9px 16px;gap:12px}
-.frontier #keep-panel .banner:before{width:88%;opacity:.87}
-.frontier #keep-panel .banner .crest{width:49px;height:49px}
+body.frontier #keep-panel::backdrop{background:#06081199}
+.frontier #keep-panel .banner{padding:5px 16px;gap:12px}
+.frontier #keep-panel .banner:before{width:86%;opacity:.78}
+.frontier #keep-panel .banner .crest{
+  width:62px;height:62px;flex:none;border:0;box-shadow:none;
+  background:radial-gradient(ellipse,#ecbb655e,transparent 71%)
+}
+.frontier #keep-panel .crest canvas{display:block;width:100%;height:100%;filter:drop-shadow(0 2px 2px #090405)}
 .frontier #keep-panel .banner form{margin-left:0}
 body.frontier #keep-panel .banner h2{font:800 28px/1 var(--serif);margin:2px 0 0}
 .frontier #keep-panel #keep-house{font-size:11px;letter-spacing:.08em}
 .frontier #keep-panel #keep-wave{
-  margin-left:auto;flex:none;color:#fff0b0;padding:9px 21px;
-  font:800 15px/1 var(--serif);font-variant-numeric:tabular-nums;
-  background:linear-gradient(90deg,transparent,#0b0a0cdb 9% 91%,transparent);
-  border-block:1px solid #e0ab5d96
+  margin-left:auto;flex:none;color:#fff0c0;padding:9px 15px;
+  font:750 14px/1.2 var(--serif);font-variant-numeric:tabular-nums;
+  background:#0a0e16da;border:1px solid #e0ab5d96;border-radius:3px
 }
 .frontier #keep-panel #keep-wave.urgent{color:#ffb165;border-color:#ffae69}
 .frontier #keep-panel .forge-wallet{
   display:grid;grid-template-columns:1fr 1fr;gap:0;position:relative;padding:7px 0;
   font:750 14px var(--serif);background:linear-gradient(#17100dba,#070508d6),var(--timber) center/cover
 }
-.frontier #keep-panel .forge-wallet:after,#keep-pages:after{
+.frontier #keep-panel .forge-wallet:after{
   content:'';position:absolute;top:50%;left:50%;width:8px;height:8px;pointer-events:none;
   background:var(--edge-metal);border:1px solid #27190f;box-shadow:0 0 0 1px #b58852;
   transform:translate(-50%,-50%) rotate(45deg)
@@ -33,53 +38,67 @@ body.frontier #keep-panel .banner h2{font:800 28px/1 var(--serif);margin:2px 0 0
 .frontier #keep-panel .forge-wallet>span{justify-content:center}
 .frontier #keep-panel .forge-wallet b{font:800 20px/1 var(--serif)}
 .frontier #keep-panel .forge-wallet small{font:650 13px Inter;margin-left:5px;color:#f1d8aa}
-#keep-pages{display:flex;align-items:stretch;gap:3px;position:relative;flex:none;background:#120c09;padding:3px 0}
+#keep-pages{display:flex;align-items:stretch;gap:1px;flex:none;background:#866134;border-bottom:1px solid #a27942}
 body.frontier #keep-panel #keep-pages button{
-  flex:1;display:flex;align-items:center;justify-content:center;gap:10px;margin:0;
-  font:750 17px/1.1 var(--serif);text-shadow:var(--chisel);color:#eed5a0;
-  min-height:40px;padding:6px;border:0;box-shadow:none;background:none;border-image:var(--oak)
+  flex:1;display:flex;align-items:center;justify-content:center;gap:9px;margin:0;
+  font:750 16px/1.1 var(--serif);text-shadow:var(--chisel);color:#d7bf95;
+  min-height:42px;padding:6px;border:0;box-shadow:inset 0 2px 8px #06030399;background:var(--wood)
 }
-body.frontier #keep-panel #keep-pages button[aria-pressed=true]{border-image:var(--lapis);color:#fff2c4}
+body.frontier #keep-panel #keep-pages button[aria-pressed=true]{
+  background:var(--blue);box-shadow:inset 0 -3px #f1c671,inset 0 1px #ffdfa350;color:#fff2c4
+}
+#keep-pages svg{width:19px;height:19px;fill:currentColor;stroke:none;filter:drop-shadow(0 1px 1px #000)}
+#keep-pages [aria-pressed=true] svg{color:#ffdb8f}
 #housing{
   background:linear-gradient(90deg,#15100b80,#140b04c9),var(--timber) center/cover;
-  display:flex;align-items:center;gap:16px;padding:6px 18px;border-block:1px solid #946736;
+  display:flex;align-items:center;gap:16px;padding:8px 18px;border-bottom:1px solid #946736;
   box-shadow:inset 0 2px 7px #050300;color:#f6dfb5
 }
 #housing .house-badge{display:flex;align-items:center;gap:7px;font:700 15px var(--serif)}
 #housing .house-badge i{width:46px;height:46px;background:url(../assets/ui/cottage.svg) center/contain no-repeat}
 #house-count{white-space:nowrap}
 #house-places{display:flex;align-items:center;gap:9px;border-left:1px solid #ae8550;padding-left:16px}
-#house-places strong{display:block;font:750 16px var(--serif)}
-#used-places{color:#ffe195;white-space:nowrap}
-#housing.full #used-places{color:#ffaf63}
+#house-places strong{display:block;font:700 14px var(--serif)}
+#house-places strong:after{
+  content:'';display:block;margin-top:4px;height:4px;border-radius:1px;box-shadow:0 0 0 1px #92683580;
+  background:linear-gradient(90deg,var(--fill,#edbc68) var(--occupied),#120e0d var(--occupied))
+}
+#used-places{color:var(--fill,#ffe195);white-space:nowrap;font:700 14px Inter}
+#housing.full{--fill:#ffaf63}
+body.frontier #keep-panel #crew :where([data-hire],[data-industry],#build-house){
+  display:flex;align-items:center;justify-content:center;gap:9px;padding:6px 10px;margin:6px 0 0;
+  background:var(--oak-button);box-shadow:var(--bevel);border:1px solid #ba9157;border-radius:3px;
+  font:750 14px/1.2 var(--serif);color:#ffedbf;text-shadow:var(--chisel)
+}
 body.frontier #keep-panel #crew #build-house{
-  margin:0 0 0 auto;width:auto;min-height:45px;padding:6px 15px;gap:10px;
-  display:flex;align-items:center;justify-content:center;white-space:nowrap;
-  color:#fff1c3;font:750 15px/1.15 var(--serif);text-shadow:var(--chisel);
-  box-shadow:none;border:0;border-image:var(--oak);background:none
+  margin:0 0 0 auto;width:auto;min-height:44px;padding-inline:15px;white-space:nowrap
 }
 #build-house b{color:#ffe07a}
-body.frontier #keep-panel #crew #housing.full #build-house:enabled{filter:brightness(1.12);border-image:var(--lapis)}
-#housing #build-house:disabled{filter:saturate(.45)}
+body.frontier #keep-panel #crew :is([data-hire],#housing.full #build-house):enabled{
+  background:var(--blue);border-color:#e4b360;color:#fff3cb
+}
+body.frontier #keep-panel #crew :is([data-hire],[data-industry],#build-house):disabled{
+  background:linear-gradient(#272329b8,#141419dc),var(--slate);box-shadow:inset 0 1px 4px #080509bb;
+  color:#bdb4a5;border-color:#675947
+}
 #keep-page.ready:after{content:'↑';color:#f8da7e}
 .frontier #keep-panel .building-content{padding:0;position:relative;background:var(--wood)}
 .frontier #keep-panel #keep-note{margin:0;text-align:center;padding:6px;background:#13100e}
-.frontier #keep-panel #expansion{padding:0 12px 12px;min-height:360px}
-.frontier #keep-panel #expansion .rule-title{display:none}
-.frontier #keep-panel #expansion .unlocks span{max-width:24%}
+
+/* Give both illustrated trades the same space, including the order controls. */
 .work-yard{
-  position:relative;isolation:isolate;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding-bottom:10px;
-  box-shadow:inset 0 0 7px #0c0806;background:var(--wood)
+  position:relative;isolation:isolate;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding-bottom:12px;
+  box-shadow:inset 0 0 7px #0c0806;background:linear-gradient(#120c0b,#20150fcc),var(--timber) center/cover
 }
 .work-yard:before{
   content:'';position:absolute;inset:0 0 auto;height:var(--scene);z-index:-1;
-  background:linear-gradient(0deg,#100906 0%,#0b0707a0 14%,transparent 36%),
+  background:linear-gradient(0deg,#130d0c 0%,#0b0707b0 16%,transparent 44%),
     url(../assets/ui/keep-workers.webp) center 25%/cover no-repeat;
   box-shadow:inset 0 4px 14px #1b0c06af,inset 0 0 0 1px #dbb36c59
 }
 .work-yard:after{
-  content:'';position:absolute;inset:calc(var(--scene) - 4px) auto 0 50%;width:3px;
-  transform:translateX(-50%);background:linear-gradient(90deg,#140b09,#ad8153,#100806)
+  content:'';position:absolute;inset:calc(var(--scene) - 20px) auto 0 50%;width:1px;
+  background:linear-gradient(transparent,#a47c4e 24%,#a47c4e 75%,transparent)
 }
 #crew .work-site{
   --yield:#ffda80;display:flex;flex-direction:column;align-items:stretch;text-align:center;
@@ -87,34 +106,36 @@ body.frontier #keep-panel #crew #housing.full #build-house:enabled{filter:bright
 }
 #crew [data-resource=lumber]{--yield:#c5e9a5}
 #crew .work-site h3{
-  height:var(--scene);display:flex;align-items:center;flex-direction:column;justify-content:end;gap:4px;margin:0;
-  font:850 clamp(20px,3.7vw,25px)/1.35 var(--serif);color:#fff1bb;
+  height:var(--scene);display:flex;align-items:center;flex-direction:column;justify-content:end;gap:6px;margin:0;
+  font:850 clamp(20px,3.7vw,24px)/1.2 var(--serif);color:#fff1bb;
   text-shadow:0 2px 2px #170701,0 0 5px #160800,0 0 10px #070504;letter-spacing:.03em
 }
-#crew .load-line{margin-top:7px;color:var(--yield);font:650 13px/1.5 Inter;font-variant-numeric:tabular-nums}
+#crew .load-line{margin-top:6px;color:var(--yield);font:650 13px/1.5 Inter;font-variant-numeric:tabular-nums}
 #crew .due{font:inherit}
-#crew .ranks{display:inline-flex;gap:7px;padding:0 7px 4px}
+#crew .ranks{display:inline-flex;align-items:center;gap:7px;padding:0 7px 3px}
+#crew .ranks:before,#crew .ranks:after{
+  content:'';height:1px;width:clamp(26px,8vw,70px);background:linear-gradient(90deg,transparent,#e8ba6877)
+}
+#crew .ranks:after{transform:rotate(180deg)}
 #crew .ranks i{width:7px;height:7px;transform:rotate(45deg);border:1px solid #b79b6d;background:#110c09}
 #crew .ranks i.lit{background:var(--yield);box-shadow:0 0 5px var(--yield)}
-#crew .staffing{display:flex;align-items:center;justify-content:center;gap:10px;margin:6px 0}
+#crew .staffing{display:flex;align-items:center;justify-content:center;gap:10px;margin:7px 0 4px}
 #crew .staffing>span{display:flex;align-items:center;justify-content:center;gap:5px;flex:0 1 82px}
 #crew .staffing svg{width:20px;height:20px;fill:#ebc68a;stroke:none;filter:drop-shadow(0 1px 1px #000)}
 #crew .staffing strong{font:800 21px/1 var(--serif);color:#ffe5a9}
 body.frontier #keep-panel #crew .staffing button{
-  width:35px;min-height:35px;flex:none;border-radius:50%;margin:0;padding:0;
-  border:2px ridge #d1a465;box-shadow:0 2px 2px #050408,inset 0 0 0 2px #20130a;
+  width:38px;min-height:38px;flex:none;border-radius:50%;margin:0;padding:0;
+  border:1px solid #d1a465;box-shadow:var(--bevel);
   font:800 23px/1 Georgia,serif;color:#ffe19a;text-shadow:var(--chisel);
   background:radial-gradient(circle at 40% 20%,#58442c,#271810 60%,#100a09)
 }
-body.frontier #keep-panel #crew .staffing button:disabled{filter:saturate(.52) brightness(.72)}
-body.frontier #keep-panel #crew :is([data-hire],[data-industry]){
-  display:flex;align-items:center;justify-content:center;gap:7px;min-height:44px;margin:4px 0 0;padding:4px 9px;
-  font:750 clamp(13px,2.4vw,15px)/1.15 var(--serif);text-shadow:var(--chisel);color:#fff2cd;
-  background:none;box-shadow:none;border:none;border-image:var(--lapis)
+body.frontier #keep-panel #crew .staffing button:disabled{
+  color:#897e6b;border-color:#5e5140;background:#171314;box-shadow:inset 0 2px 3px #0007
 }
-body.frontier #keep-panel #crew [data-industry]{font-size:13px;min-height:40px;color:#f2d7a8;border-image:var(--oak)}
-body.frontier #keep-panel #crew :is([data-industry],[data-hire]):disabled{filter:saturate(.6) brightness(.86)}
-body.frontier #keep-panel #crew button:focus-visible{outline-offset:0}
+body.frontier #keep-panel #crew [data-hire]{min-height:44px}
+body.frontier #keep-panel #crew [data-industry]{font-size:13px;min-height:40px}
+body.frontier #keep-panel #crew button:enabled:hover{border-color:#ffdb8e}
+body.frontier #keep-panel button:focus-visible{outline-offset:0}
 #crew .trade-terms{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
 #crew button .price{font:750 13px Inter;gap:6px}
 #crew .trade-terms .price span{gap:2px}
@@ -131,55 +152,103 @@ body.frontier #keep-panel #crew button:focus-visible{outline-offset:0}
 #crew #crew-note{font:italic 15px/1.2 Georgia,serif;color:#f6dfb7;margin:0}
 #crew #crew-note:empty{display:none}
 body.frontier #keep-panel :is(#refund-worker,#dismiss-worker){
-  flex:none;width:auto;margin:0;min-height:34px;font:700 12px var(--serif);
-  padding:4px 14px;color:var(--gilt);border:0;background:none;box-shadow:none;border-image:var(--oak)
+  flex:none;width:auto;margin:0;min-height:34px;font:650 12px Inter;
+  padding:4px 14px;color:#ebcb99;border:1px solid #896741;border-radius:3px;background:#33241777;box-shadow:none
 }
 .frontier #keep-panel #forecast{
   margin:0;justify-content:space-around;border:0;border-top:2px ridge #d8af71;
   background:linear-gradient(#1f304265,#08111dd4),var(--slate)
 }
-@media(max-width:695px),(max-height:610px){
+/* Keep upgrade rows use the same tier order, art and cost as the town. */
+.frontier #keep-panel #expansion{padding:0 12px 12px}
+.frontier #keep-panel #expansion .rule-title{display:none}
+.frontier #keep-panel #keep-levels section{
+  --tier:#f6c773;--cloth:var(--blue);min-height:calc(98px + var(--scene) / 2);
+  padding:14px 18px;border-color:#cd9e54;box-shadow:inset 0 0 0 2px #070a11,0 2px 4px #040304
+}
+.frontier #keep-panel #keep-levels .built{--tier:#addbae;--cloth:linear-gradient(#316051,#102921);border-color:#719477}
+.frontier #keep-panel #keep-levels .locked{--tier:#c5b492;--cloth:var(--slate);border-color:#776349}
+.frontier #keep-panel #keep-levels section:before{opacity:1;width:65%}
+.frontier #keep-panel #keep-levels .locked:before{opacity:.7}
+.frontier #keep-panel #keep-levels section:after{background:linear-gradient(45deg,#0a0c12e6,transparent 78%)}
+.frontier #keep-panel #keep-levels header{
+  justify-content:flex-start;gap:13px;font-size:21px;color:#ffe8b2
+}
+#keep-levels .tier{
+  color:var(--tier);background:var(--cloth);border:1px solid currentColor;box-shadow:var(--bevel);
+  border-radius:2px;padding:6px 10px;font:800 14px/1.15 var(--serif);white-space:nowrap;text-align:center
+}
+.frontier #keep-panel #keep-levels header>.price{
+  margin-left:auto;gap:13px;padding:7px 12px;background:#0c0a0be6;border-color:#a57b44;border-radius:3px;
+  font:750 14px Inter
+}
+.frontier #keep-panel #keep-levels header button:not(.inspect-building){
+  margin-left:auto;min-height:36px;border:1px solid #dcb56e;background:var(--blue);box-shadow:var(--bevel);border-radius:3px
+}
+.frontier #keep-panel #keep-levels p{margin:8px 0 15px;font-size:13px;color:#efdfbd}
+.frontier #keep-panel .unlocks{display:grid;grid-template-columns:repeat(4,minmax(0,88px));gap:4px}
+.frontier #keep-panel .unlocks span{max-width:none;min-width:0;gap:6px;font-size:12px}
+.frontier #keep-panel .unlocks .art{
+  width:clamp(36px,calc(var(--scene) * .34),57px);height:auto;aspect-ratio:1;border-color:var(--tier);
+  box-shadow:0 0 0 2px #0a0a0f,0 2px 5px #060305,inset 0 0 0 1px #1e1910cc
+}
+.frontier #keep-panel #upgrade-keep{
+  min-height:48px;border-radius:3px;box-shadow:var(--bevel);font:750 16px var(--serif);text-transform:none
+}
+.frontier #keep-panel #upgrade-keep:enabled{border:1px solid #e4b360;background:var(--blue);filter:none}
+.frontier #keep-panel #upgrade-keep:enabled:hover{filter:brightness(1.2)}
+.frontier #keep-panel #upgrade-keep .price{font:750 14px Inter}
+.frontier #keep-panel #upgrade-keep:disabled{color:#dfd5c2;background:linear-gradient(#33291ecf,#171413ec),var(--slate)}
+@media(max-width:695px),(max-height:675px){
   #housing{gap:8px;padding:5px 8px}
   #house-places{padding-left:8px;gap:5px}
   #house-places strong{font-size:14px}
   body.frontier #keep-panel #crew #build-house{flex-direction:column;gap:3px;min-height:42px;font-size:13px;padding:6px 13px}
-  body.frontier #keep-panel #crew :is([data-hire],[data-industry]){flex-direction:column;gap:2px;min-height:46px}
+  body.frontier #keep-panel #crew :is([data-hire],[data-industry]){flex-direction:column;gap:3px;min-height:50px}
 }
-@media(max-width:565px),(max-height:610px){
-  body.frontier #keep-panel{padding:10px;--scene:min(29vw,160px)}
-  .frontier #keep-panel .banner{gap:6px;padding:6px 7px}
-  .frontier #keep-panel .banner .crest{width:35px;height:35px}
+@media(max-width:565px),(max-height:675px){
+  body.frontier #keep-panel{padding:10px;--scene:clamp(94px,min(32vw,calc(94dvh - 502px)),156px)}
+  .frontier #keep-panel .banner{gap:7px;padding:5px 9px}
+  .frontier #keep-panel .banner .crest{width:46px;height:46px}
   body.frontier #keep-panel .banner h2{font-size:19px}
   .frontier #keep-panel #keep-house{font-size:9px;letter-spacing:0}
-  .frontier #keep-panel #keep-wave{font-size:12px;padding:6px 8px;text-align:center;max-width:112px}
+  .frontier #keep-panel #keep-wave{font-size:12px;padding:5px 8px;text-align:center;max-width:112px;text-wrap:balance}
   .frontier #keep-panel .forge-wallet{font-size:12px}
   .frontier #keep-panel .forge-wallet b{font-size:16px}
   .frontier #keep-panel .forge-wallet small{font-size:10px;margin-left:1px}
-  body.frontier #keep-panel #keep-pages button{font-size:14px;min-height:36px;gap:5px}
+  body.frontier #keep-panel #keep-pages button{font-size:13px;min-height:40px;gap:5px}
+  #keep-pages svg{width:15px;height:15px}
   #housing .house-badge{flex-direction:column;gap:0;font-size:10px;text-align:center}
   #housing .house-badge i{width:29px;height:24px}
   #house-places strong{font-size:12px;text-align:center}
-  #used-places{display:block;font-size:15px}
-  #crew .work-site{padding:0 6px}
+  #used-places{display:block;font-size:13px}
+  #crew .work-site{padding:0 8px}
   #crew .work-site h3{font-size:18px}
   #crew .load-line{font-size:11px;margin-top:5px}
   #crew .ranks{gap:6px}
   #crew .ranks i{width:6px;height:6px}
-  #crew .staffing{gap:2px;margin:6px 0 3px}
+  #crew .staffing{gap:2px;margin:7px 0 4px}
   #crew .staffing strong{font-size:18px}
   #crew .staffing svg{width:17px;height:17px}
-  body.frontier #keep-panel #crew .staffing button{width:33px;min-height:33px}
   body.frontier #keep-panel #crew :is([data-hire],[data-industry]){
-    min-height:46px;flex-direction:column;gap:1px;font-size:13px;padding-inline:4px
+    font-size:13px;padding-inline:4px
   }
-  body.frontier #keep-panel #crew [data-industry]{font-size:12px;min-height:41px}
+  body.frontier #keep-panel #crew [data-industry]{font-size:12px;min-height:46px}
   #crew button .price{font-size:12px}
   #crew button .income{font-size:11px;padding-left:5px}
   #crew .trade-terms{gap:5px}
   #crew #crew-note{font-size:13px}
   #crew .crew-foot{min-height:45px;padding-block:5px;gap:5px}
   body.frontier #keep-panel :is(#refund-worker,#dismiss-worker){font-size:11px;padding:4px 8px}
-  .frontier #keep-panel #expansion{min-height:0}
+  .frontier #keep-panel #expansion{padding:0 8px 8px}
+  .frontier #keep-panel #keep-levels section{padding:10px;min-height:calc(110px + var(--scene) / 2)}
+  .frontier #keep-panel #keep-levels header{gap:7px;font-size:16px}
+  #keep-levels .tier{font-size:12px;padding:6px 7px}
+  .frontier #keep-panel #keep-levels header>.price{font-size:12px;gap:8px;padding:6px}
+  .frontier #keep-panel #keep-levels header button:not(.inspect-building){min-height:31px;width:70px}
+  .frontier #keep-panel #keep-levels p{margin:6px 0 10px;font-size:12px}
+  .frontier #keep-panel .unlocks span{font-size:11px}
+  .frontier #keep-panel #upgrade-keep{font-size:14px}
 }
 @media(max-width:380px){
   #housing{gap:4px;padding-inline:3px}
@@ -187,15 +256,17 @@ body.frontier #keep-panel :is(#refund-worker,#dismiss-worker){
   #house-places strong{font-size:11px}
   body.frontier #keep-panel #crew #build-house{padding-inline:7px;font-size:11px}
   .frontier #keep-panel .forge-wallet>span{gap:3px;flex-wrap:wrap}
+  .frontier #keep-panel .forge-wallet:after{display:none}
   body.frontier #keep-panel #crew [data-hire]{font-size:11px}
   .frontier #keep-panel #keep-house{display:none}
-  .frontier #keep-panel .banner .crest{width:29px;height:29px}
+  .frontier #keep-panel .banner .crest{width:40px;height:40px}
   .frontier #keep-panel #keep-wave{font-size:11px;max-width:95px}
   #crew button .trade-terms .price{font-size:11px;gap:4px}
   #crew button .income{font-size:10px;padding-left:4px}
   #crew .work-site{padding:0 4px}
-  body.frontier #keep-panel #crew .staffing button{width:30px}
+  body.frontier #keep-panel #crew .staffing button{width:34px;min-height:34px}
   body.frontier #keep-panel #keep-pages button{font-size:12px}
+  #keep-pages svg{display:none}
   #crew .work-site h3{font-size:15px}
   .frontier #keep-panel #forecast{gap:4px;padding:5px 4px;flex-wrap:nowrap}
   #keep-panel #forecast>span:first-child{text-align:center}
@@ -203,11 +274,73 @@ body.frontier #keep-panel :is(#refund-worker,#dismiss-worker){
   #keep-panel #forecast :is(.gold-stock,.wood-stock){display:grid;grid-template-columns:auto auto;row-gap:1px}
   #keep-panel #forecast small{grid-column:1/-1;text-align:center}
 }
-@media(max-height:500px) and (orientation:landscape){
-  body.frontier #keep-panel{--scene:92px}
-  .frontier #keep-panel .banner{padding:3px 8px}
+@media(max-width:380px),(min-width:560px) and (max-height:625px){
+  .frontier #keep-panel #keep-levels header{gap:5px;font-size:14px}
+  #keep-levels .tier{font-size:11px;padding:5px}
+  .frontier #keep-panel #keep-levels header>.price{font-size:11px;gap:6px;padding:5px}
+  .frontier #keep-panel .unlocks span{font-size:10px}
+}
+@media(max-width:559px) and (max-height:610px){
+  body.frontier #keep-panel{--scene:84px;max-height:98dvh}
+  .frontier #keep-panel .banner,.frontier #keep-panel .forge-wallet{padding-block:3px}
+  body.frontier #keep-panel #keep-pages button{min-height:36px}
+  .work-yard{padding-bottom:7px}
+  .frontier #keep-panel #keep-levels section{min-height:137px;padding-block:6px}
+}
+/* Landscape phones keep both orders and both upgrade paths within reach. */
+@media(min-width:560px) and (max-height:625px){
+  body.frontier #keep-panel{--scene:clamp(24px,calc(94dvh - 329px),144px)}
+  .frontier #keep-panel .banner{padding:2px 8px}
+  .frontier #keep-panel .banner .crest{width:36px;height:36px}
   .frontier #keep-panel #keep-wave{max-width:none}
-  #crew .staffing{margin:2px 0}
   .frontier #keep-panel .forge-wallet{padding:4px 0}
-  body.frontier #keep-panel #keep-pages button{min-height:28px;padding-block:3px}
+  body.frontier #keep-panel #keep-pages button{min-height:32px;padding-block:3px}
+  #housing{padding:4px 10px;gap:12px}
+  #housing .house-badge{flex-direction:row;gap:6px;font-size:13px}
+  #used-places{display:inline}
+  body.frontier #keep-panel #crew #build-house{flex-direction:row;gap:10px;min-height:34px}
+  .work-yard{padding:0 0 6px}
+  #crew .work-site{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+  #crew .work-site h3{grid-column:1/-1;flex-direction:row;align-items:end;justify-content:center;font-size:16px}
+  #crew .ranks{padding-bottom:6px}
+  #crew .ranks:before,#crew .ranks:after{display:none}
+  #crew .staffing,#crew .load-line{margin:0;align-self:center}
+  body.frontier #keep-panel #crew .staffing button{width:33px;min-height:33px}
+  body.frontier #keep-panel #crew :is([data-hire],[data-industry]){
+    margin:0;min-height:44px;font-size:12px;padding:4px 2px;gap:2px
+  }
+  #crew button .trade-terms .price{font-size:11px;gap:4px}
+  #crew button .income{font-size:10px;padding-left:4px}
+  #crew .crew-foot{min-height:37px;padding:3px}
+  body.frontier #keep-panel :is(#refund-worker,#dismiss-worker){min-height:30px}
+  .frontier #keep-panel #forecast{padding-block:4px}
+  #keep-levels{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+  .frontier #keep-panel #keep-levels section{padding:6px;min-height:calc(108px + var(--scene))}
+  .frontier #keep-panel #upgrade-keep{min-height:39px}
+}
+@media(min-width:560px) and (max-height:405px){
+  .work-yard:before{background:var(--wood)}
+  #crew .work-site h3{align-items:center}
+}
+@media(min-width:560px) and (max-height:625px) and (max-width:635px){
+  #crew .work-site{padding:0 4px}
+  body.frontier #keep-panel #crew [data-hire]{font-size:11px}
+  .frontier #keep-panel #keep-levels header{font-size:13px;gap:3px}
+}
+@media(min-width:560px) and (max-height:370px){
+  body.frontier #keep-panel{--scene:22px;max-height:98dvh}
+  .frontier #keep-panel .banner{padding-block:0}
+  .frontier #keep-panel .forge-wallet{padding-block:2px}
+  body.frontier #keep-panel #keep-pages button{min-height:28px}
+  #housing{padding-block:2px}
+  body.frontier #keep-panel #crew #build-house{min-height:30px;padding-block:4px}
+  .work-yard{padding-bottom:3px}
+  #crew .work-site{gap:2px}
+  #crew .crew-foot{min-height:30px;padding:1px}
+  body.frontier #keep-panel :is(#refund-worker,#dismiss-worker){min-height:28px}
+  .frontier #keep-panel #forecast{padding-block:1px}
+  .frontier #keep-panel #expansion{padding-bottom:3px}
+  .frontier #keep-panel #keep-levels section{min-height:0;margin-top:4px}
+  .frontier #keep-panel #keep-levels p{margin:4px 0;font-size:11px}
+  .frontier #keep-panel #upgrade-keep{min-height:34px;margin-top:3px}
 }

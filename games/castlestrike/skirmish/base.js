@@ -1,8 +1,9 @@
-import { KEEP_COST, keepName, TROOPS, unlock } from './lineup.js';
+import { COLORS, KEEP_COST, keepName, TROOPS, unlock } from './lineup.js';
 import { KEEP_WOOD, spendableGold } from './frontier.js';
 import { ARMIES } from './armies.js';
 import { portrait } from './cards.js';
 import { price, townIcon } from './workforce.js';
+import { paintKeep } from './settlement.js';
 
 const $=id=>document.getElementById(id);
 const buildings=[
@@ -21,12 +22,19 @@ export function keepUpgrade(leader){
 
 export function initBase({show,order,match,openForge,workforce}){
   const panel=$('keep-panel'),buy=$('upgrade-keep');
+  const keepArt=document.createElement('canvas');
+  keepArt.width=keepArt.height=160;
+  panel.querySelector('.crest').replaceChildren(keepArt);
   const leader=()=>match().muster.leaders[0];
   const site=key=>document.querySelector('[data-work="'+key+'"]');
   const lumberCost=keep=>workforce?KEEP_WOOD[keep]:0;
   function renderKeep(reason){
     const {keep,faction}=leader();
     panel.dataset.house=faction;
+    if(keepArt.dataset.level!==String(keep)){
+      paintKeep(keepArt,keep,COLORS[0]);
+      keepArt.dataset.level=keep;
+    }
     $('keep-house').textContent=ARMIES[faction].name;
     $('keep-title').textContent=keepName(keep);
     $('keep-note').hidden=!!workforce&&!reason;
@@ -36,9 +44,11 @@ export function initBase({show,order,match,openForge,workforce}){
       const recruits=TROOPS[faction].filter(d=>unlock(d)===tier);
       const title=available||!workforce?'<strong>'+name+'</strong>':
         '<button class="inspect-building" data-open="'+key+'" data-hint="'+detail+'" aria-label="Preview '+name+'">'+name+' ›</button>';
+      const level='<b class="tier">'+keepName(tier)+'</b>';
+      const action=available?'<button data-open="'+key+'" data-hint="'+detail+'" aria-label="Open '+name+'">Open</button>':
+        price(KEEP_COST[tier-1],lumberCost(tier-1));
       return '<section class="'+(available?'built':tier===keep+1?'next':'locked')+'" data-building="'+key+'">'+
-        '<header>'+title+
-        (available?'<button data-open="'+key+'" data-hint="'+detail+'" aria-label="Open '+name+'">Open</button>':'<span>'+keepName(tier)+' · '+price(KEEP_COST[tier-1],lumberCost(tier-1))+'</span>')+'</header>'+
+        '<header>'+level+title+action+'</header>'+
         '<p>'+(key==='armory'?'Army damage, health &amp; speed':'3 new skills per unit')+'</p>'+
         '<div class="unlocks">'+recruits.map(d=>'<span>'+portrait(d.id)+d.name+'</span>').join('')+'</div></section>';
     }).join('');

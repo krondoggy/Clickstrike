@@ -35,11 +35,24 @@
 .frontier #arena #field #sites [data-work=armory]{--accent:#ffa762}
 .frontier #arena #field #sites [data-work=academy]{--accent:#a3e3ff}
 .frontier #arena #field #sites [data-work=hall]{
-  --accent:#ffcf6f;min-width:109px;
-  background:linear-gradient(#1f4062f7,#0c1a30fa);font-size:clamp(13px,1vw,17px);border-color:#efbf6b;
+  --accent:#ffcf6f;min-width:109px;z-index:2;
+  background:linear-gradient(#2b5078f7,#0c1a30fa 76%);font-size:clamp(13px,1vw,17px);border-color:#efbf6b;
+}
+/* Match the full height from the gate steps to the top of the standard. */
+.frontier #arena #field #sites [data-work=hall]::before{
+  left:50%;transform:translateX(-50%);width:calc(var(--model)*1.2);
+  height:calc(var(--model)*1.92);border-radius:34% 34% 20% 20% / 22% 22% 13% 13%;
+}
+.frontier #arena #field #sites [data-houses="10"]::before{
+  width:calc(var(--model)*4.43);transform:translateX(-42%);
 }
 .frontier #arena #field #sites [data-work=hall].ready{
   border-color:#ffed95;box-shadow:inset 0 0 0 2px #241b13,0 0 0 1px #000,0 0 9px #ffd356c4;
+}
+.frontier #arena #field #sites [data-work=hall].ready span::after{
+  content:"";display:inline-block;width:.77em;height:.87em;margin-left:6px;
+  background:linear-gradient(#fffbd6,#ffb632);vertical-align:-.02em;
+  clip-path:polygon(50% 0,100% 54%,71% 54%,71% 100%,29% 100%,29% 54%,0 54%);
 }
 .frontier #arena #field #sites [data-work=village].full{--accent:#ff9364;color:#ffad7a}
 .frontier #arena #field #sites button.unbuilt{
