@@ -2,6 +2,7 @@ import { TROOPS } from './armies.js';
 import { portrait } from './cards.js';
 import { summary } from './online.js';
 import { record, statsFor } from './lobby.js';
+import { AI_TIERS, tierFor } from './ai-tiers.js';
 
 const $=id=>document.getElementById(id);
 const MODE_KEY='frontier-menu-mode';
@@ -38,6 +39,23 @@ export function initModes(){
   const offline=$('online').hidden&&$('invite').hidden;
   choose(offline||saved==='ai'||(!saved&&!$('continue').hidden)?'ai':'online');
   return {choose};
+}
+
+// The vs AI tab shows the ranked ladder. The arena's lobby reports the
+// player's rating when this page can read it; otherwise new players start
+// at the tier nearest 1,000.
+export function initLadder(){
+  function show(rating){
+    const known=rating!=null,current=tierFor(known?rating:1000);
+    $('menu-tiers').innerHTML=AI_TIERS.map((t,i)=>'<li'+(i===current?' aria-current="step"':'')+'>'+
+      '<b>'+t.name+'</b><span>'+t.rating+'</span>'+(i===current?'<small>'+(known?'Your tier':'Start')+'</small>':'')+'</li>').join('');
+    $('ladder-note').textContent=known?
+      'Your vs AI rating is '+rating+'. '+(current<AI_TIERS.length-1?'Win to face the next tier.':'You face the strongest AI.'):
+      'Win to climb. Each tier fights harder and is worth more rating.';
+    $('ranked-ai-label').textContent='Battle the '+AI_TIERS[current].name+' AI';
+  }
+  document.addEventListener('ai-rating',e=>show(e.detail));
+  show(null);
 }
 
 // What the Online tab says depends on what this copy of the site can reach.

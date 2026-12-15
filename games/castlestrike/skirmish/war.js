@@ -1,7 +1,7 @@
 import { RenderBudget } from './render-budget.js';
 import { initOnline } from './lobby.js';
 import { initFriends } from './friend-lobby.js';
-import { initHall, initModes, describeOnline } from './hall.js';
+import { initHall, initModes, describeOnline, initLadder } from './hall.js';
 import { initHints } from './hints.js';
 import { bindPlacement, bindRecruitDrag, formationHistory, locateMarker } from './placement.js';
 import { serviceSheet, pathChoices, scoreboard, matchHonors } from './reports.js';
@@ -1103,6 +1103,7 @@ if(frontier&&!arenaPage&&arenaHost){
 if(frontier&&location.protocol!=='file:'&&window.isSecureContext)initFriends(multiplayer);
 if(frontier){
   initModes();
+  initLadder();
   describeOnline();
   initHall(arenaPage?'':arenaHost||null);
 }else{
