@@ -75,6 +75,18 @@ async function check(width,height,touch){
   assert.equal(await page.evaluate(()=>castleStrike.battlefield.bases.length),6);
   assert.ok(await page.evaluate(()=>castleStrike.battlefield.baseOnly));
   assert.equal(await page.locator('#sites button:visible').count(),6);
+  // Both the sign and the landmark should be selectable when signs are
+  // moved outside the town on a tall screen.
+  assert.deepEqual(await page.evaluate(()=>{
+    const f=castleStrike.battlefield,field=document.getElementById('field').getBoundingClientRect();
+    return [...document.querySelectorAll('#sites button')].flatMap(b=>{
+      const key=b.dataset.work||'mine'+b.dataset.site,{x,z}=f.sites[key];
+      const model=f.project(x,z+(key==='mine1'?4:key==='village'?3:0),key==='hall'?5:2);
+      const rect=b.getBoundingClientRect();
+      const hit=(px,py)=>document.elementFromPoint(px,py)?.closest('button')===b;
+      return hit(field.x+model.x,field.y+model.y)&&hit(rect.x+rect.width/2,rect.y+rect.height/2)?[]:[key];
+    });
+  }),[]);
   assert.equal(await page.textContent('#population'),'Pop. 0/10');
   assert.deepEqual(await crew(),[]);
   await click('#sites [data-assign=gold]');
@@ -128,6 +140,8 @@ async function check(width,height,touch){
   await click('#keep-panel .close');
   await click('#sites [data-assign=lumber]');
   assert.deepEqual(await crew(),['lumber']);
+  assert.equal(await page.textContent('#sites [data-assign=lumber] .staff strong'),'1');
+  assert.equal(await page.textContent('#sites [data-assign=gold] .staff strong'),'0');
   await click('#harvest [data-assign=gold]');
   assert.deepEqual(await crew(),['gold']);
   await click('[data-unit=footman]');

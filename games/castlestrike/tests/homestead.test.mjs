@@ -46,6 +46,45 @@ test('A reused full map shows only active estates as team sizes change',()=>{
   }
 });
 
+test('Each house replaces one orchard plot on either bank and rematches restore the trees',()=>{
+  const {frame,leaders,scene,field}=districtScene();
+  for(const i of [0,3]){
+    const home=()=>frame(estates[i].x,128);
+    home();
+    const [houses,trees]=scene.children[i].children.filter(node=>node.isInstancedMesh);
+    const detailed=houses.geometry;
+    for(let n=1;n<=MAX_HOUSES;n++){
+      leaders[i].houses=n;
+      home();
+      assert.equal(houses.count,n);
+      assert.equal(trees.count,MAX_HOUSES-n);
+      const a=new THREE.Matrix4(),b=new THREE.Matrix4();
+      houses.getMatrixAt(n-1,a);
+      trees.getMatrixAt(MAX_HOUSES-n,b);
+      assert.deepEqual(a.elements,b.elements);
+    }
+    frame(0,478);
+    assert.notEqual(houses.geometry,detailed);
+    foundKeep(leaders[i]);
+    home();
+    assert.equal(houses.geometry,detailed);
+    assert.equal(trees.count,MAX_HOUSES-1);
+    field.sun.shadow.needsUpdate=false;
+    home();
+    assert.equal(field.sun.shadow.needsUpdate,false);
+  }
+});
+
+test('A valley full of upgraded workshops and cottages stays within the static scenery budgets',()=>{
+  const {frame,leaders}=districtScene();
+  for(const leader of leaders){
+    leader.houses=MAX_HOUSES;
+    leader.industry={gold:3,lumber:3};
+  }
+  assert.ok(frame(ESTATE_X,128).triangles<80000);
+  assert.ok(frame(0,478).triangles<150000);
+});
+
 test('Worker strides, loads and mine wheels advance between ticks and hold on pause',()=>{
   const {frame,field,leaders,scene,state}=districtScene();
   const miner={site:'gold',job:'gold',distance:2100,work:30};

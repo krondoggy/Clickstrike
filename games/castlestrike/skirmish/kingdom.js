@@ -1,6 +1,7 @@
 import * as THREE from '../vendor/three.module.js';
+import { stampTown } from './town-ground.js';
 import { part, bakedMesh } from '../src/model-parts.js';
-import { FIELD, TOWER_Z, KEEP_X, INNER_X, OUTER_X, CAMPS, works, estate, estates, ESTATE_DEPTH } from './board.js';
+import { FIELD, TOWER_Z, KEEP_X, INNER_X, OUTER_X, CAMPS, works, estate, estates } from './board.js';
 
 const {bridgeZ,battlefieldZ}=FIELD;
 const TAU=Math.PI*2;
@@ -60,14 +61,6 @@ export function paintRoad(world,frontier=false,budget,sizePerSide=3){
   for(const sign of frontier?[1,-1]:[1]){
     c.save();c.scale(sign,1);
     c.fillStyle='#204c3870';c.fillRect(-w/2,-h/2,w/2-102,h);
-    if(frontier)for(const {z} of homes){
-      for(let j=0;j<840;j++)mark(-229+r()*99,z+ESTATE_DEPTH*(r()-.5),.6+r()*4,.6+r()*1.6,
-        ['#28452022','#acb64320','#224e4228','#7cab5c22'][j%4],r()*TAU);
-      for(let k=0;k<4;k++){
-        mark(estate.mine1.x,z+estate.mine1.z,20-k,14-k,'#123a2c60');
-        mark(estate.mine0.x,z+estate.mine0.z,15-k,11-k,'#392c235a');
-      }
-    }
     for(const width of [5.6,4.3,3.5]){
       if(sizePerSide>1)path(-103,CAMPS[1].z,-103,sizePerSide===3?CAMPS[2].z:0,width,'#b6926248');
       for(const [i,{z}] of homes.entries()){
@@ -76,13 +69,9 @@ export function paintRoad(world,frontier=false,budget,sizePerSide=3){
           path(-119,z,-119,CAMPS[i].z,width,'#c3926259');
         }
         path(frontier?(i?-119:estate.hall.x):-151,CAMPS[i].z,i?-103:-90,CAMPS[i].z,width,'#c3926259');
-        for(const a of Object.values(sites)){
-          if(frontier&&a.x<sites.hall.x){
-            const d=Math.sign(a.z);
-            path(sites.hall.x-3,z+2*d,a.x,z+a.z-d*(d<0?4:0),width*1.32,'#d4a9765c');
-          }
-          else path(a.x,z,a.x,z+a.z,width,'#af835d47');
-          mark(a.x,z+a.z,frontier?7:4.3,frontier?6:4,'#987a5050');
+        if(!frontier)for(const a of Object.values(sites)){
+          path(a.x,z,a.x,z+a.z,width,'#af835d47');
+          mark(a.x,z+a.z,4.3,4,'#987a5050');
         }
       }
     }
@@ -90,13 +79,7 @@ export function paintRoad(world,frontier=false,budget,sizePerSide=3){
       const x=-101-(frontier?127:57)*(1-r()),z=(frontier?180:98)*(r()-.5);
       mark(x,z,.12+r()*.84,.04+r()*.37,k%3?'#ffdf9e22':'#1f292843',r()*TAU);
     }
-    if(frontier)for(const {z} of homes){
-      for(const a of Object.values(sites))mark(a.x-1,z+a.z,6.4,5.7,'#0e171544');
-      for(const d of [-1,1])for(const dz of [-1.5,1.5]){
-        path(-164,z+3*d+dz,-207,z+(d<0?-10:13)+dz,.21,'#754e3360');
-        path(-164,z+3*d+dz+.24,-207,z+(d<0?-10:13)+dz+.24,.17,'#ffda9b60');
-      }
-    }
+    if(frontier)for(const {z} of homes)stampTown(c,z);
     c.restore();
   }
   for(let j=0;j<9;j++)path(-KEEP_X,0,KEEP_X,0,2*bridgeZ+1.4-j*.88,j<4?'#623f2952':'#b98f6046');

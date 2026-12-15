@@ -713,6 +713,14 @@ function layout(){
   changeText('base-view',field.baseOnly?'Formation':'My base');
   hide($('crossing'),edit);
   const scale=field.viewWidth/field.width;
+  const atHome=frontier&&field.baseOnly&&!field.cameraTarget&&Math.abs(field.width-field.townWidth)<.01&&
+    Math.abs(field.center.x-ESTATE_X)<1&&Math.abs(field.center.z)<1;
+  $('field').classList.toggle('town-view',atHome);
+  if(atHome)$('field').style.setProperty('--metre',scale+'px');
+  // Tall screens have room for signs beyond the trees. Keep the routes
+  // clear and aim the pointer for each sign at the building it controls.
+  const outside=atHome&&field.viewHeight>scale*46+195;
+  $('sites').classList.toggle('outside',outside);
   // The whole 180m road fits across a portrait screen, but the landmarks
   // are too small to tap accurately at this scale.
   const extra=field.viewHeight/2-(frontier?74:47)*scale;
@@ -740,14 +748,24 @@ function layout(){
     at(label,q.x,q.y+8);
     label.classList.toggle('compact',scale<5.5);
   }
+  const showSites=edit?!(board&&field.split)&&(!frontier||field.width<=field.townWidth+.01||scale>=4.5):scale>=7;
   for(const b of $('sites').children){
     const site=field.sites[b.dataset.work||'mine'+b.dataset.site],p=project(site.x,site.z);
-    const offset=frontier?(b.dataset.work==='village'?7:b.dataset.work==='hall'?6.1:b.dataset.assign==='gold'?5.5:4.5):3.65;
-    const y=project(site.x,site.z+offset).y+(frontier?14:0);
-    hide(b,(!edit&&scale<7)||(board&&field.split)||p.x<32||p.x>field.viewWidth-32||y<20||y+18>field.viewHeight);
+    const offset=frontier?(b.dataset.work==='village'?6.1:b.dataset.work==='hall'?5.9:b.dataset.assign==='lumber'?7:b.dataset.assign==='gold'?5.7:4.6):3.65;
+    const y=project(site.x,site.z+offset).y+(frontier?(field.viewWidth<600?12:16):0);
+    hide(b,!showSites||p.x<32||p.x>field.viewWidth-32||y<20||(!atHome&&y+18>field.viewHeight));
     if(b.hidden)continue;
     // Leave room for the widest locked label without measuring each button per frame.
-    at(b,frontier?Math.max(49,Math.min(field.viewWidth-49,p.x)):p.x,y);
+    const inset=field.viewWidth<600?45:74;
+    if(outside&&b.dataset.work!=='hall'){
+      const side=Math.sign(site.z);
+      const rail=field.viewHeight/2+side*Math.min(field.viewHeight*.31,scale*34);
+      const left=Math.max(65,Math.min(field.viewWidth-65,p.x));
+      at(b,left,rail);
+      b.classList.toggle('above',side<0);
+      b.style.setProperty('--point',p.x-left+'px');
+      b.style.setProperty('--stem',Math.max(12,Math.abs(rail-p.y)-scale*5-15)+'px');
+    }else at(b,frontier?Math.max(inset,Math.min(field.viewWidth-inset,p.x)):p.x,atHome?Math.min(y,field.viewHeight-19):y);
     b.style.setProperty('--model',Math.max(28,scale*(frontier?offset+3.2:4.4))+'px');
   }
 }

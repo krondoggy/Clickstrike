@@ -1,0 +1,98 @@
+/* Keep the active estate in daylight. In portrait the adjoining towns are
+   still visible through the trees, with the contrast of a distant valley. */
+.frontier #arena #field.town-view:before{
+  background:
+    linear-gradient(to right,#091622cc,transparent 14% 85%,#09162299),
+    linear-gradient(to bottom,#061523ed,#0c1d2adb calc(50% - 32 * var(--metre)),transparent calc(50% - 17 * var(--metre)),
+      transparent calc(50% + 15 * var(--metre)),#0c1c2be0 calc(50% + 27 * var(--metre)),#07121afa),
+    linear-gradient(to bottom,#06131f88,transparent 13% 82%,#071421b0);
+}
+.frontier #arena #field #sites button{
+  --accent:#f4c56a;
+  display:flex;align-items:center;gap:6px;min-width:92px;min-height:29px;
+  padding:5px 11px;color:#ffe7ae;border:1px solid #c3934f;border-radius:4px;
+  background:linear-gradient(#35281df2,#140f11fa),var(--timber) center/cover;
+  box-shadow:inset 0 0 0 2px #140d09,inset 0 0 0 3px #dfb56c33,0 0 0 1px #0a0806e6,0 3px 6px #0d0808a6;
+  font:700 clamp(11px,.91vw,15px)/1.15 var(--serif);text-shadow:0 1px 2px #000;
+}
+.frontier #arena #field #sites button::after{
+  content:'';position:absolute;top:-3px;left:calc(50% - 2px);width:4px;height:4px;
+  transform:rotate(45deg);background:var(--accent);box-shadow:0 0 0 1px #392318;
+}
+.frontier #arena #field #sites button:before{
+  border-radius:50%;background:transparent;
+}
+.frontier #arena #field #sites button:is(:enabled:hover,:focus-visible){
+  color:#fff8d4;border-color:#ffdf87;filter:brightness(1.18);
+}
+.frontier #arena #field #sites button:is(:enabled:hover,:focus-visible):before{
+  background:radial-gradient(ellipse,#fff3c317 32%,#ffdf7838 55%,transparent 72%);
+}
+.frontier #arena #field #sites .site-icon{
+  width:16px;height:16px;fill:var(--accent);stroke:none;filter:drop-shadow(0 1px 1px #000);
+}
+.frontier #arena #field #sites [data-assign=lumber]{--accent:#abdd70}
+.frontier #arena #field #sites [data-work=armory]{--accent:#ffa762}
+.frontier #arena #field #sites [data-work=academy]{--accent:#a3e3ff}
+.frontier #arena #field #sites [data-work=hall]{
+  --accent:#ffcf6f;min-width:109px;
+  background:linear-gradient(#1f4062f7,#0c1a30fa);font-size:clamp(13px,1vw,17px);border-color:#efbf6b;
+}
+.frontier #arena #field #sites [data-work=hall].ready{
+  border-color:#ffed95;box-shadow:inset 0 0 0 2px #241b13,0 0 0 1px #000,0 0 9px #ffd356c4;
+}
+.frontier #arena #field #sites [data-work=village].full{--accent:#ff9364;color:#ffad7a}
+.frontier #arena #field #sites button.unbuilt{
+  --accent:#c2b496;background:linear-gradient(#34363deb,#131921f7);border-color:#978970;color:#e7dece;
+}
+.frontier #arena #field #sites button.unbuilt small{color:#ffe19a;font:inherit}
+.frontier #arena #field #sites .staff{
+  font:700 11px Inter;font-variant-numeric:tabular-nums;gap:2px;padding-left:5px;border-left:1px solid #ffe29e55;
+}
+.frontier #arena #field #sites .staff svg{fill:var(--accent);stroke:none;width:13px;height:13px}
+.frontier #arena #field.town-view #preview-label{
+  background:linear-gradient(#382713e6,#18100df5),var(--timber) center/cover;
+  color:#ffdf9d;border-color:#b2894d;box-shadow:var(--socket);border-radius:3px;
+}
+@media(max-width:960px),(max-height:640px){
+  .frontier #arena #field #sites button{min-width:74px;min-height:26px;font-size:11px;gap:4px;padding:4px 7px}
+  .frontier #arena #field #sites [data-work=hall]{min-width:82px;font-size:12px}
+  .frontier #arena #field #sites .site-icon{width:13px;height:13px}
+}
+@media(max-width:600px),(max-height:500px){
+  .frontier #arena #field #sites button{min-width:56px;min-height:24px;padding:4px 6px;gap:3px;font:650 10px/1.15 Inter}
+  .frontier #arena #field #sites [data-work=hall]{min-width:61px;font:700 11px/1.15 var(--serif)}
+  .frontier #arena #field #sites button.unbuilt span{gap:3px}
+  .frontier #arena #field #sites .site-icon{display:none}
+  .frontier #arena #field #sites .staff{font-size:10px;padding-left:3px}
+  .frontier #arena #field #sites .staff svg{display:none}
+  .frontier #arena #field #sites .staff strong{color:var(--accent)}
+}
+.frontier #arena #field #sites.outside button:not([data-work=hall]){
+  min-height:32px;min-width:85px;gap:4px;padding:5px 8px;
+  font:700 clamp(10px,2.85vw,13px)/1.15 Inter;
+}
+.frontier #arena #field #sites.outside button:not([data-work=hall]) .site-icon{
+  display:block;width:14px;height:14px;
+}
+.frontier #arena #field #sites.outside .staff svg{display:block;width:11px;height:11px}
+.frontier #arena #field #sites.outside button:not([data-work=hall])::after{
+  top:auto;bottom:100%;left:calc(50% + var(--point) - 4px);
+  transform:none;width:8px;height:var(--stem);box-shadow:none;
+  background:radial-gradient(circle at 50% 4px,var(--accent) 2px,#352113 2px 3px,transparent 4px),
+    linear-gradient(#ffda88,#b9965a) 50% 100%/1px 100% no-repeat;
+  filter:drop-shadow(0 1px 1px #000);
+}
+.frontier #arena #field #sites.outside button.above::after{
+  top:100%;bottom:auto;transform:rotate(180deg);
+}
+.frontier #arena #field #sites.outside button:not([data-work=hall])::before{
+  height:calc(var(--model) + var(--stem) + 10px);
+}
+.frontier #arena #field #sites.outside button.above::before{
+  top:-20px;bottom:auto;height:calc(var(--model) + var(--stem) + 58px);
+}
+@media(max-width:380px){
+  .frontier #arena #field #sites.outside button:not([data-work=hall]){min-width:77px;padding-inline:5px}
+  .frontier #arena #field #sites.outside button:not([data-work=hall]) .site-icon{display:none}
+}

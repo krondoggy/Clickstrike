@@ -21,7 +21,7 @@ import { COLORS, MINES, CAMPS, KEEP_X, previewPosition, covered, bridgeState, te
 
 import { FIELD,RANKS,FILES,YARD_WIDTH,YARD_DEPTH,works,estate,estates,ESTATE_X,ESTATE_WIDTH,ESTATE_DEPTH } from './board.js';
 import { settlement } from './settlement.js';
-import { homesteads, paintHomesteads, village } from './homestead.js';
+import { homesteads, paintHomesteads, lightTown, village } from './homestead.js';
 
 const {bridgeZ,battlefieldZ}=FIELD;
 const lamps=[-bridgeZ-.22,bridgeZ+.22];
@@ -31,25 +31,43 @@ const teamColor = i => COLORS[i]||'#c7d2df';
 
 function shaft() {
   const group=new THREE.Group(), mound=[], pieces=[], wheel=[];
-  for(let n=0;n<12;n++){
-    const x=(noise(n+1)-.5)*4, z=noise(30+n)*2-1;
-    part(mound,'rock',n%2?stone:'#485567',x,.4,z,2.1,1.4+noise(n)*2,1.9,.17,n,.04);
-    part(mound,'rock',n%2?gold:'#d69525',x,.74,1+z*.58,.75,.95,.88,.1,n,.55);
+  const iron='#38343c',honey='#d68b43';
+  for(let n=0;n<10;n++){
+    const x=(noise(n+1)-.5)*4, z=noise(30+n)*1.6-1.3;
+    part(mound,'rock',n%2?stone:'#485567',x,.54,z,2.2,1.8+noise(n)*3,1.8,.17,n,.04);
   }
-  part(pieces,'box','#221614',0,1,1.22,1.8,2,.53);
+  // An arched tunnel flanked by ore seams, with a short stretch of cart track.
+  part(pieces,'arch','#bc5d23',0,1.34,1.14,2.57,2.74,.37);
+  part(pieces,'arch','#21171c',0,1.18,1.35,2.13,2.46,.14);
+  for(let i=0;i<4;i++)part(pieces,'box',oak,0,.044,1.55+i*.58,1.72,.095,.25);
   for(const d of [-1,1]){
-    part(pieces,'box',oak,d,1.08,1.53,.34,2.1,.4,0,0,d*.12);
-    part(pieces,'box','#aa7941',d*.8,2.39,1.1,2.22,.21,2.15,0,0,-d*.42);
-    part(pieces,'box','#462f29',d*.46,.1,2.2,.13,.1,1.82);
-    part(pieces,'sphere','#ffe996',d*1.3,1.3,1.65,.38,.6,.38);
+    for(let i=0;i<4;i++){
+      part(mound,'rock',i%2?'#ffdb57':'#dd8522',d*(1.75+noise(i)*.52),.53+i*.55,
+        1.16-.22*i,.86,1.67,.84,.22,i,-d*.44);
+    }
+    part(pieces,'box','#87929c',d*.54,.118,2.46,.12,.09,2.25);
+    part(pieces,'box',oak,d*1.21,1.42,1.57,.42,2.84,.54,0,0,d*.1);
+    part(pieces,'box',iron,d*1.32,.36,1.57,.52,.44,.64);
+    part(pieces,'box',honey,d*.9,2.06,1.72,.21,1.19,.24,0,0,d*.69);
+    part(pieces,'box',iron,d*1.41,2,1.94,.5,.7,.47);
+    part(pieces,'box','#ffdb5a',d*1.41,2,2,.47,.47,.49);
+    for(let i=0;i<3;i++){
+      part(pieces,'box',i===1?'#496273':'#334557',d*(.31+i*.6),3.41-i*.33,.87,
+        .85,.21,2.43,0,0,-d*.49);
+    }
+    part(pieces,'box',honey,d*.93,3.07,2.08,2.24,.2,.23,0,0,-d*.49);
+    part(pieces,'box',oak,d*.48,3.87,1.5,.19,1.58,.26);
   }
-  part(pieces,'box',oak,0,2.06,1.6,2.8,.24,.48);
-  part(pieces,'box','#edcc6a',0,2.26,1.76,.68,.68,.18,0,0,.78);
-  part(pieces,'box','#585053',-1.8,1,.1,.45,3,.5);
-  part(wheel,'torus',oak,0,0,0,1.9,1.9,1.9);
-  for(let n=0;n<4;n++)part(wheel,'box','#ce9852',0,0,0,.12,1.85,.17,0,0,n*.785);
+  part(pieces,'box',oak,0,2.51,1.68,3.6,.29,.6);
+  part(pieces,'box',gold,0,3.64,.86,.27,.23,2.57);
+  part(pieces,'box',iron,0,4.24,1.81,1.36,.29,.75);
+  // Mount the winch on top of the gable so its movement reads from above.
+  part(wheel,'torus','#e89b32',0,0,0,1.75,1.75,2.46);
+  for(let n=0;n<4;n++)part(wheel,'box',gold,0,0,0,.15,1.79,.14,0,0,n*Math.PI/4);
+  part(wheel,'facet',iron,0,0,.11,.6,.31,.6,Math.PI/2);
+  part(wheel,'rock','#ffe88a',0,0,.31,.45,.45,.46);
   const mine=bakedMesh(pieces), rotor=bakedMesh(wheel);
-  rotor.position.set(-1.8,2.28,1.16);
+  rotor.position.set(0,4.24,2.18);
   const rock=bakedMesh(mound);
   group.add(rock,mine,rotor);group.scale.setScalar(.81);
   return {group,mine,rotor,rock};
@@ -225,6 +243,15 @@ export class WarField extends Battlefield {
       model.group.scale.setScalar(1.14);this.camps[i].add(model.group);return model;
     }));
   }
+  resize(){
+    const w=this.viewWidth,h=this.viewHeight;
+    super.resize();
+    // The roster can reflow after the first frame. Refit only on a change
+    // to the playable area, leaving wheel, pinch and graphics changes alone.
+    if(this.frontier&&this.baseOnly&&!this.cameraTarget&&(w!==this.viewWidth||h!==this.viewHeight)){
+      this.view(true,true,false,0,true);
+    }
+  }
   _updateCamera(){
     if(!this.camera)return;
     this._clearHover();
@@ -243,6 +270,9 @@ export class WarField extends Battlefield {
     const v=this.projection.set(x,y,z).project(this.camera);
     return {x:(v.x+1)*this.viewWidth/2,y:(1-v.y)*this.viewHeight/2};
   }
+  get townWidth(){
+    return Math.max(ESTATE_WIDTH,41*this.viewWidth/Math.max(this.viewHeight,1));
+  }
   view(editing,immediate=false,overview=false,x=0,baseOnly=false){
     this.following=false;
     this.editing=editing;
@@ -259,7 +289,7 @@ export class WarField extends Battlefield {
       const height=baseOnly?27:Math.max(22.6,YARD_DEPTH*.77*this.viewHeight/Math.max(96,this.viewHeight-rails));
       const width=Math.max(single?baseOnly?29:26:58,ratio*height);
       this.cameraTarget={x:baseOnly?this.sites.hall.x:this.split?CAMPS[0].x:-128.6,z:0,width};
-      if(this.frontier&&baseOnly)this.cameraTarget={x:ESTATE_X,z:0,width:Math.max(ESTATE_WIDTH,ratio*42)};
+      if(this.frontier&&baseOnly)this.cameraTarget={x:ESTATE_X,z:-.65,width:this.townWidth};
     }else{
       // Fit both wings plus headroom for health bars even on wide screens.
       const height=2*bridgeZ*.76+7;
@@ -329,7 +359,7 @@ export class WarField extends Battlefield {
     super._renderFallback({...state,units:state.units.filter(u=>u.rosterId!=='plan')});
     this.fallbackUnits=state.units;
     const c=this.ctx,k=this.viewWidth/this.width;
-    if(this.frontier)paintHomesteads(this,state,COLORS);
+    if(this.frontier)paintHomesteads(this,state,COLORS,shaft);
     for(const [i,camp] of CAMPS.entries()){
       if(i>=teamSize(state))continue;
       const l=state.muster.leaders[i],p=this.project(camp.x,camp.z);
@@ -497,6 +527,9 @@ export class WarField extends Battlefield {
     }
     if(!this.fallback)drawSiege(this,s.structures,t,scale);
     c.save();c.globalCompositeOperation='lighter';
+    if(this.frontier&&this.baseOnly&&scale>=3&&Math.abs(this.center.x-ESTATE_X)<ESTATE_WIDTH/2){
+      lightTown(this,s.muster.leaders[0],scale);
+    }
     for(const f of this.fires||[]){
       if(Math.abs(f.x-this.center.x)>this.width*.55+2)continue;
       this.glow(f.x,f.z,2.43,'#ff801d',scale*1.9,.53+Math.sin(t*10+f.x+f.z)*.11);
@@ -529,7 +562,7 @@ export class WarField extends Battlefield {
       const {armory,academy}=this.sites;
       const sign=camp.x>0?-1:1;
       if(keep>=2)this.glow(sign*armory.x,camp.z+armory.z+2.4,1.52,'#ff7414',scale*1.8,.55+.13*Math.sin(t*9));
-      if(keep>=3)this.glow(sign*academy.x,camp.z+academy.z,this.frontier?6.4:5,'#68afff',scale*2,.45+.18*Math.sin(t*3));
+      if(keep>=3)this.glow(sign*academy.x,camp.z+academy.z,this.frontier?7.33:5.73,'#68afff',scale*2,.45+.18*Math.sin(t*3));
     }
     // A light puff at toe-off, using the articulated foot after rendering.
     // Keep it at the contact point as the formation moves on.

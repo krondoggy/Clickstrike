@@ -10,6 +10,15 @@ const peasant='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10v-2h3a6
 const jobs=['gold','lumber'];
 const names=['Gold mine','Sawmill'];
 const roles=['miner','woodcutter'];
+const signs={
+  gold:'M1 15l5-8 6 1 2 7-7 5zm6-6 1 7 4-2-2-4zm6-4 5-3 5 6-3 6-4 .8zM10 21l6-5 5-.8 2 6z',
+  lumber:'M10 1 3 10h3l-5 6h7v5h4v-5h6l-5-6h3zm7 3 5 7h-2l4 6h-5v4h-3v-3h6l-5-7h2l-3-5z',
+  village:'M1 11 12 1l5 5V3h3v6l3 2-2 2-9-8-9 8zm3 2 8-7 8 7v8h-6v-7h-4v7H4z',
+  hall:'M1 5l6 5 5-8 5 8 6-5-3 12H4zm3 13h16v3H4zm6-6 2 3 2-3-2-3z',
+  armory:'M1 6h9V4h13v5l-5 3q-4 3 1 6l2 2H7l2-2q5-5-2-6Q3 11 1 6Z',
+  academy:'M12 1l4 7 7 4-7 4-4 7-4-7-7-4 7-4zm0 6-3 5 3 5 3-5zM2 2l5 1-4 4zm20 0-1 5-4-4zM2 22l1-5 4 4zm20 0-5-1 4-4z',
+};
+export const townIcon=key=>'<svg class="site-icon" aria-hidden="true" viewBox="0 0 24 24"><path fill-rule="evenodd" d="'+signs[key]+'"/></svg>';
 const change=(el,value)=>{if(el.textContent!==String(value))el.textContent=value;};
 const hide=(el,hidden)=>{if(el.hidden!==hidden)el.hidden=hidden;};
 const disable=(el,disabled)=>{if(el.disabled!==disabled)el.disabled=disabled;};
@@ -72,7 +81,7 @@ export function initWorkforce({order,match,visit,confirmAction}){
   ).join('');
   $('homeland').onclick=()=>controls.atBase?$('keep').click():visit();
   $('preview-label').onclick=()=>$('keep').click();
-  $('sites').insertAdjacentHTML('beforeend','<button data-work="village" aria-haspopup="dialog"><span><b id="village-label"></b><small id="village-count"></small></span></button>');
+  $('sites').insertAdjacentHTML('beforeend','<button data-work="village" aria-haspopup="dialog">'+townIcon('village')+'<span><b id="village-label"></b><small id="village-count"></small></span></button>');
   function openHousing(){
     $('keep').click();
     if(!$('build-house').disabled)$('build-house').focus({preventScroll:true});
@@ -80,7 +89,7 @@ export function initWorkforce({order,match,visit,confirmAction}){
   $('village-count').closest('button').onclick=openHousing;
   for(const [i,job] of jobs.entries()){
     const site=$('sites').children[i],button=rows.children[i];
-    site.innerHTML='<span><b></b></span>';
+    site.innerHTML=townIcon(job)+'<span><b></b></span><span class="staff" aria-hidden="true" hidden>'+peasant+'<strong></strong></span>';
     site.dataset.assign=job;
     button.onclick=site.onclick=()=>{
       if(!match().muster.leaders[0].peasants.length)$('keep').click();
@@ -296,6 +305,9 @@ export function initWorkforce({order,match,visit,confirmAction}){
       button.setAttribute('aria-label',l[job]+' '+job+', '+info);
       site.setAttribute('aria-label',names[i]+', '+info);
       change(site.querySelector('b'),names[i]+['',' I',' II',' III'][l.industry[job]]);
+      const staff=site.querySelector('.staff');
+      hide(staff,!size);
+      change(staff.querySelector('strong'),n);
       disable(site,size>0&&n===size);
       disable(button,size>0&&n===size);
     }

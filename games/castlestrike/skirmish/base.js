@@ -2,7 +2,7 @@ import { KEEP_COST, keepName, TROOPS, unlock } from './lineup.js';
 import { KEEP_WOOD, spendableGold } from './frontier.js';
 import { ARMIES } from './armies.js';
 import { portrait } from './cards.js';
-import { price } from './workforce.js';
+import { price, townIcon } from './workforce.js';
 
 const $=id=>document.getElementById(id);
 const buildings=[
@@ -82,14 +82,14 @@ export function initBase({show,order,match,openForge,workforce}){
     $('keep').classList.toggle('ready',canBuy);
     $('keep').dataset.hint=cost?'Upgrade to '+keepName(keep+1)+' for '+cost+' gold'+(wood?' and '+wood+' lumber':'')+' (K)':'Keep fully upgraded (K)';
     const hall=site('hall');
-    hall.innerHTML='<span>'+keepName(keep)+(workforce?'':'<small>'+(cost?'Upgrade · '+cost+'g':'Fully built')+'</small>')+'</span>';
+    hall.innerHTML=(workforce?townIcon('hall'):'')+'<span>'+keepName(keep)+(workforce?'':'<small>'+(cost?'Upgrade · '+cost+'g':'Fully built')+'</small>')+'</span>';
     if(workforce)hall.dataset.hint='Hire peasants, build houses and upgrade the keep (K).';
     hall.classList.toggle('ready',canBuy);
     for(const b of buildings){
       const active=keep>=b.tier,node=site(b.key);
       node.classList.toggle('unbuilt',!active);
       const requirement=active?'':'<i class="lock" aria-hidden="true"></i><small>'+['','I','II','III'][b.tier]+'</small>';
-      node.innerHTML='<span>'+b.name+requirement+'</span>';
+      node.innerHTML=(workforce?townIcon(b.key):'')+'<span>'+b.name+requirement+'</span>';
       node.dataset.hint=(active?'':'Opens at '+keepName(b.tier)+'. ')+b.detail;
       node.setAttribute('aria-label',b.name+(active?'':' · Opens at '+keepName(b.tier)));
     }
