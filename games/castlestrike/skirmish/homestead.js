@@ -278,8 +278,8 @@ function equipment(){
   return [boot,arm,ore,logs].map(parts=>bakedMesh(parts));
 }
 
-function pose(p,i,s,reduced){
-  const partial=s.status==='playing'&&!s.paused&&!reduced?Math.min(1,s.accumulator*10):0;
+function pose(p,i,s){
+  const partial=s.status==='playing'&&!s.paused?Math.min(1,s.accumulator*10):0;
   return workerPose(p,i,partial);
 }
 
@@ -314,9 +314,9 @@ function workforce(base,tint,gear){
     if(!crew.visible)return;
     for(const batch of crew.children)batch.count=0;
     for(let j=0;j<workers.length;j++){
-      const {x,z,mining,working,returning,heading}=pose(workers[j],j,s,field.reducedMotion);
+      const {x,z,mining,working,returning,heading}=pose(workers[j],j,s);
       if(Math.abs(x-x0)>dx||Math.abs(z-z0)>dz)continue;
-      const step=field.reducedMotion||s.status==='preparation'?0:Math.sin(s.time*(working?5:11)+j*1.65);
+      const step=s.status==='preparation'?0:Math.sin(s.time*(working?5:11)+j*1.65);
       const stride=working?0:step*.56;
       root.position.set(x,working?.03:.1*Math.abs(step),z);
       root.rotation.set(working?.29+step*.25:.06,heading,0,'YXZ');
@@ -399,7 +399,7 @@ export function homesteads(scene,shaft,colors){
         houses.count=count;
         field.sun.shadow.needsUpdate=true;
       }
-      const moving=!field.reducedMotion&&s.status!=='preparation'&&l.peasants.some(p=>p.site==='gold');
+      const moving=s.status!=='preparation'&&l.peasants.some(p=>p.site==='gold');
       for(const wheel of wheels)wheel.rotation.z=moving?s.time*1.4:0;
       for(const site of sites){
         const {job,root}=site,rank=l.industry?.[job];
@@ -416,7 +416,7 @@ export function homesteads(scene,shaft,colors){
         }
         const mechanism=root.children[1];
         if(job==='gold')mechanism.position.y=2.25+(moving ? .42*Math.sin(s.time*1.7) : 0);
-        else mechanism.rotation.z=!field.reducedMotion&&s.status!=='preparation'&&l.peasants.some(p=>p.site===job)?s.time*.83:0;
+        else mechanism.rotation.z=s.status!=='preparation'&&l.peasants.some(p=>p.site===job)?s.time*.83:0;
       }
       crew(field,s,l.peasants,scale);
     }
@@ -472,7 +472,7 @@ export function paintHomesteads(field,s,colors){
       for(const d of [-1,1])c.fillRect(x+d*1.52-.34,z-.48,.68,1.06);
     }
     l.peasants.forEach((p,j)=>{
-      const {x,z,mining,returning}=pose(p,j,s,field.reducedMotion);
+      const {x,z,mining,returning}=pose(p,j,s);
       c.fillStyle=colors[i];c.fillRect(x-.54,z-1.62,1.08,2.04);
       triangle(x,z-1.6,1,'#edbf70');
       if(returning){c.fillStyle=mining?gold:'#b6ed72';c.fillRect(x-1.25,z-1.4,1,1.25);}
