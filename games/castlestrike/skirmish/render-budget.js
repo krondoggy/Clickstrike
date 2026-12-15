@@ -12,8 +12,9 @@ export class RenderBudget {
   }
   select(mode){
     this.mode=graphicsMode(mode);
-    this.ceiling=this.constrained?1:2;
-    this.tier=this.mode==='high'?3:this.mode==='performance'?0:this.ceiling;
+    // Large desktop screens may climb to full resolution once frames stay fast.
+    this.ceiling=this.constrained?1:3;
+    this.tier=this.mode==='high'?3:this.mode==='performance'?0:Math.min(2,this.ceiling);
     this.reset();
   }
   reset(){
