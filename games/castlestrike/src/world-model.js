@@ -117,9 +117,8 @@ export function createWorld(scene, reserveGround = () => false, bridgeZ = 9.3, {
       part(p, 'foliage', greens[i][2], .7, 4.8, .25, 2.8, 2.1, 2.8);
       part(p, 'box', '#655135', .62, 2.2, .1, .22, 1.85, .25, .1, 0, -.5);
     }
-    // A forest-wide instance batch intersects nearly every camera view. Divide
-    // it into six columns and four rows so Three can cull whole groves in
-    // either the camera or light pass, while sharing one shape per species.
+    // Group the first line of trees separately from the deeper forest. A
+    // glimpse of the treetops along the lane shouldn't draw a whole hillside.
     // Smaller canopies retain the same seeded positions, colors and sizes.
     // Reuse the existing sphere bounds to keep culling conservative.
     const canopy = kind => bake(p.map(piece=>piece.kind==='foliage'?{...piece,kind}:piece));
@@ -127,7 +126,8 @@ export function createWorld(scene, reserveGround = () => false, bridgeZ = 9.3, {
     const distant = !paintTerrain && i!==2 ? canopy('rock') : shape;
     for (const transform of treeTransforms[i]) {
       const [x, , z] = transform;
-      const key = Math.floor(x / 33) + ':' + Math.floor(z / 45);
+      const row=!paintTerrain&&Math.abs(z)<29?(z<0?'north':'south'):Math.floor(z/45);
+      const key = Math.floor(x / 33) + ':' + row;
       if (!groves.has(key)) groves.set(key, []);
       groves.get(key).push(transform);
     }

@@ -5,6 +5,8 @@ import { LESSONS } from './specials.js';
 import { locate } from './contacts.js';
 import { makeFoley } from './foley.js';
 
+const signatureKey=(id,style,level)=>style?'lesson-'+style+'-'+level:'special-'+id;
+
 // Layer short original cues over the battle recordings. Use the same mixer,
 // mute, voice limits and cleanup so a long skirmish cannot accumulate loops.
 export class SkirmishAudio extends BattleAudio {
@@ -14,6 +16,40 @@ export class SkirmishAudio extends BattleAudio {
       for(const [key,buf] of makeFoley(this.context)) this.effectBuffers.set(key,buf);
     }
     return loading;
+  }
+  // Use the march to bake one phrase at a time. Playback still fills any
+  // misses if the device has no idle time before the armies meet.
+  warmSignatures(units){
+    const audible=()=>this.enabled&&this.context?.state==='running'&&this.settings.masterVolume>0&&
+      this.settings.effectsVolume>0&&!this.activity.paused&&!this.activity.hidden&&!this.activity.ended;
+    if(!globalThis.requestIdleCallback||!audible())return;
+    const queue=this.warmQueue??=new Map(),scheduled=queue.size>0;
+    const add=(id,style,level)=>{
+      const key=signatureKey(id,style,level);
+      if(!this.effectBuffers.has(key)&&!queue.has(key))queue.set(key,[id,style,level]);
+    };
+    for(const {unitId:id,specialLevel} of units){
+      if(!CARDS[id])continue;
+      add(id);
+      for(let level=1;level<=specialLevel;level++)add(id,LESSONS[id][level-1].style,level);
+    }
+    if(scheduled||!queue.size)return;
+    let misses=0;
+    const next=deadline=>{
+      if(!audible()||misses>=12){queue.clear();return;}
+      if(deadline.timeRemaining()<6)misses++;
+      else{
+        misses=0;
+        for(const [key,args] of queue){
+          queue.delete(key);
+          if(this.effectBuffers.has(key))continue;
+          this.effectBuffers.set(key,signatureBuffer(this.context,...args));
+          break;
+        }
+      }
+      if(queue.size)requestIdleCallback(next);
+    };
+    requestIdleCallback(next);
   }
   stopPreview(){ this._stopVoices(true); }
   layer(name,volume,rate=1,delay=0){
@@ -83,7 +119,7 @@ export class SkirmishAudio extends BattleAudio {
     const flesh=surface==='blood'||surface==='ichor';
     const lesson=d.signature&&d.lesson&&LESSONS[id]?.[d.lesson-1];
     if(lesson){
-      const key='lesson-'+lesson.style+'-'+d.lesson;
+      const key=signatureKey(id,lesson.style,d.lesson);
       if(!this.effectBuffers.has(key))this.effectBuffers.set(key,signatureBuffer(this.context,id,lesson.style,d.lesson));
       // Give heavy units a lower register without baking per-unit copies.
       const pitch=1.12-Math.min(CARDS[id].hp,1100)/4600;
@@ -92,7 +128,7 @@ export class SkirmishAudio extends BattleAudio {
     }
     // Use the opening transient as a quieter accent on ordinary hits.
     if(CARDS[id]&&(d.signature||kind==='hit'||d.phase==='release')){
-      const key='special-'+id;
+      const key=signatureKey(id);
       if(!this.effectBuffers.has(key))this.effectBuffers.set(key,signatureBuffer(this.context,id));
       if(d.signature){
         this._sample([key],.41,{rate:1+(d.tier||0)*.025});

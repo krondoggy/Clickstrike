@@ -46,6 +46,34 @@ test('A reused full map shows only active estates as team sizes change',()=>{
   }
 });
 
+test('Worker strides, loads and mine wheels advance between ticks and hold on pause',()=>{
+  const {frame,field,leaders,scene,state}=districtScene();
+  const miner={site:'gold',job:'gold',distance:2100,work:30};
+  leaders[0].peasants.push(miner);
+  const sample=()=>{
+    const {batches:[body,legs,,ore]}=frame(ESTATE_X,128);
+    const wheel=scene.children[0].children.find(node=>node.children.length===3).children[2];
+    return [body,legs,ore].map(mesh=>mesh.instanceMatrix.array.slice(0,16)).concat(wheel.rotation.z);
+  };
+  const first=sample();
+  state.accumulator=.06;
+  const second=sample();
+  first.forEach((value,i)=>assert.notDeepEqual(value,second[i]));
+  state.paused=true;
+  assert.deepEqual(sample(),second);
+  state.paused=false;
+  state.syncInterval=.1;
+  state.accumulator=0;
+  field.time=.96;
+  const remote=sample();
+  const expected=workerPose(miner,0,-.4);
+  assert.ok(Math.abs(remote[0][12]-expected.x)<.0001);
+  field.time=.98;
+  const next=sample();
+  remote.forEach((value,i)=>assert.notDeepEqual(value,next[i]));
+  assert.equal(miner.distance,2100);
+});
+
 test('Frontier culls woodland strips outside the formation and uses distant pines at map scale',()=>{
   const {frame,field}=districtScene();
   assert.equal(frame(-80,92).triangles,0,'the opening march is clear of both estates');

@@ -4,7 +4,7 @@ import { UNIT_MAP, SPELLS } from './data.js';
 import { createUnitModel, setUnitDetail, animateUnit, geometry } from './unit-models.js';
 import { createWorld, makeCastle, animateFlags } from './world-model.js';
 import { BattleMotion, ease, bridgeHeight, isPreview } from './render-motion.js';
-import { createCombatEffect, updateCombatEffect, disposeCombatEffect, StatusMarkers, drawFallbackStatuses, effectKind } from './combat-effects.js';
+import { createCombatEffect, updateCombatEffect, disposeCombatEffect, StatusMarkers, drawFallbackStatuses, effectKind, syncInstances } from './combat-effects.js';
 
 const UNIT = new Map(Object.entries(UNIT_MAP));
 const TEAM = { player: '#62bfe2', enemy: '#e76759' };
@@ -41,7 +41,9 @@ export class Battlefield {
     canvas.tabIndex = 0;
     try {
       // Multisampling multiplies color and depth storage on dense displays.
-      const antialias = !budget || budget.mode === 'high' || (budget.tier >= 2 && window.devicePixelRatio <= 1);
+      // MSAA is fixed for the lifetime of the context, even after Auto
+      // lowers the pixel budget. Reserve it for the explicit High setting.
+      const antialias = !budget || budget.mode === 'high';
       this.renderer = new THREE.WebGLRenderer({ canvas, antialias, alpha: false, powerPreference: 'high-performance' });
       if (!budget) this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.6));
       this.renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -395,10 +397,10 @@ export class Battlefield {
       seen.add(unit.id); let object = this.units.get(unit.id);
       if (object && (object.userData.model !== spec.model || object.userData.team !== unit.team)) { this.unitGroup.remove(object); this.units.delete(unit.id); object = null; }
       if (!object) {
-        object = createUnitModel(spec.model || 'footman', unit.team, !!this.compactUnits);
+        object = createUnitModel(spec.model || 'footman', unit.team, this.compactUnits);
         if (!this.sun.shadow.autoUpdate) for (const mesh of object.userData.joints) mesh.castShadow = false;
         this.units.set(unit.id, object); this.unitGroup.add(object);
-      } else setUnitDetail(object, !!this.compactUnits);
+      } else setUnitDetail(object, this.compactUnits ?? false);
       object.userData.unit = unit;
       object.position.x = unit.x; object.position.z = unit.z;
       object.rotation.y = Number.isFinite(unit.heading) ? unit.heading : unit.team === 'player' ? Math.PI / 2 : -Math.PI / 2;
@@ -419,10 +421,8 @@ export class Battlefield {
       const structure = object.userData.structure; if (structure.hp <= 0) continue;
       this._bar(bars++, structure.x, object.userData.height + .15, structure.z, structure.kind === 'castle' ? 4 : 2.2, clamp(structure.hp / structure.maxHp, 0, 1), structure.team);
     }
-    this.barBack.count = bars; this.barFill.count = bars; this.barBack.instanceMatrix.needsUpdate = true; this.barFill.instanceMatrix.needsUpdate = true;
-    if (this.barFill.instanceColor) this.barFill.instanceColor.needsUpdate = true;
-    this.teamRings.count = rings; this.blobs.count = rings; this.teamRings.instanceMatrix.needsUpdate = true; this.blobs.instanceMatrix.needsUpdate = true;
-    if (this.teamRings.instanceColor) this.teamRings.instanceColor.needsUpdate = true;
+    syncInstances(this.barBack,bars); syncInstances(this.barFill,bars);
+    syncInstances(this.teamRings,rings); syncInstances(this.blobs,rings);
     this.statusMarkers.sync(this.units, this.camera, this.quality, this.groundHeight);
     const selected = this.units.get(this.selected);
     this.selectionRing.visible = !!selected && selected.userData.unit.hp > 0;
@@ -438,9 +438,11 @@ export class Battlefield {
     const seen = new Set();
     const budget = this.quality === 'low' ? 42 : 100;
     // Prioritize visible contact over faint windups when a whole army fires.
-    const visible = [...effects].filter(effect => effect.life > 0).sort((a,b) =>
-      (a.phase === 'windup' ? 1 : 0) - (b.phase === 'windup' ? 1 : 0)).slice(0,budget);
+    const visible = effects.filter(effect => effect.life > 0 && this._effectInView(effect));
+    if (visible.length > budget) visible.sort((a,b) =>
+      (a.phase === 'windup' ? 1 : 0) - (b.phase === 'windup' ? 1 : 0));
     for (const effect of visible) {
+      if (seen.size === budget) break;
       seen.add(effect.id); let object = this.effects.get(effect.id);
       if (!object) { object = this._newEffect(effect); this.effects.set(effect.id,object); }
       updateCombatEffect(object,effect,this.time,this.reducedMotion,this.groundHeight);
@@ -449,6 +451,8 @@ export class Battlefield {
       this.effectGroup.remove(object); disposeCombatEffect(object); this.effects.delete(id);
     }
   }
+
+  _effectInView() { return true; }
 
   render(state, dt = 0) {
     if (this.disposed || !state) return;

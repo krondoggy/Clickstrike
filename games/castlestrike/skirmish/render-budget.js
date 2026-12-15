@@ -19,6 +19,7 @@ export class RenderBudget {
   reset(){
     this.frames=0;
     this.duration=0;
+    this.stalls=0;
     this.slow=0;
     this.fast=0;
   }
@@ -27,15 +28,21 @@ export class RenderBudget {
     const density=[1,1.3,1.45,1.6][this.tier];
     return Math.min(dpr||1,density,Math.sqrt(pixels/Math.max(1,width*height)));
   }
-  // Ignore isolated stalls (e.g. first shader compilation). Require two slow
-  // windows to step down, and ten smooth ones to restore a level of detail.
+  // Ignore isolated stalls (e.g. shader compilation). At 20 FPS or worse,
+  // react in frames instead of waiting two seconds for each quality step.
   observe(ms){
     if(this.mode!=='auto'||ms<=0)return false;
+    this.stalls=ms>=50?this.stalls+1:0;
+    if(this.tier>0&&this.stalls>=10){
+      this.tier--;
+      this.reset();
+      return true;
+    }
     this.duration+=Math.min(ms,150);
     this.frames++;
     if(this.duration<1000)return false;
     const mean=this.duration/this.frames;
-    this.slow=mean>25?this.slow+1:0;
+    this.slow=mean>21?this.slow+1:0;
     this.fast=mean<19?this.fast+1:0;
     this.frames=this.duration=0;
     if(this.slow>=2&&this.tier>0)this.tier--;

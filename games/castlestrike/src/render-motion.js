@@ -19,16 +19,44 @@ const contactHeight = unit => unit?.flying || UNIT_MAP[unit?.unitId]?.role === '
 export class BattleMotion {
   constructor() { this.units = new Map(); this.structures = new Map(); this.effects = new Map(); this.time = 0; this.lastTick = 0; this.state = null; }
 
+  // Online replicas have no fractional simulation time. Play confirmed
+  // movement at display cadence, retaining about 30 ms for delivery jitter.
+  // The relay alternates three- and four-tick replies. Adjust gently instead
+  // of starting each reply at a different speed or predicting past its end.
+  _onlineClock(tick, interval, dt, reset) {
+    if (reset) {
+      this.confirmed = tick;
+      this.playbackRate = 1;
+      return tick;
+    }
+    if (tick > this.confirmed) {
+      this.confirmed = tick;
+      const excess = tick - this.time - interval - .03;
+      this.playbackRate = Math.max(.8, Math.min(1.25, 1 + excess * 2));
+    }
+    return Math.min(tick, this.time + Math.max(0, dt) * this.playbackRate);
+  }
+
   sample(state, visible, dt = 0) {
-    const tick = Number.isFinite(state.time) ? state.time : 0;
+    let tick = Number.isFinite(state.time) ? state.time : 0;
     const preparation = state.status === 'preparation';
     this.authoritative = state.version >= 3;
     this.ended = ['victory','defeat'].includes(state.status);
     const reset = this.state !== state || tick < this.lastTick - 1e-6 || tick - this.lastTick > .5 || preparation !== this.preparation;
     if (reset) { this.units.clear(); this.structures.clear(); this.effects.clear(); }
     const previousTime = this.time;
-    const clock = preparation ? (reset ? 0 : this.time) + Math.max(0, Math.min(dt, .1)) : this.ended ? Math.min(tick + 1.6, (reset ? tick - SIMULATION_STEP : this.time) + Math.max(0,Math.min(dt,.1))) : Math.max(0, tick + Math.max(0, Math.min(state.accumulator || 0, SIMULATION_STEP)) - SIMULATION_STEP);
+    const clock = preparation ? (reset ? 0 : this.time) + Math.max(0, Math.min(dt, .1))
+      : this.ended ? Math.min(tick + 1.6, (reset ? tick - SIMULATION_STEP : this.time) + Math.max(0,Math.min(dt,.1)))
+      : state.syncInterval ? this._onlineClock(tick, state.syncInterval, dt, reset)
+      : Math.max(0, tick + Math.max(0, Math.min(state.accumulator || 0, SIMULATION_STEP)) - SIMULATION_STEP);
     this.time = state.paused && !reset ? this.time : clock;
+    if (state.syncInterval && tick > this.lastTick && this.time + 1e-8 < this.lastTick && !reset) {
+      // A reply came early. Finish the displayed segment before replacing its
+      // snapshots, including actors who die in the new reply.
+      tick = this.lastTick;
+      visible = [];
+      for (const record of this.units.values()) if (record.deathAt === null) visible.push(record.current);
+    }
     const delta = reset ? 0 : Math.max(0, Math.min(.2, this.time - previousTime));
     const seen = new Set(), result = [];
     for (const source of visible) {

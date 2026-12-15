@@ -324,6 +324,8 @@ function enter(match){
     card.dataset.hint=d.name+' · '+d.job+'\n'+d.ability+' · '+d.text;
   }
   updateHud();field.draw(s,0);layout();save();
+  audio.setActivity({paused:s.paused,hidden:document.hidden,ended:false});
+  audio.warmSignatures(s.units);
   // Give the player the full countdown even on a cold WebGL start.
   previous=nextFrame=0;lastSave=performance.now();
 }
@@ -888,6 +890,7 @@ function updateHud(){
       if(field.editing)notify(leaders[0].sent?'Your first wave is marching':'No troops sent. Your next turn is in '+clock(timeToTurn(s))+'.');
     }
     shownWave=s.wave;waveFlash(s);
+    audio.warmSignatures(s.units);
   }
   const payment=frontier?leaders[0].delivery?.tick:Math.floor(m.tick/100);
   if(payment!==paid){paid=payment;audio.play('pay');}
@@ -1036,13 +1039,11 @@ function frame(now) {
   requestAnimationFrame(frame);
   if(document.hidden||menuOpen()||activeDialog||finished||!game)return;
   const s=game.state;
-  // A 120 Hz display needn't pay for 120 copies of a 10 Hz simulation.
-  // Carry the deadline forward so a 90/144 Hz display doesn't round down
-  // to half its refresh rate. Skipped frames still count towards game time.
-  if(now+.8<nextFrame)return;
+  // Interpolated movement and camera input follow the display refresh rate.
+  // Only throttle when the player is looking at a dialog over the match.
   const covered=!!document.querySelector('dialog[open]');
-  const interval=1000/(budget.mode==='performance'||covered?30:60);
-  nextFrame=(nextFrame&&now-nextFrame<interval?nextFrame:now)+interval;
+  if(covered&&now+.8<nextFrame)return;
+  nextFrame=covered?now+1000/30:0;
   const elapsed=previous?Math.max(0,(now-previous)/1000):0,dt=Math.min(.25,elapsed);
   previous=previous?Math.max(previous,now):performance.now();
   // Keep paused navigation fluid, but leave the GPU idle between HUD ticks

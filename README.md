@@ -6,7 +6,7 @@ Choose 1v1, 2v2 or 3v3. Defend four towers and a shared castle. One commander pe
 
 Start with one house, 10 population spaces and no workers. Hire miners and woodcutters to fund your army. Build more houses to make room for peasants and troops. Frontier is the only public mode. Older links open Frontier and leave previous Skirmish saves untouched.
 
-Under **Battle effects**, **Graphics** defaults to **Auto**. It adjusts 3D resolution and detail to the display and recent frame times. Choose **Performance** for lighter rendering capped at 30 FPS, or **High** for more detail. The game remembers the selection in this browser.
+Under **Battle effects**, **Graphics** defaults to **Auto**. It adjusts 3D resolution and detail to the display and recent frame times. Choose **Performance** for lighter rendering or **High** for more detail. All three modes follow the display refresh rate during play. The game remembers the selection in this browser.
 
 ## Invite a friend
 

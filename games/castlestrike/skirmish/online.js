@@ -80,6 +80,10 @@ export function replica(initial){
 export function liveMatch(initial,{fault,connection,done,send=request}){
   const {seat,id,opponent}=initial;
   const game=replica(initial);
+  // Only the detached view needs the poll cadence for interpolation.
+  // The simulation still advances by whole ticks confirmed by the referee.
+  const interval=send.interval||100;
+  game.state.syncInterval=interval/1000;
   const pending=[];
   let running=false,timer,offline=false,leaving=false;
   const match={
@@ -140,7 +144,7 @@ export function liveMatch(initial,{fault,connection,done,send=request}){
         fault('Your camp changed. Check the formation and try again.');
       }
     }
-    const delay=offline?1200:pending.length||leaving?0:Math.max(0,(send.interval||100)-(performance.now()-start));
+    const delay=offline?1200:pending.length||leaving?0:Math.max(0,interval-(performance.now()-start));
     timer=setTimeout(pump,delay);
   }
   // Let the initial WebGL scene finish building before starting the

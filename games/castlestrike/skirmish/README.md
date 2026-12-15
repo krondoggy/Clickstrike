@@ -99,7 +99,7 @@ Turn off **Combat text** in Battle effects to hide damage, healing and special n
 
 ### Graphics and battery use
 
-Open **Battle effects** from the title screen or pause menu. **Auto** adapts battlefield resolution and detail as the match runs. Choose **Performance** for a lower resolution and a 30 FPS limit, or **High** to favor detail. The setting is saved in this browser. Clock speed, troop behavior and the size of the interface stay the same.
+Open **Battle effects** from the title screen or pause menu. **Auto** adapts battlefield resolution and detail as the match runs. Choose **Performance** for lighter effects and lower resolution, or **High** to favor detail. All three modes follow the display refresh rate during play. Online battles animate between confirmed updates from the host or server. The setting is saved in this browser. Clock speed, troop behavior and the size of the interface stay the same.
 
 ## Training unit skills
 

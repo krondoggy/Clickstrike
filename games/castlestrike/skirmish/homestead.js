@@ -1,5 +1,6 @@
 import * as THREE from '../vendor/three.module.js';
 import { part, bakedMesh } from '../src/model-parts.js';
+import { syncInstances } from '../src/combat-effects.js';
 import { estate, estates, direction, ESTATE_WIDTH, ESTATE_DEPTH, ESTATE_X } from './board.js';
 import { MAX_CREW, workerPose } from './frontier.js';
 import { teamSize } from './lineup.js';
@@ -331,15 +332,16 @@ function workforce(base,tint,gear){
         load.setMatrixAt(load.count++,joint.multiplyMatrices(root.matrix,cargo));
       }
     }
-    for(const batch of crew.children){
-      batch.visible=batch.count>0;
-      if(!batch.visible)continue;
-      const matrices=batch.instanceMatrix;
-      matrices.clearUpdateRanges();
-      matrices.addUpdateRange(0,batch.count*16);
-      matrices.needsUpdate=true;
-    }
+    for(const batch of crew.children)syncInstances(batch);
   };
+}
+
+// Sample feet, cargo and machinery together. Pausing freezes this sample,
+// including its fractional progress. Online routes are already at the latest
+// confirmed tick, so use the offset back to the displayed battle instead.
+function harvestFrame(field,s){
+  const partial=s.status!=='playing'?0:s.syncInterval?field.time-s.time:Math.min(.1,s.accumulator);
+  return {muster:s.muster,status:s.status,time:s.time+partial,accumulator:partial};
 }
 
 export function homesteads(scene,shaft,colors){
@@ -378,6 +380,7 @@ export function homesteads(scene,shaft,colors){
     return {base,tiles,houses,wheels,sites,crew:workforce(base,colors[i],gear)};
   });
   return (field,s)=>{
+    s=harvestFrame(field,s);
     const scale=field.viewWidth/field.width,camera=field.camera;
     if(camera)frustum.setFromProjectionMatrix(clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
     for(const [i,{base,tiles,houses,crew,wheels,sites}] of districts.entries()){
@@ -425,6 +428,7 @@ export function homesteads(scene,shaft,colors){
 
 // The canvas renderer uses the same layout and harvest clock without WebGL.
 export function paintHomesteads(field,s,colors){
+  s=harvestFrame(field,s);
   const c=field.ctx,k=field.viewWidth/field.width;
   function triangle(x,z,r,color){
     c.fillStyle=color;c.beginPath();c.moveTo(x-r,z);c.lineTo(x,z-r*1.6);c.lineTo(x+r,z);c.fill();

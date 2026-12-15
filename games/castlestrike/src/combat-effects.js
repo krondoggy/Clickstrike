@@ -21,6 +21,9 @@ export function createCombatEffect(effect, quality='high', groundHeight=bridgeHe
   const group=new THREE.Group(),kind=effectKind(effect),def=UNIT_MAP[effect.unitId || effect.sourceUnitId];
   const color=colors[kind] || signature[def?.id] || (def?.abilityId==='frost'?'#9ce6ff':def?.faction==='undead'?'#b6e3ac':effect.team==='enemy'?'#ffaf78':'#9cddff');
   const material=new THREE.MeshBasicMaterial({color,transparent:true,opacity:.9,depthWrite:false,side:THREE.DoubleSide});
+  // Both faces use the same unlit color. Rings and sparks need no separate
+  // back-face draw, even when a volley produces hundreds of transparent parts.
+  material.forceSinglePass=true;
   const add=(shape,scale=[1,1,1],position=[0,0,0],mat=material)=>{
     const mesh=new THREE.Mesh(geometry(shape),mat);mesh.scale.set(...scale);mesh.position.set(...position);group.add(mesh);return mesh;
   };
@@ -122,6 +125,21 @@ export function disposeCombatEffect(group) {
   materials.forEach(m=>m.dispose());geometries.forEach(g=>g.dispose());
 }
 
+// These buffers are sized for the biggest possible battle. Upload only the
+// live prefix, and keep empty layers out of Three's render queue entirely.
+export function syncInstances(mesh,count=mesh.count) {
+  mesh.count=count;
+  mesh.visible=count>0;
+  if(!count)return;
+  upload(mesh.instanceMatrix,count);
+  if(mesh.instanceColor)upload(mesh.instanceColor,count);
+}
+function upload(buffer,count) {
+  buffer.clearUpdateRanges();
+  buffer.addUpdateRange(0,count*buffer.itemSize);
+  buffer.needsUpdate=true;
+}
+
 /** One instanced draw per status, regardless of how many soldiers share it. */
 export class StatusMarkers {
   constructor(scene,capacity=512) {
@@ -144,15 +162,17 @@ export class StatusMarkers {
     this.right.set(1,0,0).applyQuaternion(camera.quaternion);
     for(const object of models.values()){
       const unit=object.userData.unit;if(!unit||unit.hp<=0||isPreview(unit))continue;
-      const statuses=activeStatuses(unit).slice(0,quality==='low'?2:3),d=this.dummy;
-      statuses.forEach((status,index)=>{
-        const mesh=this.layers.get(status.id);if(mesh.count>=mesh.instanceMatrix.count)return;
-        d.position.set(unit.x,object.position.y+object.userData.height+.75,unit.z).addScaledVector(this.right,(index-(statuses.length-1)/2)*.56);
+      const statuses=activeStatuses(unit),d=this.dummy;
+      const count=Math.min(statuses.length,quality==='low'?2:3);
+      for(let index=0;index<count;index++){
+        const mesh=this.layers.get(statuses[index].id);if(mesh.count>=mesh.instanceMatrix.count)continue;
+        d.position.set(unit.x,object.position.y+object.userData.height+.75,unit.z).addScaledVector(this.right,(index-(count-1)/2)*.56);
         d.quaternion.copy(camera.quaternion);d.scale.setScalar(1);d.updateMatrix();mesh.setMatrixAt(mesh.count++,d.matrix);
-      });
+      }
       if(unit.shield>0){d.position.set(unit.x,groundHeight(unit.x,unit.z)+.15,unit.z);d.rotation.set(0,unit.heading-Math.PI/2,0);d.scale.setScalar(unit.hero?1.3:1);d.updateMatrix();this.shields.setMatrixAt(this.shields.count++,d.matrix);}
     }
-    for(const mesh of [...this.layers.values(),this.shields])mesh.instanceMatrix.needsUpdate=true;
+    for(const mesh of this.layers.values())syncInstances(mesh);
+    syncInstances(this.shields);
   }
   destroy(){for(const mesh of [...this.layers.values(),this.shields]){this.scene.remove(mesh);mesh.material.map?.dispose();mesh.material.dispose();}this.geometry.dispose();this.shields.geometry.dispose();}
 }

@@ -241,14 +241,14 @@ test('the camera eases into its flight and settles on a moving destination at di
       width:260,center:{x:-99,z:0,set(x,y,z){this.x=x;this.z=z;}},
       fallback:true,cameraTarget:{x:0,z:0,width:40},
     });
-    for(let i=1;i<=Math.ceil(fps*.52);i++){
+    for(let i=1;i<=Math.ceil(fps*.36);i++){
       field.cameraTarget.x=2*i/fps;
       field.fly(1/fps);
       if(i===1)assert.ok(field.center.x<-97);
     }
     assert.equal(field.cameraTarget,null);
     assert.equal(field.width,40);
-    assert.ok(Math.abs(field.center.x-2*Math.ceil(fps*.52)/fps)<1e-6);
+    assert.ok(Math.abs(field.center.x-2*Math.ceil(fps*.36)/fps)<1e-6);
   }
 });
 

@@ -314,7 +314,7 @@ export class WarField extends Battlefield {
     // Ease the zoom and pitch together when returning from a close-up.
     const start=target.start??={x:this.center.x,z:this.center.z,width:this.width,tilt:this.tilt??0,elapsed:0};
     start.elapsed+=dt;
-    const k=this.reducedMotion?1:ease(start.elapsed/.52);
+    const k=this.reducedMotion?1:THREE.MathUtils.smootherstep(start.elapsed,0,.36);
     this.center.set(lerp(start.x,target.x,k),0,lerp(start.z,target.z,k));
     this.width=lerp(start.width,target.width,k);
     target.tilt=lerp(start.tilt,this.cameraTilt(target.width),k);
@@ -413,7 +413,8 @@ export class WarField extends Battlefield {
     const scale=this.viewWidth/this.width, tier=this.budget?.tier??3;
     const dense=visible.length>=(this.compactUnits?32:48);
     const threshold=tier===0?26:tier===1?16:8;
-    this.compactUnits=scale<threshold+(this.compactUnits?1:0)||(tier<3&&dense&&scale<28);
+    const distant=tier<3&&scale<(tier===0?14:7)+(this.compactUnits==='distant'?1:0);
+    this.compactUnits=distant?'distant':scale<threshold+(this.compactUnits?1:0)||(tier<3&&dense&&scale<28);
     super._syncUnits(visible);
     const color=new THREE.Color();let index=0;
     for(const u of visible){
@@ -440,6 +441,15 @@ export class WarField extends Battlefield {
       }else if(this.viewWidth<700)root.scale.multiplyScalar(1.1);
     }
     this.troopBatches.sync();
+  }
+  _effectInView(f){
+    // Don't allocate spell meshes for a fight across the map. Check the
+    // whole path so incoming shots and beams can start outside the camera.
+    // Contacts, sound and the simulation still receive every event.
+    const {x,z}=this.center,dx=this.width/2+10,dz=this.width*this.viewHeight/this.viewWidth*.8+20;
+    const tx=f.tx??f.x,tz=f.tz??f.z;
+    return Math.min(f.x,tx)<=x+dx&&Math.max(f.x,tx)>=x-dx&&
+      Math.min(f.z,tz)<=z+dz&&Math.max(f.z,tz)>=z-dz;
   }
   onFrame(frame){
     if(frame.reset)this.dust.length=0;

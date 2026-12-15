@@ -93,7 +93,8 @@ export function forecast(l,ticks){
 export function workerPose(p,i,partial=0){
   const {start,end,length}=tracks[p.site][i];
   const returning=loaded(p),working=!returning&&p.distance===length;
-  const f=Math.max(0,Math.min(1,(p.distance+partial*(returning?-HAUL:WALK))/length));
+  // A negative online presentation offset only applies on a moving leg.
+  const f=working?1:Math.max(0,Math.min(1,(p.distance+partial*(returning?-HAUL:WALK))/length));
   const dx=end.x-start.x,dz=end.z-start.z;
   return {x:start.x+dx*f,z:start.z+dz*f,heading:Math.atan2(dx,dz)+(returning?Math.PI:0),
     returning,working,mining:p.site==='gold'};

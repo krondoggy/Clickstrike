@@ -1,11 +1,13 @@
 // Run after build:castle. Use a fresh browser context for each viewport.
 // Timing includes a GPU readback for comparison on the same machine only.
+// Set PERF_GPU=native to measure the host driver instead of SwiftShader.
 import assert from 'node:assert/strict';
 import {pathToFileURL} from 'node:url';
 const {chromium}=await import(process.env.PLAYWRIGHT_MODULE?pathToFileURL(process.env.PLAYWRIGHT_MODULE).href:'playwright');
 const browser=await chromium.launch({
   headless:true,...(process.env.BROWSER_EXECUTABLE?{executablePath:process.env.BROWSER_EXECUTABLE}:{channel:'chrome'}),
-  args:['--enable-webgl','--ignore-gpu-blocklist','--use-angle=swiftshader','--enable-unsafe-swiftshader'],
+  args:process.env.PERF_GPU==='native'?['--enable-webgl','--enable-gpu']:
+    ['--enable-webgl','--ignore-gpu-blocklist','--use-angle=swiftshader','--enable-unsafe-swiftshader'],
 });
 const url=new URL('../../../dist/Castle-Strike.html',import.meta.url).href;
 const profiles={phone:[390,844,3],laptop:[1440,900,2],desktop:[1920,1080,1]};
@@ -17,12 +19,18 @@ try{
     const page=await browser.newPage({viewport:{width,height},deviceScaleFactor,hasTouch:device==='phone',isMobile:device==='phone',offline:true});
     page.on('pageerror',e=>errors.push(e.message));
     // Advance the actual renderer manually for repeatable camera positions and unit counts.
-    await page.addInitScript(()=>{window.requestAnimationFrame=()=>0;});
+    await page.addInitScript(()=>{
+      const callbacks=[];
+      window.requestAnimationFrame=fn=>callbacks.push(fn);
+      window.advanceFrame=now=>callbacks.splice(0).forEach(fn=>fn(now));
+    });
     await page.goto(url);
-    const result=await page.evaluate(n=>{
+    const result=await page.evaluate(async n=>{
       const start=performance.now();
       document.getElementById('new').click();
+      const closed=new Promise(resolve=>document.getElementById('briefing').addEventListener('close',resolve,{once:true}));
       document.getElementById('begin').click();
+      await closed;
       const {game,battlefield:f,state:s}=castleStrike;
       if(!f.renderer)throw Error('Benchmark requires WebGL');
       const gl=f.renderer.getContext(),pixel=new Uint8Array(4);
@@ -39,7 +47,8 @@ try{
         }
         times.sort((a,b)=>a-b);
         const {calls,triangles}=f.renderer.info.render;
-        metrics[name]={calls,triangles,units:f.units.size,medianMs:+times[Math.floor(n/2)].toFixed(1)};
+        metrics[name]={calls,triangles,units:f.units.size,
+          medianMs:+times[Math.floor(n/2)].toFixed(1),p95Ms:+times[Math.floor(n*.95)].toFixed(1)};
       };
       cost('base');
       if(!game.command({type:'recruit',id:'footman',slot:0}).ok)throw Error('Recruit failed');
@@ -55,6 +64,13 @@ try{
       f.view(false,true,false,0);
       cost('bridge');
       const rig=f.units.get('u5000');
+      // A melee clash exercises transparency passes that a marching army misses.
+      s.effects=s.units.map((u,i)=>({id:'sweep'+i,phase:'impact',semanticKind:'melee',
+        team:u.team,x:u.x,z:u.z,tx:u.x,tz:u.z,unitId:u.unitId,sourceId:u.id,
+        startedAt:f.time-.1,life:.2,maxLife:.3}));
+      cost('clash');
+      s.effects=[];
+      f.motion.effects.clear();
       f.view(false,true,true);
       cost('map');
       f.view(false,true,false,0);
@@ -62,11 +78,22 @@ try{
       f.draw(s,1/60,[]);
       if(!rig||f.units.get('u5000')!==rig)throw Error('Zoom replaced the selected rig');
       if(gl.getError()!==gl.NO_ERROR)throw Error('WebGL error');
+      // Drive the real foreground loop without timing the software GPU.
+      // A frame limiter would drop callbacks even on a capable display.
+      let frames=0;
+      game.update=()=>{};
+      f.draw=()=>{frames++;return [];};
+      f.budget.select('performance');
+      const now=performance.now();
+      for(let i=0;i<24;i++)advanceFrame(now+i*1000/120);
+      metrics.framesAt120Hz=frames;
       return metrics;
     },samples);
     console.log(device,JSON.stringify(result));
     assert.ok(result.bridge.units>=96&&result.map.units>=96);
     assert.ok(result.bridge.calls<250,'joint batches should stay active');
+    assert.ok(result.clash.calls<=result.bridge.calls+96*3,'single-pass melee effects');
+    assert.equal(result.framesAt120Hz,24,'Performance follows the display during play');
     assert.ok(result.map.triangles<700000,'full map should use distant models');
     await page.close();
   }

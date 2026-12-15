@@ -277,8 +277,14 @@ function infantry(id,add,c) {
 // Preserve every joint, weapon, team color and animation. Small silhouettes
 // don't need the extra bevels, rivets and curved surfaces of the unit guide.
 const simpleShapes={armor:'facet',sphere:'rock',torus:'band',cylinder:'facet',drum:'facet'};
-function compactParts(parts){
-  return parts.filter(({sx,sy,sz},i)=>i===0||Math.max(sx,sy,sz)>=.25)
+function compactParts(parts,distant){
+  // At map scale keep the moving pieces and long silhouettes. Skip thin
+  // trim, layered cuffs and studs which cover less than a pixel or two.
+  return parts.filter(({sx,sy,sz},i)=>{
+    const longest=Math.max(sx,sy,sz);
+    if(i===0||longest>=.8)return true;
+    return distant?longest>=.44&&Math.min(sx,sy,sz)>=.13:longest>=.25;
+  })
     .map(p=>simpleShapes[p.kind]?{...p,kind:simpleShapes[p.kind]}:p);
 }
 
@@ -304,16 +310,16 @@ function buildTemplate(model,team,compact) {
   if(recruit)sculpt(recruit,chunks,colors,spec);
   dressUnit(model,chunks,colors,spec);
   const finish=finishFor(colors);
-  return {...spec,rig,chunks:chunks.map(({parts,...chunk})=>({...chunk,geometry:bake(compact?compactParts(parts):parts,finish)}))};
+  return {...spec,rig,chunks:chunks.map(({parts,...chunk})=>({...chunk,geometry:bake(compact?compactParts(parts,compact==='distant'):parts,finish)}))};
 }
 
 function template(model,team,compact){
-  const key=model+':'+team+(compact?':compact':'');
+  const key=model+':'+team+':'+compact;
   if(!templates.has(key))templates.set(key,buildTemplate(model,team,compact));
   return templates.get(key);
 }
 
-// Both detail levels use exactly the same joints. Swap only the shared
+// All detail levels use exactly the same joints. Swap only the shared
 // geometry when zooming, preserving gait, pose and raycast identity.
 export function setUnitDetail(root,compact){
   const d=root.userData;
