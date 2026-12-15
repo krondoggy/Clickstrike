@@ -30,13 +30,15 @@ try{
     p.on('requestfailed',r=>console.error(name,r.url(),r.failure()));
     await p.goto(url);
     await p.click('#menu [data-faction="'+faction+'"]');
-    await p.click('#online');
-    await p.fill('#username',name);
-    await p.click('#avatars [data-avatar="'+faction+'"]');
-    await p.click('#signup .gold');
-    await p.waitForSelector('#identity');
+    // Commanders are created on the Online tab before the lobby opens.
+    await p.waitForSelector('#commander:not([hidden])');
+    assert.ok(await p.isHidden('#online'));
+    await p.fill('#commander-name',name);
+    await p.click('#commander .gold');
+    await p.waitForSelector('#lobby[open] #identity');
     assert.match(await p.innerText('#identity'),new RegExp(name));
-    assert.equal(await p.inputValue('#ranked-faction'),faction);
+    assert.match(await p.innerText('#commander-card'),new RegExp(name));
+    assert.ok(await p.isVisible('#online'));
     assert.ok(await p.locator('#lobby').evaluate(el=>el.scrollWidth<=el.clientWidth));
     return p;
   }
@@ -46,7 +48,6 @@ try{
   await b.reload();
   await b.click('#online');
   await b.waitForSelector('#identity');
-  await b.selectOption('#ranked-faction','grove');
   await a.click('[data-format="2"]');
   await a.click('[data-challenge="Briar"]');
   await b.waitForSelector('[data-accept]');
@@ -59,8 +60,11 @@ try{
   const playing=p=>p.waitForFunction(()=>window.castleStrike?.game?.online&&castleStrike.state.muster.tick>0);
   await Promise.all([playing(a),playing(b)]);
   console.log('Both commanders joined the same ranked battle.');
-  for(const [player,faction,job] of [[a,'alliance','gold'],[b,'grove','lumber']]){
-    assert.deepEqual(await player.evaluate(()=>[castleStrike.state.faction,castleStrike.state.muster.teamSize]),[faction,2]);
+  // The server draws both factions, and they always differ.
+  const drawn=await Promise.all([a,b].map(p=>p.evaluate(()=>castleStrike.state.faction)));
+  assert.notEqual(drawn[0],drawn[1]);
+  for(const [player,job] of [[a,'gold'],[b,'lumber']]){
+    assert.equal(await player.evaluate(()=>castleStrike.state.muster.teamSize),2);
     assert.ok(await player.isHidden('#speed'));
     assert.ok(await player.isHidden('#pause'));
     await player.click('#keep');
@@ -70,11 +74,12 @@ try{
   }
   await a.waitForFunction(()=>castleStrike.state.muster.leaders[3].peasants[0]?.job==='lumber');
   await b.waitForFunction(()=>castleStrike.state.muster.leaders[3].peasants[0]?.job==='gold');
-  await a.click('[data-unit="footman"]');
+  const recruit=await a.evaluate(()=>document.querySelector('#roster [data-unit]').dataset.unit);
+  await a.click('#roster [data-unit="'+recruit+'"]');
   await a.waitForFunction(()=>!castleStrike.battlefield.cameraTarget);
   const yard=await a.locator('#board').boundingBox();
   await a.mouse.click(yard.x+yard.width*.74,yard.y+yard.height*.44);
-  await b.waitForFunction(()=>castleStrike.state.muster.leaders[3].slots.some(unit=>unit?.id==='footman'));
+  await b.waitForFunction(id=>castleStrike.state.muster.leaders[3].slots.some(unit=>unit?.id===id),recruit);
   await b.reload();
   await playing(b);
   assert.equal(await b.evaluate(()=>castleStrike.state.muster.leaders[0].peasants[0].job),'lumber');

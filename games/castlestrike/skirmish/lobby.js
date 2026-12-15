@@ -43,8 +43,6 @@ export function initOnline({show,briefing,options,start,fault}){
   const lobby=$('lobby'),status=$('lobby-status'),brief=$('briefing');
   let size,board,avatar,panel,data,timer,busy=false,sequence=0,unreachable=false;
   $('online').hidden=$('ranked-ai').hidden=false;
-  const factions=FACTION.map(f=>'<option value="'+f+'">'+ARMIES[f].name+'</option>').join('');
-  $('ranked-faction').innerHTML=$('solo-faction').innerHTML=factions;
   $('avatars').innerHTML=FACTION.map(f=>'<button type="button" data-avatar="'+f+'" aria-label="'+
     TROOPS[f].find(u=>u.hero).name+'">'+icon(f)+'</button>').join('');
   function chooseAvatar(f){
@@ -84,7 +82,7 @@ export function initOnline({show,briefing,options,start,fault}){
     $('ladder-rule').textContent=shown==='ai'?
       'Everyone starts at 1,000. You face the AI tier nearest your rating, and each tier counts as a rival of its own rating.':
       'Each format starts at 1,000 Elo. Finish a ranked battle to join its leaderboard.';
-    if(me)document.dispatchEvent(new CustomEvent('ai-rating',{detail:me.ai.rating}));
+    if(me&&JSON.stringify(me)!==JSON.stringify(commander))showCommander(me);
     if(panel==='solo'&&me){
       const next=tierFor(me.ai.rating);
       render('tiers',AI_TIERS.map((t,i)=>'<li'+(i===next?' aria-current="true"':'')+'><b>'+t.name+'</b><span>'+t.rating+'</span></li>').join(''));
@@ -155,7 +153,6 @@ export function initOnline({show,briefing,options,start,fault}){
     const settings=options();
     size=board=settings.size;
     panel=start;
-    $('ranked-faction').value=$('solo-faction').value=settings.faction;
     chooseAvatar(settings.faction);
     busy=false;
     data=null;
@@ -164,9 +161,7 @@ export function initOnline({show,briefing,options,start,fault}){
     show(lobby);
     update().then(()=>{if(message&&lobby.open&&data)status.textContent=message;});
   }
-  $('online').onclick=()=>openLobby();
-  $('ranked-ai').onclick=()=>openLobby('','solo');
-  $('solo-start').onclick=()=>void update('solo',{faction:$('solo-faction').value});
+  $('solo-start').onclick=()=>void update('solo');
   $('retry').onclick=()=>update();
   lobby.querySelector('.close').onclick=()=>lobby.close();
   lobby.onclose=()=>{if(!lobby.open){clearTimeout(timer);sequence++;}};
@@ -174,14 +169,14 @@ export function initOnline({show,briefing,options,start,fault}){
     e.preventDefault();
     void update('signup',{name:$('username').value,avatar});
   };
-  const challenge=name=>update('challenge',{name,teamSize:size,faction:$('ranked-faction').value});
+  const challenge=name=>update('challenge',{name,teamSize:size});
   $('challenge-form').onsubmit=e=>{e.preventDefault();void challenge($('rival-name').value);};
   $('rivals').onclick=e=>{
     const button=e.target.closest('button');
     if(!button)return;
     const {accept,decline,challenge:name}=button.dataset;
     if(name)void challenge(name);
-    if(accept)void update('accept',{id:accept,faction:$('ranked-faction').value});
+    if(accept)void update('accept',{id:accept});
     if(decline)void update('decline',{id:decline});
   };
 
@@ -242,11 +237,62 @@ export function initOnline({show,briefing,options,start,fault}){
     void check();
   }
 
+  // Players create their commander on the Online tab, before the lobby.
+  // The avatar is the hero of the faction selected on the menu.
+  let commander=null,pending=null;
+  function showCommander(me){
+    commander=me;
+    $('commander').hidden=!!me;
+    $('commander-card').hidden=!me;
+    $('online').hidden=!me;
+    if(!me){
+      $('online-note').textContent='Pick a username to play ranked. No password or email needed.';
+      return;
+    }
+    const best=[1,2,3].map(n=>me.stats[n]).filter(s=>s.wins+s.losses).sort((x,y)=>y.rating-x.rating)[0];
+    render('commander-card',icon(me.avatar)+'<div class="handle"><small>Your commander</small><b>'+
+      me.name.replace(/[^a-zA-Z0-9_]/g,'')+'</b></div>'+
+      '<div class="ratings"><span><b>'+(best?best.rating:1000)+'</b>Ranked</span><span><b>'+me.ai.rating+'</b>vs AI</span></div>');
+    $('online-note').textContent='Ranked battles draw a random faction for each side. Climb the ladder in 1v1, 2v2 or 3v3.';
+    document.dispatchEvent(new CustomEvent('ai-rating',{detail:me.ai.rating}));
+  }
+  function needCommander(panel){
+    pending=panel;
+    $('mode-online').click();
+    $('commander-status').textContent=panel==='solo'?'Create your commander first, then battle the AI.':'';
+    $('commander-name').focus();
+  }
+  const enter=panel=>commander?openLobby('',panel):needCommander(panel);
+  $('online').onclick=()=>enter('rivals');
+  $('ranked-ai').onclick=()=>enter('solo');
+  $('commander').onsubmit=async e=>{
+    e.preventDefault();
+    const button=$('commander').querySelector('button');
+    button.disabled=true;
+    $('commander-status').textContent='Creating your commander…';
+    try{
+      const result=await request('signup',{name:$('commander-name').value,avatar:options().faction});
+      $('commander-status').textContent='';
+      showCommander(result.me);
+      openLobby('Welcome, '+result.me.name+'.',pending||'rivals');
+      pending=null;
+    }catch(error){
+      $('commander-status').textContent=issue(error);
+    }finally{button.disabled=false;}
+  };
+
   // No presence polling for solo players. Only reconnect automatically
   // when this tab previously joined a battle.
-  try{
-    if(location.hash==='#online-ai')queueMicrotask(()=>openLobby('','solo'));
-    else if(location.hash==='#online'||(!/^#(invite|join)/.test(location.hash)&&sessionStorage.getItem(onlineKey)))queueMicrotask(()=>openLobby());
-  }catch{}
+  const asked=location.hash==='#online-ai'?'solo':location.hash==='#online'?'rivals':null;
+  let rejoin=false;
+  try{rejoin=!/^#(invite|join)/.test(location.hash)&&!!sessionStorage.getItem(onlineKey);}catch{}
+  request('me').then(({me})=>{
+    showCommander(me);
+    if(!me&&asked)needCommander(asked);
+    else if(asked||rejoin)openLobby('',asked||'rivals');
+  },()=>{
+    // Keep the lobby button: it reports the connection problem itself.
+    if(asked||rejoin)openLobby('',asked||'rivals');
+  });
   return {open:openLobby};
 }

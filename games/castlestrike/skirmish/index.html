@@ -144,6 +144,15 @@
           <button data-size="3">3v3</button>
         </div>
         <div id="online-mode" role="tabpanel" aria-labelledby="mode-online">
+          <div id="commander-card" hidden></div>
+          <form id="commander" hidden>
+            <label for="commander-name">Create your commander</label>
+            <div class="commander-row">
+              <input id="commander-name" required minlength="2" maxlength="16" pattern="[A-Za-z0-9_]{2,16}" autocomplete="nickname" autocapitalize="off" spellcheck="false" placeholder="Username" title="Use 2–16 letters, numbers or underscores">
+              <button class="gold">Create</button>
+            </div>
+            <p id="commander-status" role="status"></p>
+          </form>
           <p id="online-note"></p>
           <div class="commission">
             <button id="online" class="gold" aria-haspopup="dialog" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12v5a6 6 0 0 1-12 0zM6 6H2q0 7 5.5 7M18 6h4q0 7-5.5 7M12 15v5M7 21h10"/></svg><span>Play ranked</span></button>
@@ -232,7 +241,7 @@
         <div id="identity"></div>
         <section id="rivals">
           <div id="ranked-options">
-            <label>Faction <select id="ranked-faction"></select></label>
+            <span class="random-note">Factions are drawn at random for each battle.</span>
             <span id="team-rule"></span>
           </div>
           <div id="invites" aria-live="polite"></div>
@@ -244,9 +253,8 @@
           <div id="presence"></div>
         </section>
         <section id="solo" hidden>
-          <p>Fight the AI in a ranked 1v1. It gets tougher as your rating climbs, and stronger tiers pay more for a win. Your fastest win is kept. Leaving a battle counts as a loss.</p>
+          <p>Fight the AI in a ranked 1v1. It gets tougher as your rating climbs, and stronger tiers pay more for a win. Both factions are drawn at random. Your fastest win is kept. Leaving a battle counts as a loss.</p>
           <ol id="tiers" aria-label="AI tiers"></ol>
-          <label>Faction <select id="solo-faction"></select></label>
           <button class="gold" id="solo-start">Battle the AI</button>
         </section>
         <section id="ladder" hidden>
