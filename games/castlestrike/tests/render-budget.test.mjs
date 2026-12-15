@@ -114,3 +114,16 @@ test('Compact troops preserve the full skeleton and promoted gear for every unit
   assert.ok(small<full*.65,'compact figures save at least 35% of vertices');
   assert.ok(distant<small*.8,'distant figures save at least another 20%');
 });
+
+test('Auto climbs to full resolution on a large desktop screen once frames stay fast',()=>{
+  const desk=new RenderBudget('auto');
+  const ratio=()=>desk.ratio(3440,894,1);
+  assert.equal(desk.tier,2);
+  assert.ok(ratio()<.75,'starts below native on an ultrawide');
+  assert.equal(sample(desk,2500,4.2),1);
+  assert.equal(desk.tier,3);
+  assert.ok(ratio()>.95,'reaches native resolution');
+  desk.reset();
+  assert.equal(sample(desk,50,40),1);
+  assert.equal(desk.tier,2);
+});
